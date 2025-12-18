@@ -3,13 +3,14 @@
 """
 import re
 import json as _json
+import sys
 from pathlib import Path
 from typing import Dict, Any
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 
 from ..models import (
-    ResumeGenerateRequest, ResumeGenerateResponse, 
+    ResumeGenerateRequest, ResumeGenerateResponse,
     ResumeParseRequest, SectionParseRequest,
     RewriteRequest, FormatTextRequest, FormatTextResponse
 )
@@ -19,7 +20,7 @@ from ..json_path import parse_path, get_by_path, set_by_path
 from ..chunk_processor import split_resume_text, merge_resume_chunks
 from ..parallel_chunk_processor import parse_resume_text_parallel
 from ..config.parallel_config import get_parallel_config
-from ..logger import backend_logger
+from ..logger import backend_logger, write_llm_debug
 
 router = APIRouter(prefix="/api", tags=["Resume"])
 
@@ -143,13 +144,11 @@ async def generate_resume_stream(body: ResumeGenerateRequest):
 async def parse_resume_text(body: ResumeParseRequest):
     """AI 解析简历文本 → 结构化简历 JSON（支持并行分块处理）"""
     # 使用 print 和 logger 双重记录，确保能看到日志
-    import sys
-    # 输出到 stderr，uvicorn 会显示
     print("========== 收到解析请求 ==========", file=sys.stderr, flush=True)
     print(f"文本长度: {len(body.text)} 字符", file=sys.stderr, flush=True)
     backend_logger.info("========== 收到解析请求 ==========")
     backend_logger.info(f"文本长度: {len(body.text)} 字符")
-    
+
     provider = body.provider or DEFAULT_AI_PROVIDER
     print(f"Provider: {provider}", file=sys.stderr, flush=True)
     backend_logger.info(f"Provider: {provider}")
@@ -192,12 +191,46 @@ async def parse_resume_text(body: ResumeParseRequest):
             backend_logger.error(f"错误详情:\n{traceback.format_exc()}")
             backend_logger.warning("回退到串行模式...")
             # 回退到原有的串行处理
-            return await _parse_resume_serial(body)
+            result = await _parse_resume_serial(body)
+            if isinstance(result, dict) and "resume" in result:
+                return result
+            else:
+                # 处理标准化数据格式
+                normalized_data = result.get("data", result)
+                data = {
+                    "name": normalized_data.get("name", ""),
+                    "contact": normalized_data.get("contact", {"phone": "", "email": ""}),
+                    "objective": normalized_data.get("objective", ""),
+                    "education": normalized_data.get("education", []),
+                    "internships": normalized_data.get("internships", []),
+                    "projects": normalized_data.get("projects", []),
+                    "openSource": normalized_data.get("openSource", []),
+                    "skills": normalized_data.get("skills", []),
+                    "awards": normalized_data.get("awards", [])
+                }
+                return {"resume": data, "provider": provider}
     else:
         # 短文本或禁用并行时，使用原有的处理方式
         if len(body.text) > config.get("chunk_threshold", 500):
             backend_logger.info(f"文本长度 {len(body.text)}，使用串行分块处理")
-        return await _parse_resume_serial(body)
+        result = await _parse_resume_serial(body)
+        if isinstance(result, dict) and "resume" in result:
+            return result
+        else:
+            # 处理标准化数据格式
+            normalized_data = result.get("data", result)
+            data = {
+                "name": normalized_data.get("name", ""),
+                "contact": normalized_data.get("contact", {"phone": "", "email": ""}),
+                "objective": normalized_data.get("objective", ""),
+                "education": normalized_data.get("education", []),
+                "internships": normalized_data.get("internships", []),
+                "projects": normalized_data.get("projects", []),
+                "openSource": normalized_data.get("openSource", []),
+                "skills": normalized_data.get("skills", []),
+                "awards": normalized_data.get("awards", [])
+            }
+            return {"resume": data, "provider": provider}
 
     # 额外的数据清理和标准化
     try:
@@ -207,7 +240,7 @@ async def parse_resume_text(body: ResumeParseRequest):
     except Exception as e:
         print(f"[解析] 数据标准化失败: {e}", file=sys.stderr, flush=True)
         normalized_data = short_data
-    
+
     # 统一返回格式：与串行处理保持一致
     data = {
         "name": normalized_data.get("name", ""),
@@ -220,7 +253,7 @@ async def parse_resume_text(body: ResumeParseRequest):
         "skills": normalized_data.get("skills", []),
         "awards": normalized_data.get("awards", [])
     }
-    
+
     print(f"[解析] 返回数据，包含 {len(data.get('projects', []))} 个项目", file=sys.stderr, flush=True)
     return {"resume": data, "provider": provider}
 
@@ -234,6 +267,7 @@ async def _parse_resume_serial(body: ResumeParseRequest):
 
     # 如果文本过长，使用分块处理
     if len(body.text) > 800:
+        print(f"[解析] 文本长度 {len(body.text)}，启用分块处理")
         chunks = split_resume_text(body.text, max_chunk_size=300)
         chunks_results = []
 
@@ -245,15 +279,20 @@ async def _parse_resume_serial(body: ResumeParseRequest):
 {schema_desc}"""
             try:
                 raw = call_llm(provider, chunk_prompt)
-                cleaned = clean_llm_response(raw)
-                chunk_data = parse_json_response(cleaned)
-                chunks_results.append(chunk_data)
             except Exception as e:
-                print(f"[解析] 第 {i+1} 块失败: {e}")
-                # 使用新日志系统记录错误
-                from logger import write_llm_debug, backend_logger
                 backend_logger.warning(f"分块 {i+1} 解析失败: {e}")
                 write_llm_debug(f"Chunk {i+1} Error: {e}")
+                continue
+
+            cleaned = clean_llm_response(raw)
+
+            try:
+                chunk_data = parse_json_response(cleaned)
+                chunks_results.append(chunk_data)
+                backend_logger.info(f"分块 {i+1} 解析成功")
+            except Exception as e:
+                backend_logger.warning(f"分块 {i+1} JSON 解析失败: {e}")
+                write_llm_debug(f"Chunk {i+1} Raw: {raw}")
                 continue
 
         short_data = merge_resume_chunks(chunks_results)
@@ -275,13 +314,11 @@ async def _parse_resume_serial(body: ResumeParseRequest):
         try:
             short_data = parse_json_response(cleaned)
         except Exception as e:
-            # 使用新日志系统记录错误
-            from logger import write_llm_debug, backend_logger
             backend_logger.error(f"JSON 解析失败: {e}")
-            write_llm_debug(raw, cleaned)
-            
+            write_llm_debug(f"Raw Response:\n{raw}")
+
             raise HTTPException(status_code=500, detail="AI 返回的内容无法解析为 JSON，请重试")
-    
+
     # 额外的数据清理和标准化
     try:
         from ..json_normalizer import normalize_resume_json
@@ -301,7 +338,7 @@ async def _parse_resume_serial(body: ResumeParseRequest):
             "skills": short_data.get("skills", []),
             "awards": short_data.get("awards", [])
         }
-        return {"success": True, "data": data}
+        return {"resume": data, "provider": provider}
 
 
 @router.post("/resume/parse-section")
