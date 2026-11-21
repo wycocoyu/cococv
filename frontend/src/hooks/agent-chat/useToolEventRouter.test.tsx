@@ -100,7 +100,7 @@ describe("useToolEventRouter · show_resume 面板触发", () => {
         id: "evt-resume",
         data: {
           tool: "show_resume",
-          structured_data: { type: "resume", resume_id: "r1", name: "张露巍" },
+          structured_data: { type: "resume", resume_id: "r1", name: "李四" },
         },
       } as unknown as SSEEvent,
       { type: "done" } as unknown as SSEEvent,

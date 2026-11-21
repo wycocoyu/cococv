@@ -7,12 +7,6 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Download, FileJson, FileText, Globe, X } from "lucide-react";
 import { cn } from "../../../../lib/utils";
-import { useAuth } from "@/contexts/AuthContext";
-import {
-  fetchPdfDownloadQuota,
-  recordPdfDownload,
-  type PdfDownloadQuota,
-} from "@/services/api";
 import { generateHTML } from "../utils/generateHTML";
 
 type ExportFormat = "pdf" | "json" | "html";
@@ -32,11 +26,7 @@ export function ExportButton({
   pdfBlob,
   onDownloadPDF,
 }: ExportButtonProps) {
-  const { isAuthenticated } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
-  const [quota, setQuota] = useState<PdfDownloadQuota | null>(null);
-  const [quotaLoading, setQuotaLoading] = useState(false);
-  const [quotaError, setQuotaError] = useState<string | null>(null);
   const isHtmlTemplate = resumeData?.templateType === "html";
   const [format, setFormat] = useState<ExportFormat>("pdf");
 
@@ -61,38 +51,7 @@ export function ExportButton({
     URL.revokeObjectURL(url);
   };
 
-  const refreshQuota = async () => {
-    if (!isAuthenticated) {
-      setQuotaLoading(false);
-      setQuotaError(null);
-      setQuota({ unlimited: true, limit: null, used: 0, remaining: null });
-      return;
-    }
-    setQuotaLoading(true);
-    setQuotaError(null);
-    try {
-      setQuota(await fetchPdfDownloadQuota());
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "无法读取下载额度";
-      setQuotaError(message);
-    } finally {
-      setQuotaLoading(false);
-    }
-  };
-
-  const getQuotaText = () => {
-    if (quotaLoading) return "正在读取下载额度";
-    if (quotaError) return "下载额度读取失败";
-    if (!quota) return "下载次数额度";
-    if (quota.unlimited) return "下载不限次数";
-    return `剩余 ${quota.remaining ?? 0}/${quota.limit ?? 10} 次下载`;
-  };
-
-  const quotaIsExhausted = Boolean(
-    quota && !quota.unlimited && (quota.remaining ?? 0) <= 0,
-  );
-
-  // 导出 PDF：LaTeX 模板走后端渲染好的 pdfBlob（占下载额度）；HTML 模板走前端导出（onDownloadPDF，不占额度）
+  // 导出 PDF：LaTeX 模板走后端渲染好的 pdfBlob；HTML 模板走前端导出（onDownloadPDF）
   const exportPdf = async () => {
     if (!isHtmlTemplate && !pdfBlob) {
       toast.error('请先点击"渲染 PDF"按钮生成 PDF，然后再下载');
@@ -103,18 +62,14 @@ export function ExportButton({
       if (onDownloadPDF) {
         await onDownloadPDF();
       } else if (pdfBlob) {
-        if (isAuthenticated) {
-          await recordPdfDownload();
-        }
         downloadBlob(pdfBlob, getPdfFileName());
       }
-      if (!isHtmlTemplate && isAuthenticated) void refreshQuota();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "PDF 下载失败，请重试");
     }
   };
 
-  // 导出 JSON（结构化简历数据，本地生成不耗下载额度）
+  // 导出 JSON（结构化简历数据，本地生成）
   const exportJson = () => {
     setIsOpen(false);
     if (onExportJSON) {
@@ -134,7 +89,7 @@ export function ExportButton({
     }
   };
 
-  // 导出 HTML（自包含、零网络依赖可编辑文件，本地生成不耗下载额度）
+  // 导出 HTML（自包含、零网络依赖可编辑文件）
   const exportHtml = () => {
     setIsOpen(false);
     try {
@@ -167,9 +122,8 @@ export function ExportButton({
   useEffect(() => {
     if (isOpen) {
       setFormat("pdf");
-      if (!isHtmlTemplate) void refreshQuota();
     }
-  }, [isOpen, isHtmlTemplate, isAuthenticated]);
+  }, [isOpen]);
 
   const formatCardClass = (active: boolean) =>
     cn(
@@ -248,19 +202,12 @@ export function ExportButton({
                 <span className="font-mono fresh:font-sans text-[10px] text-[#878E99] dark:text-neutral-400">
                   可打印文档
                 </span>
-                <span
-                  className={cn(
-                    "font-mono fresh:font-sans text-[10px]",
-                    !isHtmlTemplate && quotaIsExhausted
-                      ? "text-red-600"
-                      : "text-[#878E99] dark:text-neutral-400",
-                  )}
-                >
+                <span className="font-mono fresh:font-sans text-[10px] text-[#878E99] dark:text-neutral-400">
                   {isHtmlTemplate
-                    ? "前端实时导出，不占下载额度"
+                    ? "前端实时导出 PDF"
                     : !pdfBlob
                       ? "需要先渲染 PDF"
-                      : getQuotaText()}
+                      : "免费不限次数导出"}
                 </span>
               </button>
 

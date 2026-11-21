@@ -15,7 +15,7 @@ import {
   type SavedResume,
   type SavedResumeSummary,
 } from '@/services/resumeStorage'
-import { fetchPdfDownloadQuota, recordPdfDownload, renderPDF } from '@/services/api'
+import { renderPDF } from '@/services/api'
 import { convertToBackendFormat } from '@/pages/Workspace/v2/utils/convertToBackend'
 import { initialResumeData } from '@/pages/Workspace/v2/constants'
 import { useNavigate } from 'react-router-dom'
@@ -296,31 +296,10 @@ export const useDashboardLogic = ({ offset, limit }: DashboardPageRequest) => {
       return
     }
 
-    // 下载额度预检（与单份下载同一记账口径：渲染预览不计次、真实下载才计；未登录免额度校验）
-    let quota: { unlimited: boolean; limit: number | null; used: number; remaining: number | null } = {
-      unlimited: true,
-      limit: null,
-      used: 0,
-      remaining: null,
-    }
-    if (isAuthenticated) {
-      try {
-        quota = await fetchPdfDownloadQuota()
-      } catch {
-        toast.error('请先登录后再批量下载')
-        return
-      }
-      if (!quota.unlimited && (quota.remaining ?? 0) < latexTargets.length) {
-        toast.error(`下载额度不足：本次需 ${latexTargets.length} 次，剩余 ${quota.remaining ?? 0} 次`)
-        return
-      }
-    }
-
-    const quotaNote = quota.unlimited ? '' : `，将消耗 ${latexTargets.length} 次下载额度（剩余 ${quota.remaining}）`
     const htmlNote = htmlSkipped.length ? `；${htmlSkipped.length} 份 HTML 模板简历暂不支持、将跳过` : ''
     if (!(await confirmDialog({
       title: `下载 ${latexTargets.length} 份简历？`,
-      description: `将逐份渲染 PDF 并打包为 zip${quotaNote}${htmlNote}。`,
+      description: `将逐份渲染 PDF 并打包为 zip${htmlNote}。`,
       confirmText: '开始下载',
     }))) {
       return
@@ -367,18 +346,6 @@ export const useDashboardLogic = ({ offset, limit }: DashboardPageRequest) => {
     setDownloadProgress('打包中…')
     const zipBlob = await zip.generateAsync({ type: 'blob' })
     saveAs(zipBlob, `我的简历-${new Date().toISOString().slice(0, 10)}.zip`)
-
-    // 记账：每份成功下载的 PDF 记一次（不限次角色由后端直接跳过计数；未登录跳过记账）
-    if (isAuthenticated && !quota.unlimited) {
-      for (let i = 0; i < okCount; i++) {
-        try {
-          await recordPdfDownload()
-        } catch (e) {
-          console.error('批量下载：额度记账失败', e)
-          break
-        }
-      }
-    }
 
     setDownloadProgress(null)
     const parts = [`已下载 ${okCount} 份`]
