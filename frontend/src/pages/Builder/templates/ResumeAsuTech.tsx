@@ -4,8 +4,19 @@
  */
 import React from 'react'
 import { Mail, Phone, Globe, Github, User } from 'lucide-react'
-import type { BuilderResumeData, Project, Experience, Education, CustomSectionItem } from '../types'
+import type { BuilderResumeData, CustomSectionItem, SectionMeta } from '../types'
 import { getSortedSections, formatDateRange } from '../types'
+import type { SectionStyleOverride } from '../../Workspace/v2/types'
+import {
+  getBuilderStyleContext,
+  getCustomSectionConfig,
+  lookupSectionStyle,
+  type StyledCustomSectionItem,
+  type StyledEducation,
+  type StyledExperience,
+  type StyledProject,
+} from '../adapter'
+import { buildAsuContainerCssVars, resolveSectionStyleVars } from '../settings'
 import { SafeHtml, InlineBold } from './SafeHtml'
 import { TemplateLogo } from './TemplateLogo'
 import styles from './styles/asuTech.module.css'
@@ -66,6 +77,33 @@ export const ResumeAsuTech: React.FC<ResumeAsuTechProps> = ({
   } = data
   const internshipItems = internships !== undefined ? internships : workExperience
   const sortedSections = getSortedSections(data)
+  const styleContext = getBuilderStyleContext(data)
+  const containerStyle = buildAsuContainerCssVars(styleContext)
+
+  const getSectionStyleClass = (override?: SectionStyleOverride) => {
+    switch (override?.style) {
+      case 'card':
+        return styles.sectionStyleCard
+      case 'minimal':
+        return styles.sectionStyleMinimal
+      case 'compact':
+        return styles.sectionStyleCompact
+      case 'timeline':
+        return styles.sectionStyleTimeline
+      default:
+        return ''
+    }
+  }
+
+  const getSectionProps = (sec: SectionMeta, override?: SectionStyleOverride) => {
+    const modClass = getSectionStyleClass(override)
+    return {
+      className: modClass ? `${styles.sectionBlock} ${modClass}` : styles.sectionBlock,
+      style: resolveSectionStyleVars(override),
+      'data-section-id': sec.id,
+      ...(override?.style ? { 'data-section-style': override.style } : {}),
+    }
+  }
 
   const renderBullets = (items?: string[], allowProjectSubheaders = false) => {
     if (!items || items.length === 0) return null
@@ -127,135 +165,199 @@ export const ResumeAsuTech: React.FC<ResumeAsuTechProps> = ({
     )
   }
 
-  const renderWorkExperience = (items?: Experience[], title = '工作经历') => {
+  const renderWorkExperience = (
+    sec: SectionMeta,
+    items?: StyledExperience[],
+    title = '工作经历',
+    override?: SectionStyleOverride,
+  ) => {
     if (!items || items.length === 0) return null
     return (
-      <div className={styles.sectionBlock}>
+      <div {...getSectionProps(sec, override)}>
         <h2 className={styles.sectionTitle}>{title}</h2>
-        {items.map((exp) => (
-          <div key={exp.id} data-no-break="true" className={styles.experienceItem}>
-            <div className={styles.companyBar}>
-              <div className={styles.companyBarLeft}>
-                {exp.companyLogoUrl ? (
-                  <TemplateLogo
-                    src={exp.companyLogoUrl}
-                    alt={exp.company || 'Company'}
-                    size={exp.companyLogoSize || 27}
-                    className={styles.companyLogo}
-                  />
-                ) : null}
-                <span className={styles.institutionName}>
-                  <InlineBold text={exp.company || ''} />
-                  {exp.title ? ` · ${exp.title}` : ''}
-                  {exp.location ? ` (${exp.location})` : ''}
-                </span>
-              </div>
-              <div className={styles.entryDate}>{formatDateRange(exp.years)}</div>
-            </div>
-            {renderBullets(exp.description, true)}
-          </div>
-        ))}
-      </div>
-    )
-  }
-
-  const renderEducation = (items?: Education[], title = '教育经历') => {
-    if (!items || items.length === 0) return null
-    return (
-      <div className={styles.sectionBlock}>
-        <h2 className={styles.sectionTitle}>{title}</h2>
-        {items.map((edu) => (
-          <div key={edu.id} data-no-break="true" className={styles.educationItem}>
-            <div className={styles.companyBar}>
-              <div className={styles.companyBarLeft}>
-                {edu.schoolLogoUrl ? (
-                  <TemplateLogo
-                    src={edu.schoolLogoUrl}
-                    alt={edu.institution || 'School'}
-                    size={edu.schoolLogoSize || 27}
-                    className={styles.companyLogo}
-                  />
-                ) : null}
-                <span className={styles.institutionName}>
-                  <InlineBold text={edu.institution || ''} />
-                  {edu.degree && (
-                    <span className={styles.educationMajor}>· {edu.degree}</span>
-                  )}
-                </span>
-              </div>
-              <div className={styles.entryDate}>{formatDateRange(edu.years)}</div>
-            </div>
-            {renderBullets(edu.description, false)}
-          </div>
-        ))}
-      </div>
-    )
-  }
-
-  const renderProjects = (items?: Project[], title = '项目经历', isOpenSource = false) => {
-    if (!items || items.length === 0) return null
-    return (
-      <div className={styles.sectionBlock}>
-        <h2 className={styles.sectionTitle}>{title}</h2>
-        {items.map((proj) => {
-          const roleText = proj.role?.trim() || ''
-          const shortRole = isShortInlineRole(roleText) ? roleText : ''
-          const longRole = roleText && !shortRole ? roleText : ''
-          const primaryLink = proj.github || proj.website || ''
-          const secondaryLink = proj.github && proj.website ? proj.website : ''
-
-          return (
-            <div key={proj.id} data-no-break="true" className={styles.projectEntry}>
-              <div className={styles.companyBar}>
-                <div className={styles.companyBarLeft}>
-                  {(isOpenSource || proj.github) && (
-                    <Github className={styles.companyIcon} aria-hidden="true" />
-                  )}
-                  <span className={styles.institutionName}>
-                    {proj.name}
-                    {shortRole ? ` · ${shortRole}` : ''}
-                  </span>
+        <div className={styles.sectionEntries}>
+          {items.map((exp) => {
+            const nameFontSize =
+              exp.companyNameFontSize ??
+              override?.itemTitleFontSize ??
+              styleContext?.companyNameFontSize
+            return (
+              <div key={exp.id} data-no-break="true" className={styles.experienceItem}>
+                <div className={styles.companyBar}>
+                  <div className={styles.companyBarLeft}>
+                    {exp.companyLogoUrl ? (
+                      <TemplateLogo
+                        src={exp.companyLogoUrl}
+                        alt={exp.company || 'Company'}
+                        size={exp.companyLogoSize || 27}
+                        className={styles.companyLogo}
+                      />
+                    ) : null}
+                    <span className={styles.institutionName}>
+                      <span
+                        data-item-title="company"
+                        style={nameFontSize ? { fontSize: `${nameFontSize}px` } : undefined}
+                      >
+                        <InlineBold text={exp.company || ''} />
+                      </span>
+                      {exp.title ? ` · ${exp.title}` : ''}
+                      {exp.location ? ` (${exp.location})` : ''}
+                    </span>
+                  </div>
+                  <div className={styles.entryDate}>{formatDateRange(exp.years)}</div>
                 </div>
-                <div className={styles.entryDate}>{formatDateRange(proj.years)}</div>
+                {renderBullets(exp.description, true)}
               </div>
+            )
+          })}
+        </div>
+      </div>
+    )
+  }
 
-              {primaryLink && (
-                <div className={styles.evidenceLink}>
-                  <span>{isOpenSource ? '项目地址：' : '仓库链接：'}</span>
-                  <a
-                    href={toExternalHref(primaryLink)}
-                    target="_blank"
-                    rel="noopener noreferrer"
+  const renderEducation = (
+    sec: SectionMeta,
+    items?: StyledEducation[],
+    title = '教育经历',
+    override?: SectionStyleOverride,
+  ) => {
+    if (!items || items.length === 0) return null
+    return (
+      <div {...getSectionProps(sec, override)}>
+        <h2 className={styles.sectionTitle}>{title}</h2>
+        <div className={styles.sectionEntries}>
+          {items.map((edu) => {
+            const schoolFontSize =
+              edu.schoolNameFontSize ??
+              override?.itemTitleFontSize ??
+              styleContext?.schoolNameFontSize
+            return (
+              <div key={edu.id} data-no-break="true" className={styles.educationItem}>
+                <div className={styles.companyBar}>
+                  <div className={styles.companyBarLeft}>
+                    {edu.schoolLogoUrl ? (
+                      <TemplateLogo
+                        src={edu.schoolLogoUrl}
+                        alt={edu.institution || 'School'}
+                        size={edu.schoolLogoSize || 27}
+                        className={styles.companyLogo}
+                      />
+                    ) : null}
+                    <span className={styles.institutionName}>
+                      <span
+                        data-item-title="school"
+                        style={schoolFontSize ? { fontSize: `${schoolFontSize}px` } : undefined}
+                      >
+                        <InlineBold text={edu.institution || ''} />
+                      </span>
+                      {edu.degree && (
+                        <span className={styles.educationMajor}>· {edu.degree}</span>
+                      )}
+                    </span>
+                  </div>
+                  <div className={styles.entryDate}>{formatDateRange(edu.years)}</div>
+                </div>
+                {renderBullets(edu.description, false)}
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    )
+  }
+
+  const renderProjects = (
+    sec: SectionMeta,
+    items?: StyledProject[],
+    title = '项目经历',
+    isOpenSource = false,
+    override?: SectionStyleOverride,
+  ) => {
+    if (!items || items.length === 0) return null
+    return (
+      <div {...getSectionProps(sec, override)}>
+        <h2 className={styles.sectionTitle}>{title}</h2>
+        <div className={styles.sectionEntries}>
+          {items.map((proj) => {
+            const roleText = proj.role?.trim() || ''
+            const shortRole = isShortInlineRole(roleText) ? roleText : ''
+            const longRole = roleText && !shortRole ? roleText : ''
+            const primaryLink = proj.github || proj.website || ''
+            const secondaryLink = proj.github && proj.website ? proj.website : ''
+            const nameFontSize =
+              proj.projectNameFontSize ??
+              override?.itemTitleFontSize ??
+              styleContext?.projectNameFontSize
+            const linkFontSize =
+              proj.projectLinkFontSize ?? styleContext?.projectLinkFontSize
+
+            return (
+              <div key={proj.id} data-no-break="true" className={styles.projectEntry}>
+                <div className={styles.companyBar}>
+                  <div className={styles.companyBarLeft}>
+                    {(isOpenSource || proj.github) && (
+                      <Github className={styles.companyIcon} aria-hidden="true" />
+                    )}
+                    <span className={styles.institutionName}>
+                      <span
+                        data-item-title="project"
+                        style={nameFontSize ? { fontSize: `${nameFontSize}px` } : undefined}
+                      >
+                        {proj.name}
+                      </span>
+                      {shortRole ? ` · ${shortRole}` : ''}
+                    </span>
+                  </div>
+                  <div className={styles.entryDate}>{formatDateRange(proj.years)}</div>
+                </div>
+
+                {primaryLink && (
+                  <div
+                    className={styles.evidenceLink}
+                    data-item-link="project"
+                    style={linkFontSize ? { fontSize: `${linkFontSize}px` } : undefined}
                   >
-                    {primaryLink}
-                  </a>
-                  {secondaryLink && (
+                    <span>{isOpenSource ? '项目地址：' : '仓库链接：'}</span>
                     <a
-                      href={toExternalHref(secondaryLink)}
+                      href={toExternalHref(primaryLink)}
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      Demo
+                      {primaryLink}
                     </a>
-                  )}
-                </div>
-              )}
+                    {secondaryLink && (
+                      <a
+                        href={toExternalHref(secondaryLink)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Demo
+                      </a>
+                    )}
+                  </div>
+                )}
 
-              {longRole && <div className={styles.projectLead}>{longRole}</div>}
+                {longRole && <div className={styles.projectLead}>{longRole}</div>}
 
-              {renderBullets(proj.description, true)}
-            </div>
-          )
-        })}
+                {renderBullets(proj.description, true)}
+              </div>
+            )
+          })}
+        </div>
       </div>
     )
   }
 
-  const renderSkills = (items?: string[], title = '专业技能') => {
+  const renderSkills = (
+    sec: SectionMeta,
+    items?: string[],
+    title = '专业技能',
+    override?: SectionStyleOverride,
+  ) => {
     const valid = (items || []).filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
     if (valid.length === 0) return null
     return (
-      <div className={styles.sectionBlock}>
+      <div {...getSectionProps(sec, override)}>
         <h2 className={styles.sectionTitle}>{title}</h2>
         <div className={styles.skillsBlock}>
           {valid.map((skill, idx) => (
@@ -268,21 +370,31 @@ export const ResumeAsuTech: React.FC<ResumeAsuTechProps> = ({
     )
   }
 
-  const renderAwards = (items?: string[], title = '荣誉奖项') => {
+  const renderAwards = (
+    sec: SectionMeta,
+    items?: string[],
+    title = '荣誉奖项',
+    override?: SectionStyleOverride,
+  ) => {
     if (!items || items.length === 0) return null
     return (
-      <div className={styles.sectionBlock}>
+      <div {...getSectionProps(sec, override)}>
         <h2 className={styles.sectionTitle}>{title}</h2>
         {renderBullets(items, false)}
       </div>
     )
   }
 
-  const renderSummary = (items?: string[], title = '自我评价') => {
+  const renderSummary = (
+    sec: SectionMeta,
+    items?: string[],
+    title = '自我评价',
+    override?: SectionStyleOverride,
+  ) => {
     const valid = (items || []).filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
     if (valid.length === 0) return null
     return (
-      <div className={styles.sectionBlock}>
+      <div {...getSectionProps(sec, override)}>
         <h2 className={styles.sectionTitle}>{title}</h2>
         {valid.length === 1 ? (
           <p className={styles.summaryParagraph}>
@@ -295,25 +407,118 @@ export const ResumeAsuTech: React.FC<ResumeAsuTechProps> = ({
     )
   }
 
-  const renderCustomSection = (items?: CustomSectionItem[], title = '其他经历') => {
+  const renderCustomSection = (
+    sec: SectionMeta,
+    items?: CustomSectionItem[],
+    title = '其他经历',
+    override?: SectionStyleOverride,
+  ) => {
     if (!items || items.length === 0) return null
+    const customConfig = getCustomSectionConfig(data, sec.key) || getCustomSectionConfig(data, sec.id)
+    const layout = customConfig?.layout || 'structured'
+    const styledItems = items as StyledCustomSectionItem[]
+
     return (
-      <div className={styles.sectionBlock}>
+      <div {...getSectionProps(sec, override)} data-custom-layout={layout}>
         <h2 className={styles.sectionTitle}>{title}</h2>
-        {items.map((item) => (
-          <div key={item.id} data-no-break="true" className={styles.projectEntry}>
-            <div className={styles.companyBar}>
-              <div className={styles.companyBarLeft}>
-                <span className={styles.institutionName}>
-                  <InlineBold text={item.title || ''} />
-                  {item.subtitle ? ` · ${item.subtitle}` : ''}
-                </span>
-              </div>
-              <div className={styles.entryDate}>{formatDateRange(item.years)}</div>
+        <div className={styles.sectionEntries}>
+          {layout === 'keyValue' ? (
+            <div className={styles.keyValueGrid}>
+              {styledItems.map((item) => (
+                <div key={item.id} data-no-break="true" className={styles.experienceItem}>
+                  {(item.title || item.subtitle || item.years) && (
+                    <div className={styles.keyValueRow}>
+                      {item.title && <span className={styles.keyValueLabel}>{item.title}：</span>}
+                      <span className={styles.keyValueValue}>
+                        {item.subtitle || ''}
+                        {item.years ? ` (${formatDateRange(item.years)})` : ''}
+                      </span>
+                    </div>
+                  )}
+                  {Array.isArray(item.extraFields) &&
+                    item.extraFields.map((ef) => (
+                      <div key={ef.id} className={styles.keyValueRow}>
+                        <span className={styles.keyValueLabel}>{ef.label}：</span>
+                        <span className={styles.keyValueValue}>{ef.value}</span>
+                      </div>
+                    ))}
+                  {renderBullets(item.description, false)}
+                </div>
+              ))}
             </div>
-            {renderBullets(item.description, true)}
-          </div>
-        ))}
+          ) : layout === 'text' ? (
+            styledItems.map((item) => {
+              const bullets = (item.description || []).filter((b) => typeof b === 'string' && b.trim())
+              if (bullets.length === 0 && !item.title) return null
+              return (
+                <div key={item.id} data-no-break="true" className={styles.projectEntry}>
+                  {item.title && item.title.trim() !== title.trim() && (
+                    <div className={styles.projectTitle}>
+                      <InlineBold text={item.title} />
+                    </div>
+                  )}
+                  {bullets.map((line, idx) => (
+                    <p key={idx} className={styles.summaryParagraph}>
+                      <SafeHtml html={line.trim()} />
+                    </p>
+                  ))}
+                </div>
+              )
+            })
+          ) : layout === 'bullets' ? (
+            styledItems.map((item) => (
+              <div key={item.id} data-no-break="true" className={styles.projectEntry}>
+                {item.title && item.title.trim() !== title.trim() && (
+                  <div className={styles.projectTitle}>
+                    <InlineBold text={item.title} />
+                    {item.subtitle ? ` · ${item.subtitle}` : ''}
+                    {item.years ? ` (${formatDateRange(item.years)})` : ''}
+                  </div>
+                )}
+                {renderBullets(item.description, false)}
+              </div>
+            ))
+          ) : (
+            styledItems.map((item) => {
+              const rawTitle = (item.title || '').trim()
+              const effectiveTitle = rawTitle && rawTitle !== title.trim() ? rawTitle : ''
+              const hasHeader = Boolean(effectiveTitle || item.subtitle || item.years)
+              return (
+                <div key={item.id} data-no-break="true" className={styles.projectEntry}>
+                  {hasHeader && (
+                    <div className={styles.companyBar}>
+                      <div className={styles.companyBarLeft}>
+                        <span
+                          className={styles.institutionName}
+                          style={override?.itemTitleFontSize ? { fontSize: `${override.itemTitleFontSize}px` } : undefined}
+                        >
+                          <InlineBold text={effectiveTitle} />
+                          {item.subtitle
+                            ? effectiveTitle
+                              ? ` · ${item.subtitle}`
+                              : item.subtitle
+                            : ''}
+                        </span>
+                      </div>
+                      <div className={styles.entryDate}>{formatDateRange(item.years)}</div>
+                    </div>
+                  )}
+                  {Array.isArray(item.extraFields) && item.extraFields.length > 0 && (
+                    <div className={styles.keyValueGrid}>
+                      {item.extraFields.map((ef) => (
+                        <div key={ef.id} className={styles.keyValueRow}>
+                          <span className={styles.keyValueLabel}>{ef.label}：</span>
+                          <span className={styles.keyValueValue}>{ef.value}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {renderBullets(item.description, true)}
+                </div>
+              )
+            })
+          )}
+        </div>
       </div>
     )
   }
@@ -363,7 +568,11 @@ export const ResumeAsuTech: React.FC<ResumeAsuTechProps> = ({
   const hasRepoRow = Boolean(personalInfo?.github)
 
   return (
-    <div className={`${styles.container} ${compactMode ? styles.compact : ''}`}>
+    <div
+      className={`${styles.container} ${compactMode ? styles.compact : ''}`}
+      style={containerStyle}
+      {...(styleContext?.themeColor ? { 'data-theme-color': styleContext.themeColor } : {})}
+    >
       {/* 顶部 Header */}
       <div className={`${styles.headerGrid} ${!personalInfo?.photo ? styles.headerGridNoPhoto : ''}`}>
         <div className={styles.headerLeft}>
@@ -431,53 +640,56 @@ export const ResumeAsuTech: React.FC<ResumeAsuTechProps> = ({
 
       {/* 按照 sectionMeta 排序渲染各章节（纯中文标题） */}
       {sortedSections.map((sec) => {
+        const override = lookupSectionStyle(styleContext?.sectionStyles, sec.id, sec.key)
         switch (sec.key) {
+          case 'personalInfo':
+            return null
           case 'education':
             return (
               <React.Fragment key={sec.id}>
-                {renderEducation(education, normalizeSectionTitle(sec.displayName, '教育经历'))}
+                {renderEducation(sec, education as StyledEducation[], normalizeSectionTitle(sec.displayName, '教育经历'), override)}
               </React.Fragment>
             )
           case 'fullTimeExperience':
             return (
               <React.Fragment key={sec.id}>
-                {renderWorkExperience(fullTimeExperience, normalizeSectionTitle(sec.displayName, '工作经历'))}
+                {renderWorkExperience(sec, fullTimeExperience as StyledExperience[], normalizeSectionTitle(sec.displayName, '工作经历'), override)}
               </React.Fragment>
             )
           case 'workExperience':
             return (
               <React.Fragment key={sec.id}>
-                {renderWorkExperience(internshipItems, normalizeSectionTitle(sec.displayName, '实习经历'))}
+                {renderWorkExperience(sec, internshipItems as StyledExperience[], normalizeSectionTitle(sec.displayName, '实习经历'), override)}
               </React.Fragment>
             )
           case 'personalProjects':
             return (
               <React.Fragment key={sec.id}>
-                {renderProjects(personalProjects, normalizeSectionTitle(sec.displayName, '项目经历'), false)}
+                {renderProjects(sec, personalProjects as StyledProject[], normalizeSectionTitle(sec.displayName, '项目经历'), false, override)}
               </React.Fragment>
             )
           case 'openSource':
             return (
               <React.Fragment key={sec.id}>
-                {renderProjects(openSource, normalizeSectionTitle(sec.displayName, '开源经历'), true)}
+                {renderProjects(sec, openSource as StyledProject[], normalizeSectionTitle(sec.displayName, '开源经历'), true, override)}
               </React.Fragment>
             )
           case 'skills':
             return (
               <React.Fragment key={sec.id}>
-                {renderSkills(skills, normalizeSectionTitle(sec.displayName, '专业技能'))}
+                {renderSkills(sec, skills, normalizeSectionTitle(sec.displayName, '专业技能'), override)}
               </React.Fragment>
             )
           case 'awards':
             return (
               <React.Fragment key={sec.id}>
-                {renderAwards(awards, normalizeSectionTitle(sec.displayName, '荣誉奖项'))}
+                {renderAwards(sec, awards, normalizeSectionTitle(sec.displayName, '荣誉奖项'), override)}
               </React.Fragment>
             )
           case 'summary':
             return (
               <React.Fragment key={sec.id}>
-                {renderSummary(summary, normalizeSectionTitle(sec.displayName, '自我评价'))}
+                {renderSummary(sec, summary, normalizeSectionTitle(sec.displayName, '自我评价'), override)}
               </React.Fragment>
             )
           default: {
@@ -485,7 +697,7 @@ export const ResumeAsuTech: React.FC<ResumeAsuTechProps> = ({
             if (custom?.items?.length) {
               return (
                 <React.Fragment key={sec.id}>
-                  {renderCustomSection(custom.items, normalizeSectionTitle(sec.displayName, sec.key))}
+                  {renderCustomSection(sec, custom.items, normalizeSectionTitle(sec.displayName, sec.key), override)}
                 </React.Fragment>
               )
             }

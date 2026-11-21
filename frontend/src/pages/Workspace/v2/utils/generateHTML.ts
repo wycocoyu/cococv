@@ -2,7 +2,15 @@
  * 生成自包含、零网络依赖、行内可编辑的 HTML 简历导出文件
  * 规范实现：Issue #46 (Feature 12 & Feature 13)
  */
-import type { ResumeData } from '../types'
+import type {
+  CustomItem,
+  CustomSectionConfig,
+  GlobalSettings,
+  ResumeData,
+  SectionStyleOverride,
+} from '../types'
+import { buildStyleContextFromGlobalSettings, lookupSectionStyle } from '../../../Builder/adapter'
+import { normalizeCssColor, resolveFontFamilyCss, type AsuResolvedStyleContext } from '../../../Builder/settings'
 import { getLogoUrl } from '../constants/companyLogos'
 import { getSchoolLogoUrl } from '../constants/schoolLogos'
 import { formatBirthDateForHeader, resolveEmploymentStatusForRender } from './birthDateDisplay'
@@ -13,6 +21,9 @@ export interface GenerateHTMLOptions {
   autoOnePage?: boolean // 默认 true: 加载后自动尝试 3-Tier 一页自适应
   themeColor?: string // 主题色覆盖 (默认 #2563eb)
 }
+
+const ASU_BLACK_DEFAULT_VARIANTS = new Set(['asu-06', 'asu-09', 'asu-13', 'asu-17'])
+const ASU_GRAY_DEFAULT_VARIANTS = new Set(['asu-05', 'asu-11'])
 
 function escapeHtml(text?: string | null): string {
   if (!text) return ''
@@ -133,15 +144,235 @@ const SVG_ICONS = {
   download: `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" x2="12" y1="15" y2="3"></line></svg>`,
 }
 
+function formatFontSizeInlineStyle(size?: number): string {
+  if (typeof size !== 'number' || !Number.isFinite(size) || size < 8 || size > 36) return ''
+  return ` style="font-size:${size}px"`
+}
+
+function buildSectionAttributes(
+  sectionId: string,
+  globalSettings?: GlobalSettings
+): { classAttr: string; styleAttr: string; override?: SectionStyleOverride } {
+  const override = lookupSectionStyle(globalSettings?.sectionStyles, sectionId)
+  const classes = ['template-section']
+  if (override?.style && override.style !== 'default') {
+    classes.push(`section-style-${override.style}`)
+  }
+  if (override?.density === 'compact') {
+    classes.push('section-density-compact')
+  } else if (override?.density === 'relaxed') {
+    classes.push('section-density-relaxed')
+  }
+
+  const vars: string[] = []
+  const accent = normalizeCssColor(override?.accentColor)
+  const text = normalizeCssColor(override?.textColor)
+  const font = resolveFontFamilyCss(override?.fontFamily)
+  if (accent) {
+    vars.push(`--section-accent:${accent}`, `--section-rule:${accent}`, `--section-subheading:${accent}`)
+  }
+  if (text) {
+    vars.push(`--section-text:${text}`)
+  }
+  if (font) {
+    vars.push(`--section-font:${escapeHtml(font)}`)
+  }
+  if (typeof override?.titleFontSize === 'number' && Number.isFinite(override.titleFontSize)) {
+    vars.push(`--section-title-size:${override.titleFontSize}px`)
+  }
+  if (typeof override?.bodyFontSize === 'number' && Number.isFinite(override.bodyFontSize)) {
+    vars.push(`--section-body-size:${override.bodyFontSize}px`)
+  }
+  if (typeof override?.itemTitleFontSize === 'number' && Number.isFinite(override.itemTitleFontSize)) {
+    vars.push(`--section-item-title-size:${override.itemTitleFontSize}px`)
+  }
+
+  return {
+    classAttr: classes.join(' '),
+    styleAttr: vars.length > 0 ? ` style="${vars.join(';')}"` : '',
+    override,
+  }
+}
+
+function renderExperienceItemsHTML(
+  items: ResumeData['experience'],
+  editableAttr: string,
+  defaultCompanyFontSize?: number
+): string {
+  return (items || [])
+    .map(rawExp => {
+      const exp = rawExp as ResumeData['experience'][number] & {
+        date?: string
+        details?: string
+        startDate?: string
+        endDate?: string
+        description?: string
+        department?: string
+        companyNameFontSize?: number
+      }
+      const logoUrl = exp.companyLogo ? getLogoUrl(exp.companyLogo) : null
+      const logoSize = exp.companyLogoSize || 22
+      const logoHtml = logoUrl
+        ? `<img src="${escapeHtml(logoUrl)}" alt="" style="height:${logoSize}px;max-width:${logoSize * 3}px;object-fit:contain;flex-shrink:0" onerror="this.style.display='none'" />`
+        : ''
+      const dateStr = (exp.startDate || exp.endDate)
+        ? `${exp.startDate || ''} - ${exp.endDate || ''}`.replace(/^\s*-\s*|\s*-\s*$/g, '')
+        : (exp.date || '')
+      const desc = exp.description || exp.details || ''
+      const titleFontStyle = formatFontSizeInlineStyle(exp.companyNameFontSize ?? defaultCompanyFontSize)
+      return `
+        <div class="item experience-item">
+          <div class="item-header">
+            <div class="item-title-group">
+              ${logoHtml}
+              <span class="item-title" ${editableAttr}${titleFontStyle}>${escapeHtml(exp.company)}</span>
+              ${exp.position ? `<span class="item-subtitle" ${editableAttr}>${escapeHtml(exp.position)}</span>` : ''}
+              ${exp.department ? `<span class="item-dept" ${editableAttr}>${escapeHtml(exp.department)}</span>` : ''}
+            </div>
+            ${dateStr ? `<span class="item-date" ${editableAttr}>${escapeHtml(dateStr)}</span>` : ''}
+          </div>
+          ${desc ? `<div class="item-description" ${editableAttr}>${sanitizeRichText(desc)}</div>` : ''}
+        </div>
+      `
+    })
+    .join('')
+}
+
+function renderCustomSectionHTML(
+  sectionId: string,
+  sectionTitle: string,
+  items: CustomItem[],
+  config: CustomSectionConfig | undefined,
+  classAttr: string,
+  styleAttr: string,
+  editableAttr: string,
+  defaultItemTitleSize?: number
+): string {
+  if (!items || items.length === 0) return ''
+  const layout = config?.layout || 'structured'
+  const titleFontStyle = formatFontSizeInlineStyle(defaultItemTitleSize)
+
+  if (layout === 'text') {
+    const paragraphs = items
+      .map(item => {
+        const heading = [item.title, item.subtitle, item.dateRange].filter(Boolean).join(' · ')
+        const body = item.description ? sanitizeRichText(item.description) : ''
+        if (!heading && !body) return ''
+        return `
+          <div class="item custom-item">
+            ${heading ? `<div class="item-title" ${editableAttr}${titleFontStyle}>${escapeHtml(heading)}</div>` : ''}
+            ${body ? `<div class="item-description" ${editableAttr}>${body}</div>` : ''}
+          </div>
+        `
+      })
+      .filter(Boolean)
+      .join('')
+    if (!paragraphs) return ''
+    return `
+      <section class="${classAttr}" data-section-id="${escapeHtml(sectionId)}"${styleAttr}>
+        <h2 class="section-title" ${editableAttr}>${escapeHtml(sectionTitle)}</h2>
+        <div class="section-content">${paragraphs}</div>
+      </section>
+    `
+  }
+
+  if (layout === 'bullets') {
+    const listHtml = items
+      .map(item => {
+        const parts = [item.title, item.subtitle, item.dateRange].filter(Boolean).map(escapeHtml)
+        const desc = item.description ? sanitizeRichText(item.description) : ''
+        const lead = parts.length > 0 ? `<strong${titleFontStyle}>${parts.join(' · ')}</strong>` : ''
+        return `<li>${lead}${lead && desc ? '：' : ''}${desc}</li>`
+      })
+      .join('')
+    return `
+      <section class="${classAttr}" data-section-id="${escapeHtml(sectionId)}"${styleAttr}>
+        <h2 class="section-title" ${editableAttr}>${escapeHtml(sectionTitle)}</h2>
+        <div class="section-content item-description"><ul>${listHtml}</ul></div>
+      </section>
+    `
+  }
+
+  if (layout === 'keyValue') {
+    const rowsHtml = items
+      .map(item => {
+        const extras = (item.extraFields || [])
+          .filter(f => f.label || f.value)
+          .map(f => `<div class="kv-cell"><span class="kv-label">${escapeHtml(f.label)}：</span><span class="kv-val">${escapeHtml(f.value)}</span></div>`)
+          .join('')
+        return `
+          <div class="item custom-item">
+            <div class="key-value-grid">
+              ${item.title ? `<div class="kv-cell"><span class="kv-label" ${editableAttr}${titleFontStyle}>${escapeHtml(item.title)}</span>${item.subtitle ? `<span class="kv-val" ${editableAttr}>：${escapeHtml(item.subtitle)}</span>` : ''}</div>` : ''}
+              ${item.dateRange ? `<div class="kv-cell"><span class="item-date" ${editableAttr}>${escapeHtml(item.dateRange)}</span></div>` : ''}
+              ${extras}
+            </div>
+            ${item.description ? `<div class="item-description" ${editableAttr}>${sanitizeRichText(item.description)}</div>` : ''}
+          </div>
+        `
+      })
+      .join('')
+    return `
+      <section class="${classAttr}" data-section-id="${escapeHtml(sectionId)}"${styleAttr}>
+        <h2 class="section-title" ${editableAttr}>${escapeHtml(sectionTitle)}</h2>
+        <div class="section-content">${rowsHtml}</div>
+      </section>
+    `
+  }
+
+  const structuredHtml = items
+    .map(item => {
+      const extras = (item.extraFields || [])
+        .filter(f => f.label || f.value)
+        .map(f => `<span class="custom-extra-pill">${f.label ? `${escapeHtml(f.label)}: ` : ''}${escapeHtml(f.value)}</span>`)
+        .join('')
+      return `
+        <div class="item custom-item">
+          <div class="item-header">
+            <div class="item-title-group">
+              ${item.title ? `<span class="item-title" ${editableAttr}${titleFontStyle}>${escapeHtml(item.title)}</span>` : ''}
+              ${item.subtitle ? `<span class="item-subtitle" ${editableAttr}>${escapeHtml(item.subtitle)}</span>` : ''}
+            </div>
+            ${item.dateRange ? `<span class="item-date" ${editableAttr}>${escapeHtml(item.dateRange)}</span>` : ''}
+          </div>
+          ${extras ? `<div class="custom-extra-fields">${extras}</div>` : ''}
+          ${item.description ? `<div class="item-description" ${editableAttr}>${sanitizeRichText(item.description)}</div>` : ''}
+        </div>
+      `
+    })
+    .join('')
+
+  return `
+    <section class="${classAttr}" data-section-id="${escapeHtml(sectionId)}"${styleAttr}>
+      <h2 class="section-title" ${editableAttr}>${escapeHtml(sectionTitle)}</h2>
+      <div class="section-content">${structuredHtml}</div>
+    </section>
+  `
+}
+
 // 模块生成
 function generateSectionHTML(
   section: { id: string; title: string },
   resumeData: ResumeData,
-  editableAttr: string
+  editableAttr: string,
+  styleCtx?: AsuResolvedStyleContext
 ): string {
-  const { basic, experience, education, projects, openSource, awards, selfEvaluation, skillContent } = resumeData
+  const {
+    experience,
+    workExperience,
+    education,
+    projects,
+    openSource,
+    awards,
+    selfEvaluation,
+    skillContent,
+    customData,
+    globalSettings,
+  } = resumeData
   const sectionId = section.id
   const sectionTitle = section.title
+  const { classAttr, styleAttr, override } = buildSectionAttributes(sectionId, globalSettings)
+  const itemTitleFallback = override?.itemTitleFontSize
 
   switch (sectionId) {
     case 'basic':
@@ -150,16 +381,17 @@ function generateSectionHTML(
     case 'skills':
       if (!skillContent) return ''
       return `
-        <section class="template-section">
+        <section class="${classAttr}" data-section-id="${escapeHtml(sectionId)}"${styleAttr}>
           <h2 class="section-title" ${editableAttr}>${escapeHtml(sectionTitle)}</h2>
           <div class="section-content skill-content" ${editableAttr}>${sanitizeRichText(skillContent)}</div>
         </section>
       `
 
     case 'selfEvaluation':
+    case 'summary':
       if (!selfEvaluation) return ''
       return `
-        <section class="template-section">
+        <section class="${classAttr}" data-section-id="${escapeHtml(sectionId)}"${styleAttr}>
           <h2 class="section-title" ${editableAttr}>${escapeHtml(sectionTitle)}</h2>
           <div class="section-content self-evaluation" ${editableAttr}>${sanitizeRichText(selfEvaluation)}</div>
         </section>
@@ -168,25 +400,35 @@ function generateSectionHTML(
     case 'education':
       if (!education || education.length === 0) return ''
       return `
-        <section class="template-section">
+        <section class="${classAttr}" data-section-id="${escapeHtml(sectionId)}"${styleAttr}>
           <h2 class="section-title" ${editableAttr}>${escapeHtml(sectionTitle)}</h2>
           <div class="section-content">
-            ${education.map(edu => {
+            ${education.map(rawEdu => {
+              const edu = rawEdu as ResumeData['education'][number] & {
+                date?: string
+                schoolNameFontSize?: number
+              }
               const logoUrl = edu.schoolLogo ? getSchoolLogoUrl(edu.schoolLogo) : null
               const logoSize = edu.schoolLogoSize || 22
               const logoHtml = logoUrl
                 ? `<img src="${escapeHtml(logoUrl)}" alt="" style="height:${logoSize}px;max-width:${logoSize * 3}px;object-fit:contain;flex-shrink:0" onerror="this.style.display='none'" />`
                 : ''
+              const dateStr = (edu.startDate || edu.endDate)
+                ? `${edu.startDate || ''} - ${edu.endDate || ''}`.replace(/^\s*-\s*|\s*-\s*$/g, '')
+                : (edu.date || '')
+              const titleFontStyle = formatFontSizeInlineStyle(
+                edu.schoolNameFontSize ?? itemTitleFallback ?? styleCtx?.schoolNameFontSize
+              )
               return `
                 <div class="item education-item">
                   <div class="item-header">
                     <div class="item-title-group">
                       ${logoHtml}
-                      <span class="item-title" ${editableAttr}>${escapeHtml(edu.school)}</span>
+                      <span class="item-title" ${editableAttr}${titleFontStyle}>${escapeHtml(edu.school)}</span>
                       ${edu.major ? `<span class="item-subtitle" ${editableAttr}>${escapeHtml(edu.major)}</span>` : ''}
                       ${edu.degree ? `<span class="item-degree" ${editableAttr}>${escapeHtml(edu.degree)}</span>` : ''}
                     </div>
-                    ${edu.startDate || edu.endDate ? `<span class="item-date" ${editableAttr}>${escapeHtml(edu.startDate)} - ${escapeHtml(edu.endDate)}</span>` : ''}
+                    ${dateStr ? `<span class="item-date" ${editableAttr}>${escapeHtml(dateStr)}</span>` : ''}
                   </div>
                   ${edu.description ? `<div class="item-description" ${editableAttr}>${sanitizeRichText(edu.description)}</div>` : ''}
                 </div>
@@ -197,55 +439,71 @@ function generateSectionHTML(
       `
 
     case 'experience':
-      if (!experience || experience.length === 0) return ''
+    case 'internships': {
+      const expItems = (experience && experience.length > 0) ? experience : (workExperience || [])
+      if (!expItems || expItems.length === 0) return ''
       return `
-        <section class="template-section">
+        <section class="${classAttr}" data-section-id="${escapeHtml(sectionId)}"${styleAttr}>
           <h2 class="section-title" ${editableAttr}>${escapeHtml(sectionTitle)}</h2>
           <div class="section-content">
-            ${experience.map(exp => {
-              const logoUrl = exp.companyLogo ? getLogoUrl(exp.companyLogo) : null
-              const logoSize = exp.companyLogoSize || 22
-              const logoHtml = logoUrl
-                ? `<img src="${escapeHtml(logoUrl)}" alt="" style="height:${logoSize}px;max-width:${logoSize * 3}px;object-fit:contain;flex-shrink:0" onerror="this.style.display='none'" />`
-                : ''
-              return `
-                <div class="item experience-item">
-                  <div class="item-header">
-                    <div class="item-title-group">
-                      ${logoHtml}
-                      <span class="item-title" ${editableAttr}>${escapeHtml(exp.company)}</span>
-                      ${exp.position ? `<span class="item-subtitle" ${editableAttr}>${escapeHtml(exp.position)}</span>` : ''}
-                      ${exp.department ? `<span class="item-dept" ${editableAttr}>${escapeHtml(exp.department)}</span>` : ''}
-                    </div>
-                    ${exp.startDate || exp.endDate ? `<span class="item-date" ${editableAttr}>${escapeHtml(exp.startDate)} - ${escapeHtml(exp.endDate)}</span>` : ''}
-                  </div>
-                  ${exp.description ? `<div class="item-description" ${editableAttr}>${sanitizeRichText(exp.description)}</div>` : ''}
-                </div>
-              `
-            }).join('')}
+            ${renderExperienceItemsHTML(expItems, editableAttr, itemTitleFallback ?? styleCtx?.companyNameFontSize)}
           </div>
         </section>
       `
+    }
+
+    case 'workExperience': {
+      if (!workExperience || workExperience.length === 0) return ''
+      return `
+        <section class="${classAttr}" data-section-id="${escapeHtml(sectionId)}"${styleAttr}>
+          <h2 class="section-title" ${editableAttr}>${escapeHtml(sectionTitle)}</h2>
+          <div class="section-content">
+            ${renderExperienceItemsHTML(workExperience, editableAttr, itemTitleFallback ?? styleCtx?.companyNameFontSize)}
+          </div>
+        </section>
+      `
+    }
 
     case 'projects':
       if (!projects || projects.length === 0) return ''
       return `
-        <section class="template-section">
+        <section class="${classAttr}" data-section-id="${escapeHtml(sectionId)}"${styleAttr}>
           <h2 class="section-title" ${editableAttr}>${escapeHtml(sectionTitle)}</h2>
           <div class="section-content">
-            ${projects.map(proj => `
+            ${projects.map(rawProj => {
+              const proj = rawProj as ResumeData['projects'][number] & {
+                link?: string
+                projectLink?: string
+                date?: string
+                startDate?: string
+                endDate?: string
+                projectNameFontSize?: number
+                projectLinkFontSize?: number
+              }
+              const rawLink = proj.projectLink || proj.link
+              const dateStr = (proj.startDate || proj.endDate)
+                ? `${proj.startDate || ''} - ${proj.endDate || ''}`.replace(/^\s*-\s*|\s*-\s*$/g, '')
+                : (proj.date || '')
+              const titleFontStyle = formatFontSizeInlineStyle(
+                proj.projectNameFontSize ?? itemTitleFallback ?? styleCtx?.projectNameFontSize
+              )
+              const linkFontStyle = formatFontSizeInlineStyle(
+                proj.projectLinkFontSize ?? styleCtx?.projectLinkFontSize
+              )
+              return `
               <div class="item project-item">
                 <div class="item-header">
                   <div class="item-title-group">
-                    <span class="item-title" ${editableAttr}>${escapeHtml(proj.name)}</span>
+                    <span class="item-title" ${editableAttr}${titleFontStyle}>${escapeHtml(proj.name)}</span>
                     ${proj.role ? `<span class="item-subtitle" ${editableAttr}>${escapeHtml(proj.role)}</span>` : ''}
-                    ${proj.projectLink && isValidHttpUrl(proj.projectLink) ? `<a href="${escapeHtml(proj.projectLink.trim())}" target="_blank" rel="noopener noreferrer" class="item-link no-print">🔗 Link</a>` : ''}
+                    ${rawLink && isValidHttpUrl(rawLink) ? `<a href="${escapeHtml(rawLink.trim())}" target="_blank" rel="noopener noreferrer" class="item-link no-print"${linkFontStyle}>🔗 Link</a>` : ''}
                   </div>
-                  ${proj.startDate || proj.endDate ? `<span class="item-date" ${editableAttr}>${escapeHtml(proj.startDate)} - ${escapeHtml(proj.endDate)}</span>` : ''}
+                  ${dateStr ? `<span class="item-date" ${editableAttr}>${escapeHtml(dateStr)}</span>` : ''}
                 </div>
                 ${proj.description ? `<div class="item-description" ${editableAttr}>${sanitizeRichText(proj.description)}</div>` : ''}
               </div>
-            `).join('')}
+              `
+            }).join('')}
           </div>
         </section>
       `
@@ -253,7 +511,7 @@ function generateSectionHTML(
     case 'openSource':
       if (!openSource || openSource.length === 0) return ''
       return `
-        <section class="template-section">
+        <section class="${classAttr}" data-section-id="${escapeHtml(sectionId)}"${styleAttr}>
           <h2 class="section-title" ${editableAttr}>${escapeHtml(sectionTitle)}</h2>
           <div class="section-content">
             ${openSource.map(rawOs => {
@@ -267,6 +525,9 @@ function generateSectionHTML(
                 date?: string
                 repo?: string
                 description?: string
+                projectNameFontSize?: number
+                repoUrlFontSize?: number
+                projectLinkFontSize?: number
               }
               const projectName = os.project || os.name || ''
               const roleText = (os.role || '').trim()
@@ -274,16 +535,22 @@ function generateSectionHTML(
               const shortRole = roleText && !isLongRole ? roleText : ''
               const longRole = roleText && isLongRole ? roleText : ''
               const dateText = (os.startDate || os.endDate)
-                ? `${os.startDate || ''} - ${os.endDate || ''}`
+                ? `${os.startDate || ''} - ${os.endDate || ''}`.replace(/^\s*-\s*|\s*-\s*$/g, '')
                 : (os.date || '')
+              const titleFontStyle = formatFontSizeInlineStyle(
+                os.projectNameFontSize ?? itemTitleFallback ?? styleCtx?.projectNameFontSize
+              )
+              const linkFontStyle = formatFontSizeInlineStyle(
+                os.repoUrlFontSize ?? os.projectLinkFontSize ?? styleCtx?.projectLinkFontSize
+              )
               return `
               <div class="item open-source-item">
                 <div class="item-header">
                   <div class="item-title-group">
-                    <span class="item-title" ${editableAttr}>${escapeHtml(projectName)}</span>
+                    <span class="item-title" ${editableAttr}${titleFontStyle}>${escapeHtml(projectName)}</span>
                     ${shortRole ? `<span class="item-subtitle" ${editableAttr}>${escapeHtml(shortRole)}</span>` : ''}
                     ${os.stars ? `<span class="item-stars">★ ${escapeHtml(String(os.stars))}</span>` : ''}
-                    ${os.repo && isValidHttpUrl(os.repo) ? `<a href="${escapeHtml(os.repo.trim())}" target="_blank" rel="noopener noreferrer" class="item-link no-print">GitHub</a>` : ''}
+                    ${os.repo && isValidHttpUrl(os.repo) ? `<a href="${escapeHtml(os.repo.trim())}" target="_blank" rel="noopener noreferrer" class="item-link no-print"${linkFontStyle}>GitHub</a>` : ''}
                   </div>
                   ${dateText ? `<span class="item-date" ${editableAttr}>${escapeHtml(dateText)}</span>` : ''}
                 </div>
@@ -299,23 +566,44 @@ function generateSectionHTML(
     case 'awards':
       if (!awards || awards.length === 0) return ''
       return `
-        <section class="template-section">
+        <section class="${classAttr}" data-section-id="${escapeHtml(sectionId)}"${styleAttr}>
           <h2 class="section-title" ${editableAttr}>${escapeHtml(sectionTitle)}</h2>
           <div class="section-content">
-            ${awards.map(aw => `
+            ${awards.map(rawAw => {
+              const aw = rawAw as ResumeData['awards'][number] & { name?: string; title?: string; issuer?: string }
+              const titleText = aw.name || aw.title || ''
+              return `
               <div class="item award-item">
                 <div class="item-header">
-                  <span class="item-title" ${editableAttr}>${escapeHtml(aw.name)}</span>
+                  <div class="item-title-group">
+                    <span class="item-title" ${editableAttr}${formatFontSizeInlineStyle(itemTitleFallback)}>${escapeHtml(titleText)}</span>
+                    ${aw.issuer ? `<span class="item-subtitle" ${editableAttr}>${escapeHtml(aw.issuer)}</span>` : ''}
+                  </div>
                   ${aw.date ? `<span class="item-date" ${editableAttr}>${escapeHtml(aw.date)}</span>` : ''}
                 </div>
                 ${aw.description ? `<div class="item-description" ${editableAttr}>${sanitizeRichText(aw.description)}</div>` : ''}
               </div>
-            `).join('')}
+              `
+            }).join('')}
           </div>
         </section>
       `
 
     default:
+      if (sectionId.startsWith('custom_')) {
+        const customItems = customData?.[sectionId] || []
+        const customConfig = globalSettings?.customSectionConfigs?.[sectionId]
+        return renderCustomSectionHTML(
+          sectionId,
+          sectionTitle,
+          customItems,
+          customConfig,
+          classAttr,
+          styleAttr,
+          editableAttr,
+          itemTitleFallback
+        )
+      }
       return ''
   }
 }
@@ -326,27 +614,82 @@ export function generateHTML(
   options?: GenerateHTMLOptions
 ): string {
   const isEditable = options?.editable ?? true
-  const isAsuTech = templateId === 'asu-tech'
-  const themeColor = options?.themeColor || (isAsuTech ? '#2458b8' : '#2563eb')
+  const { basic, globalSettings, menuSections } = resumeData
+  const legacyBasic = basic as ResumeData['basic'] & { github?: string; website?: string }
+  const sectionOrder = (resumeData as ResumeData & { sectionOrder?: { id: string; title: string }[] }).sectionOrder
+  const effectiveTemplateId =
+    templateId ||
+    resumeData.templateType ||
+    (typeof globalSettings?.builderSettings?.templateId === 'string'
+      ? globalSettings.builderSettings.templateId
+      : undefined)
+  const isAsuTech = effectiveTemplateId === 'asu-tech'
+  const isAsuVariant = typeof effectiveTemplateId === 'string' && /^asu-\d{2}$/.test(effectiveTemplateId)
+  const styleCtx = buildStyleContextFromGlobalSettings(globalSettings)
+
+  const defaultAccent = isAsuTech
+    ? '#2458b8'
+    : isAsuVariant && effectiveTemplateId && ASU_BLACK_DEFAULT_VARIANTS.has(effectiveTemplateId)
+      ? '#151515'
+      : isAsuVariant && effectiveTemplateId && ASU_GRAY_DEFAULT_VARIANTS.has(effectiveTemplateId)
+        ? '#334155'
+        : isAsuVariant
+          ? '#244b9b'
+          : '#2563eb'
+  const explicitAccent =
+    normalizeCssColor(options?.themeColor) ||
+    normalizeCssColor(styleCtx?.themeColor) ||
+    normalizeCssColor(globalSettings?.themeColor)
+  const themeColor = explicitAccent || options?.themeColor || defaultAccent
+  const textColor = styleCtx?.textColor || (isAsuTech || isAsuVariant ? '#181a1f' : '#1e293b')
+  const rawCustomFont = styleCtx?.fontFamily || globalSettings?.fontFamily
+  const resolvedFontFamily = rawCustomFont
+    ? (rawCustomFont.includes(',')
+        ? resolveFontFamilyCss(rawCustomFont) || formatFontFamily(rawCustomFont)
+        : formatFontFamily(rawCustomFont))
+    : styleCtx?.bodyFont
+      ? resolveFontFamilyCss(styleCtx.bodyFont) || formatFontFamily(undefined)
+      : formatFontFamily(undefined)
+  const baseFontSizeCss = styleCtx?.fontSizePt
+    ? `${styleCtx.fontSizePt}pt`
+    : styleCtx?.baseFontSizePx
+      ? `${styleCtx.baseFontSizePx}px`
+      : '10pt'
+  const lineHeightValue = styleCtx?.lineHeight ?? 1.45
+  const sectionGapCss = styleCtx?.sectionSpacingPx !== undefined ? `${styleCtx.sectionSpacingPx}px` : '16px'
+
   const editableAttr = isEditable ? 'contenteditable="true" spellcheck="false"' : ''
-  const { basic, globalSettings, sectionOrder } = resumeData
 
   const activeSections = sectionOrder && sectionOrder.length > 0
     ? sectionOrder
-    : [
-        { id: 'education', title: '教育背景' },
-        { id: 'experience', title: '工作经历' },
-        { id: 'projects', title: '项目经历' },
-        { id: 'openSource', title: '开源经历' },
-        { id: 'skills', title: '专业技能' },
-        { id: 'awards', title: '荣誉奖项' },
-        { id: 'selfEvaluation', title: '自我评价' },
-      ]
+    : menuSections && menuSections.length > 0
+      ? [...menuSections]
+          .filter(s => s.enabled !== false && s.id !== 'basic')
+          .sort((a, b) => (a.order ?? 0) - (b.order ?? 0))
+          .map(s => ({ id: s.id, title: s.title }))
+      : [
+          { id: 'education', title: '教育背景' },
+          { id: 'experience', title: '工作经历' },
+          { id: 'projects', title: '项目经历' },
+          { id: 'openSource', title: '开源经历' },
+          { id: 'skills', title: '专业技能' },
+          { id: 'awards', title: '荣誉奖项' },
+          { id: 'selfEvaluation', title: '自我评价' },
+        ]
 
   const sectionsHtml = activeSections
-    .map(sec => generateSectionHTML(sec, resumeData, editableAttr))
+    .map(sec => generateSectionHTML(sec, resumeData, editableAttr, styleCtx))
     .filter(Boolean)
     .join('\n')
+
+  const containerClasses = [
+    'html-template-container',
+    isAsuTech ? 'template-asu-tech' : '',
+    isAsuVariant ? `template-asu-variant template-${effectiveTemplateId}` : '',
+    effectiveTemplateId && ASU_BLACK_DEFAULT_VARIANTS.has(effectiveTemplateId) ? 'variant-black' : '',
+  ]
+    .filter(Boolean)
+    .join(' ')
 
   return `<!DOCTYPE html>
 <html lang="zh-CN">
@@ -357,10 +700,12 @@ export function generateHTML(
   <style>
     :root {
       --theme-color: ${themeColor};
-      --section-gap: 16px;
+      --text-color: ${textColor};
+      --base-font-size: ${baseFontSizeCss};
+      --section-gap: ${sectionGapCss};
       --item-gap: 10px;
       --page-padding: 32px;
-      --line-height: 1.45;
+      --line-height: ${lineHeightValue};
       --list-item-gap: 3px;
     }
 
@@ -372,8 +717,9 @@ export function generateHTML(
 
     body {
       background-color: #f1f5f9;
-      color: #1e293b;
-      font-family: ${formatFontFamily(globalSettings?.fontFamily)};
+      color: var(--text-color);
+      font-family: ${resolvedFontFamily};
+      font-size: var(--base-font-size);
       line-height: var(--line-height);
       padding: 24px 0 80px 0;
       -webkit-font-smoothing: antialiased;
@@ -460,15 +806,56 @@ export function generateHTML(
     /* 章节与条目 */
     .template-section {
       margin-bottom: var(--section-gap);
+      color: var(--section-text, var(--text-color));
+      font-family: var(--section-font, inherit);
       break-inside: avoid;
       page-break-inside: avoid;
     }
 
+    .template-section .section-content,
+    .template-section .item-description {
+      font-size: var(--section-body-size, inherit);
+    }
+
+    .template-section.section-density-compact {
+      margin-bottom: 8px;
+    }
+
+    .template-section.section-density-compact .item {
+      margin-bottom: 5px;
+    }
+
+    .template-section.section-density-relaxed {
+      margin-bottom: 22px;
+    }
+
+    .template-section.section-style-card .section-content {
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 10px 12px;
+      background: #f8fafc;
+    }
+
+    .template-section.section-style-minimal .section-title {
+      border-bottom: none;
+      letter-spacing: 0.04em;
+    }
+
+    .template-section.section-style-compact .item-header {
+      margin-bottom: 1px;
+    }
+
+    .template-section.section-style-timeline .section-content {
+      border-left: 2px solid var(--section-rule, var(--theme-color));
+      padding-left: 12px;
+      margin-left: 4px;
+    }
+
     .section-title {
-      font-size: 12.5pt;
+      font-size: var(--section-title-size, 12.5pt);
       font-weight: 700;
-      color: var(--theme-color);
-      border-bottom: 1.5px solid var(--theme-color);
+      color: var(--section-accent, var(--theme-color));
+      border-bottom: 1.5px solid var(--section-rule, var(--section-accent, var(--theme-color)));
       padding-bottom: 2px;
       margin-bottom: 8px;
     }
@@ -494,9 +881,37 @@ export function generateHTML(
     }
 
     .item-title {
-      font-size: 10.5pt;
+      font-size: var(--section-item-title-size, 10.5pt);
       font-weight: 700;
+      color: var(--section-subheading, #0f172a);
+    }
+
+    .key-value-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+      font-size: 9.5pt;
+      margin-bottom: 3px;
+    }
+
+    .kv-label {
+      font-weight: 600;
       color: #0f172a;
+    }
+
+    .custom-extra-fields {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px 10px;
+      margin-bottom: 3px;
+      font-size: 8.8pt;
+      color: #475569;
+    }
+
+    .custom-extra-pill {
+      background: #f1f5f9;
+      padding: 1px 6px;
+      border-radius: 3px;
     }
 
     .item-subtitle, .item-degree, .item-dept {
@@ -545,34 +960,38 @@ export function generateHTML(
       font-family: 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace;
     }
 
-    .html-template-container.template-asu-tech {
-      --theme-color: #2458b8;
-      color: #181a1f;
+    .html-template-container.template-asu-tech,
+    .html-template-container.template-asu-variant {
+      color: var(--text-color, #181a1f);
       padding: 18px 24px 20px;
     }
 
-    .html-template-container.template-asu-tech .template-header {
+    .html-template-container.template-asu-tech .template-header,
+    .html-template-container.template-asu-variant .template-header {
       border-bottom: none;
       padding-bottom: 6px;
       margin-bottom: 10px;
     }
 
-    .html-template-container.template-asu-tech .candidate-name {
+    .html-template-container.template-asu-tech .candidate-name,
+    .html-template-container.template-asu-variant .candidate-name {
       font-size: 24pt;
       font-weight: 800;
       color: #151515;
     }
 
-    .html-template-container.template-asu-tech .section-title {
-      font-size: 18.5pt;
+    .html-template-container.template-asu-tech .section-title,
+    .html-template-container.template-asu-variant .section-title {
+      font-size: var(--section-title-size, 18.5pt);
       font-weight: 800;
-      color: #2458b8;
-      border-bottom: 2px solid #2458b8;
+      color: var(--section-accent, var(--theme-color));
+      border-bottom: 2px solid var(--section-rule, var(--section-accent, var(--theme-color)));
       padding-bottom: 3px;
       margin-bottom: 8px;
     }
 
-    .html-template-container.template-asu-tech .item-header {
+    .html-template-container.template-asu-tech .item-header,
+    .html-template-container.template-asu-variant .item-header {
       min-height: 31px;
       padding: 4px 10px;
       border-radius: 4px;
@@ -727,7 +1146,7 @@ export function generateHTML(
   </div>` : ''}
 
   <!-- 简历主容器 -->
-  <div class="html-template-container${isAsuTech ? ' template-asu-tech' : ''}" id="resume-container">
+  <div class="${containerClasses}" id="resume-container">
     <!-- Header -->
     <header class="template-header">
       <div class="header-left">
@@ -737,8 +1156,8 @@ export function generateHTML(
           ${basic.phone ? `<span class="contact-item">${SVG_ICONS.phone} <span ${editableAttr}>${escapeHtml(basic.phone)}</span></span>` : ''}
           ${basic.email ? `<span class="contact-item">${SVG_ICONS.mail} <span ${editableAttr}>${escapeHtml(basic.email)}</span></span>` : ''}
           ${basic.location ? `<span class="contact-item">${SVG_ICONS.mapPin} <span ${editableAttr}>${escapeHtml(basic.location)}</span></span>` : ''}
-          ${basic.github ? `<span class="contact-item">${SVG_ICONS.github} <span ${editableAttr}>${escapeHtml(basic.github)}</span></span>` : ''}
-          ${basic.website ? `<span class="contact-item">${SVG_ICONS.globe} <span ${editableAttr}>${escapeHtml(basic.website)}</span></span>` : ''}
+          ${legacyBasic.github ? `<span class="contact-item">${SVG_ICONS.github} <span ${editableAttr}>${escapeHtml(legacyBasic.github)}</span></span>` : ''}
+          ${(legacyBasic.website || basic.blog) ? `<span class="contact-item">${SVG_ICONS.globe} <span ${editableAttr}>${escapeHtml(legacyBasic.website || basic.blog)}</span></span>` : ''}
         </div>
       </div>
       ${basic.photo ? `
