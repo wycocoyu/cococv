@@ -141,6 +141,40 @@ export interface CustomItem {
   dateRange: string
   description: string  // HTML 格式
   visible: boolean
+  extraFields?: { id: string; label: string; value: string }[]
+}
+
+/** 单模块视觉风格预设 */
+export type ModuleLayoutStyle = 'default' | 'compact' | 'card' | 'minimal' | 'timeline'
+
+/** 单模块样式覆盖配置（按 menuSections[].id 或映射键存储） */
+export interface SectionStyleOverride {
+  style?: ModuleLayoutStyle
+  accentColor?: string
+  textColor?: string
+  titleFontSize?: number
+  bodyFontSize?: number
+  itemTitleFontSize?: number
+  fontFamily?: string
+  density?: 'compact' | 'normal' | 'relaxed'
+}
+
+/** 自定义模块版式类型 */
+export type CustomSectionLayout = 'structured' | 'bullets' | 'text' | 'keyValue'
+
+/** 自定义模块字段配置 */
+export interface CustomFieldConfig {
+  key: 'title' | 'subtitle' | 'dateRange' | 'description'
+  label: string
+  visible: boolean
+  inputMode?: 'dateRange' | 'text'
+  placeholder?: string
+}
+
+/** 自定义模块结构配置 */
+export interface CustomSectionConfig {
+  layout: CustomSectionLayout
+  fields?: CustomFieldConfig[]
 }
 
 /**
@@ -149,6 +183,7 @@ export interface CustomItem {
 export interface GlobalSettings {
   themeColor?: string
   fontFamily?: string
+  fontSize?: number  // 兼容本地 skill 传入的全局字号
   baseFontSize?: number
   pagePadding?: number
   paragraphSpacing?: number
@@ -159,6 +194,9 @@ export interface GlobalSettings {
   useIconMode?: boolean
   centerSubtitle?: boolean
   companyNameFontSize?: number  // 公司名称字号（px），默认跟随 item-title 15px
+  schoolNameFontSize?: number  // 学校名称字号（px）
+  projectNameFontSize?: number  // 项目名称字号（px）
+  projectLinkFontSize?: number  // 项目链接字号（px）
   companyLogoSize?: number  // 公司 Logo 大小（px），默认 20，范围 14-32
   experienceListType?: 'none' | 'unordered' | 'ordered'  // 工作经历列表类型：无列表、无序列表、有序列表
   awardsListType?: 'unordered' | 'ordered'  // 荣誉奖项列表类型：无序列表/有序列表
@@ -175,6 +213,14 @@ export interface GlobalSettings {
   latexHeaderTopGapPx?: number  // 头部顶部空白（px，可为负）
   latexHeaderNameContactGapPx?: number  // 姓名与联系信息间距调整（px，可为负）
   latexHeaderBottomGapPx?: number  // 联系信息下方空白（px，可为负）
+  latexFontFamily?: 'classic' | 'sans' | 'song' | 'kai' | 'serif' | 'mono'
+  latexAccentColor?: string  // LaTeX 标题与分割线强调色（如 '#151515'）
+  latexTextColor?: string  // LaTeX 正文文字色
+  latexStylePreset?: 'classic' | 'modern' | 'minimal' | 'academic'
+  /** 单模块样式覆盖映射 */
+  sectionStyles?: Record<string, SectionStyleOverride>
+  /** 自定义模块字段与版式配置映射 */
+  customSectionConfigs?: Record<string, CustomSectionConfig>
   birthDateDisplayMode?: 'birthDate' | 'age'  // 年龄渲染模式：显示出生年月 | 仅显示年龄
   /** @deprecated 改用 fieldLabelModes（每字段）；仅保留用于老简历迁移读取的兜底种子 */
   contactLabelMode?: 'icon' | 'text' | 'none'
