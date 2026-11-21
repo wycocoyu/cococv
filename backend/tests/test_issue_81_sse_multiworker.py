@@ -9,6 +9,8 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
+from backend.main import app  # noqa: E402 — ensures backend/ is on sys.path before unprefixed imports
+
 import backend.agent.approval as approval_store
 import backend.agent.pi_core.stream as pi_stream
 import backend.agent.web.routes.stream as stream_route
@@ -24,7 +26,6 @@ from backend.agent.schema import Memory
 from backend.agent.tool.resume_data_store import ResumeDataStore
 from backend.agent.web import runtime_state_store, session_manager
 from backend.agent.web.streaming.agent_stream import StreamProcessor
-from backend.main import app
 
 
 @pytest.fixture(autouse=True)

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import socket
 from types import SimpleNamespace
 from typing import Any
 
@@ -11,6 +12,8 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
+
+from backend.main import app  # noqa: E402 — ensures backend/ is on sys.path before unprefixed imports
 
 import backend.agent.approval as approval_store
 import backend.agent.web.routes.approval as approval_route
@@ -28,7 +31,6 @@ from backend.agent.pi_core.types import AssistantChunk, ModelTurn, ToolCall, Too
 from backend.agent.schema import Memory
 from backend.agent.tool.resume_data_store import ResumeDataStore
 from backend.agent.web import session_manager
-from backend.main import app
 from middleware.auth import AppUser
 
 
@@ -49,6 +51,16 @@ def _isolated_agent_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(runtime_features, "ROOT_DIR", tmp_path)
     runtime_features.reset_runtime_features_cache()
     ai_guard.reset_ai_guard()
+
+    def _deterministic_getaddrinfo(host, port, *args, **kwargs):
+        normalized = str(host or "").strip().lower().rstrip(".")
+        if normalized in {"api.openai.com", "openrouter.ai", "api.deepseek.com"}:
+            return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 0))]
+        if normalized == "ssrf-private-dns.example.com":
+            return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("10.0.0.8", 0))]
+        raise socket.gaierror(f"offline test DNS stub for {host}")
+
+    monkeypatch.setattr(ai_guard.socket, "getaddrinfo", _deterministic_getaddrinfo)
     metrics_registry.reset()
     session_manager._active_sessions.clear()
     ResumeDataStore._data_by_session.clear()
@@ -392,6 +404,7 @@ def test_byok_ssrf_blocked_and_clearing_byok_restores_server_channel(
         "https://10.0.0.5/v1",
         "https://user:pass@api.openai.com/v1",
         "https://internal.local/v1",
+        "https://ssrf-private-dns.example.com/v1",
         "",
     ):
         resp = client.post(
