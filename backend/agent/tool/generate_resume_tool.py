@@ -95,5 +95,11 @@ class GenerateResumeTool(BaseTool):
             logger.error(f"[GenerateResumeTool] JSON 解析失败: {e}")
             return ToolResult(output="生成失败，LLM 返回格式有误", error=str(e))
         except Exception as e:
-            logger.error(f"[GenerateResumeTool] 生成异常: {e}")
-            return ToolResult(output=f"生成失败: {e}", error=str(e))
+            from backend.services.ai_guard import redact_secrets
+
+            llm_obj = self.llm
+            llm_key = getattr(llm_obj, "api_key", None)
+            extra = (str(llm_key),) if isinstance(llm_key, str) and llm_key else ()
+            safe_err = redact_secrets(str(e), extra)
+            logger.error(f"[GenerateResumeTool] 生成异常: {safe_err}")
+            return ToolResult(output=f"生成失败: {safe_err}", error=safe_err)

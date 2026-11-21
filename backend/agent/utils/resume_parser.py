@@ -255,7 +255,7 @@ def _parse_education(lines: List[str], start_idx: int, education: List) -> int:
                         if not current_edu["major"]:
                             current_edu["major"] = part
 
-        # 检测非 ### 开头的学校行（如 **广东药科大学** | 本科 | 计算机科学与技术专业）
+        # 检测非 ### 开头的学校行（如 **示例大学** | 本科 | 计算机科学与技术专业）
         elif current_edu is None and (line.startswith('**') or '|' in line) and any(keyword in line for keyword in ['大学', '学院', 'School', 'University']):
             # 解析学校行
             school_line = line.replace('**', '').strip()

@@ -122,7 +122,7 @@ export interface AgentStreamHandlers {
   baseUrl?: string;
   headers?: Record<string, string>;
   /** 流式读取的空闲超时（毫秒）：超过该时长未收到任何数据块即判定连接中断。
-   *  后端每 55s 发心跳，故 60s 余量足够；传 <=0 或不传则不启用。 */
+   *  后端每 25s 发心跳，60s 余量足够；传 <=0 或不传则不启用。 */
   idleTimeoutMs?: number;
   /** 业务静默超时（毫秒）：超过该时长未收到任何可解析的业务事件（thought/answer/
    *  tool 等）即判定为"LLM 迟迟不返回"并主动断开。独立于 idleTimeoutMs——后端心跳

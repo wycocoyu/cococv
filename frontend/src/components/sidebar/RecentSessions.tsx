@@ -128,6 +128,9 @@ export function RecentSessions({
 
   const fetchPage = useCallback(
     async (page: number, mode: 'replace' | 'append' = 'replace') => {
+      if (!isAuthenticated) {
+        return;
+      }
       // 鉴权门控统一由下方 useEffect 按 isAuthenticated 判定（兼容 BetterAuth cookie 登录，
       // 该模式下 localStorage.auth_token 为空）。此处不再二次校验 legacy token，
       // 否则会在 BetterAuth 登录态下把历史会话列表误清空。
@@ -191,7 +194,7 @@ export function RecentSessions({
         }
       }
     },
-    [apiBaseUrl, getAuthHeaders, parseErrorMessage]
+    [apiBaseUrl, getAuthHeaders, isAuthenticated, parseErrorMessage]
   );
 
   const loadLocalSessions = useCallback(() => {
