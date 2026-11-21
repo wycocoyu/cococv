@@ -410,22 +410,7 @@ def test_anonymous_score_and_pdf_quota_compatibility(
         == 401
     )
 
-    # 已登录用户恢复正常配额计数
-    ent_db = isolated_db()
-    try:
-        ent_db.add(
-            models.BetterAuthEntitlement(
-                better_auth_user_id="u_quota_1",
-                email="q@test.com",
-                name="Q",
-                role="user",
-                pdf_download_count=0,
-            )
-        )
-        ent_db.commit()
-    finally:
-        ent_db.close()
-
+    # 取消下载次数限制后，已登录用户同样保持无限下载配额
     _override_optional_user(
         AppUser(
             id="u_quota_1",
@@ -437,8 +422,9 @@ def test_anonymous_score_and_pdf_quota_compatibility(
     )
     auth_q = client.get("/api/pdf/quota")
     assert auth_q.status_code == 200
-    assert auth_q.json()["unlimited"] is False
-    assert auth_q.json()["limit"] == 10
+    assert auth_q.json()["unlimited"] is True
+    assert auth_q.json()["limit"] is None
+    assert auth_q.json()["remaining"] is None
     assert auth_q.json()["used"] == 0
 
 
