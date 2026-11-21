@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { Download, Copy, Check, ZoomIn, ZoomOut, Maximize2, FileText, Eye, Calendar, RefreshCw, Edit3 } from 'lucide-react'
 import { cn } from '../lib/utils'
 import { PDFViewerSelector } from '../components/PDFEditor'
-import { recordPdfDownload, renderPDFStream } from '../services/api'
+import { renderPDFStream } from '../services/api'
 import { convertToBackendFormat } from './Workspace/v2/utils/convertToBackend'
 import { saveAs } from 'file-saver'
 import type { ResumeData } from './Workspace/v2/types'
@@ -121,7 +121,7 @@ export default function SharePage() {
     return name.trim().replace(/\s+/g, ' ')
   }
 
-  const handleDownloadPDF = useCallback(async () => {
+  const handleDownloadPDF = useCallback(() => {
     if (!pdfBlob || !resume) return
     
     const name = cleanFileName(resume.name)
@@ -129,15 +129,12 @@ export default function SharePage() {
     const filename = `${name}_简历_${date}.pdf`
     
     try {
-      if (isAuthenticated) {
-        await recordPdfDownload()
-      }
       const file = new File([pdfBlob], filename, { type: 'application/pdf' })
       saveAs(file, filename)
     } catch (error) {
       setPdfProgress(`下载失败: ${(error as Error).message}`)
     }
-  }, [isAuthenticated, pdfBlob, resume])
+  }, [pdfBlob, resume])
 
   const handleImportToWorkspace = useCallback(async () => {
     if (!resume?.data || importing) return

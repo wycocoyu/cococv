@@ -51,9 +51,6 @@ export function LegalLayout({ title, lastUpdated, children }: LegalLayoutProps) 
           <Link to="/privacy" className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
             隐私政策
           </Link>
-          <Link to="/refund" className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">
-            退款政策
-          </Link>
         </div>
       </footer>
     </div>
@@ -83,4 +80,4 @@ export function LegalList({ items }: { items: ReactNode[] }) {
   )
 }
 
-export const SUPPORT_EMAIL = '3658043236@qq.com'
+export const SUPPORT_EMAIL = 'support@cococv.cn'

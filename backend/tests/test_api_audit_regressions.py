@@ -30,7 +30,6 @@ from sqlalchemy.pool import StaticPool
 
 import backend.main as main_module
 from backend.main import app
-from backend.better_auth import BetterAuthUser, get_current_better_auth_user
 import backend.middleware.auth as backend_auth_mod
 import backend.routes.admin as admin_route
 import backend.routes.config as config_route
@@ -338,24 +337,16 @@ def test_agent_resume_content_path_traversal_blocked(isolated_db, monkeypatch):
     assert valid_missing.status_code == 404
 
 
-# 6. Mock billing checkout disabled in production (403) unless ALLOW_MOCK_CHECKOUT=true
-def test_mock_billing_checkout_prod_gate(isolated_db, monkeypatch):
-    async def _fake_ba_user():
-        return BetterAuthUser(id="ba_billing_1", email="bill@example.com", name="Buyer")
-
-    app.dependency_overrides[get_current_better_auth_user] = _fake_ba_user
+# 6. Mock billing checkout route disabled and unmounted (404 regardless of env)
+def test_mock_billing_checkout_disabled_and_unmounted(isolated_db, monkeypatch):
     client = TestClient(app)
 
     monkeypatch.setenv("LOG_MODE", "production")
     monkeypatch.delenv("ALLOW_MOCK_CHECKOUT", raising=False)
-    blocked = client.post("/api/billing/mock-checkout", json={"package": "starter"})
-    assert blocked.status_code == 403
+    assert client.post("/api/billing/mock-checkout", json={"package": "starter"}).status_code == 404
 
     monkeypatch.setenv("ALLOW_MOCK_CHECKOUT", "true")
-    allowed = client.post("/api/billing/mock-checkout", json={"package": "starter"})
-    assert allowed.status_code == 200
-    assert allowed.json()["plan"] == "starter"
-    assert allowed.json()["credits"] == 50
+    assert client.post("/api/billing/mock-checkout", json={"package": "starter"}).status_code == 404
 
 
 # 8. LeetCode missing slug -> 422, missing problem on /run & /submit -> 404

@@ -513,15 +513,15 @@ def test_cjk_tounicode_stdlib_fallback_when_pymupdf_missing(
     # 2. Produce a raw xelatex PDF WITHOUT post-processing by temporarily bypassing _ensure_cjk_tounicode_cmaps
     template_dir = Path(__file__).resolve().parents[2] / "latex-resume-template"
     resume = {
-        "name": "尹昕雨",
-        "contact": {"phone": "19854081014", "email": "test@example.com", "location": "深圳"},
+        "name": "张三",
+        "contact": {"phone": "13800138000", "email": "example@cococv.cn", "location": "深圳"},
         "education": [
             {
-                "title": "深圳大学",
-                "subtitle": "播音与主持艺术",
+                "title": "示例大学",
+                "subtitle": "计算机科学与技术",
                 "degree": "本科",
                 "date": "2022.9-2026.7",
-                "details": ["主修课程：视听语言、非线性编辑"],
+                "details": ["主修课程：数据结构、操作系统"],
             }
         ],
     }
@@ -557,8 +557,8 @@ def test_cjk_tounicode_stdlib_fallback_when_pymupdf_missing(
         assert len(pdf_blob) > len(raw_pdf_bytes) or variant_name == "classic_xref"
         with fitz.open(stream=pdf_blob, filetype="pdf") as fixed_doc:
             extracted = fixed_doc[0].get_text()
-            assert "尹昕雨" in extracted, f"{variant_name} failed to extract 尹昕雨: {extracted!r}"
-            assert "深圳大学" in extracted, f"{variant_name} failed to extract 深圳大学: {extracted!r}"
+            assert "张三" in extracted, f"{variant_name} failed to extract 张三: {extracted!r}"
+            assert "示例大学" in extracted, f"{variant_name} failed to extract 示例大学: {extracted!r}"
             type0_xrefs = [
                 xref
                 for xref in range(1, fixed_doc.xref_length())

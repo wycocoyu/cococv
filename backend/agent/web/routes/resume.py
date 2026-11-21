@@ -16,7 +16,7 @@ router = APIRouter(prefix="/resume", tags=["Agent"])
 
 # Default resume path
 DEFAULT_RESUME_DIR = Path("app/docs")
-DEFAULT_RESUME_FILE = "韦宇_简历.md"
+DEFAULT_RESUME_FILE = "sample_resume.md"
 
 
 def _resolve_safe_resume_path(file_path: Optional[str]) -> Path:
