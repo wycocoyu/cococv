@@ -10,7 +10,6 @@ const mockSaveResume = vi.fn()
 const mockSetCurrentResumeId = vi.fn()
 const mockToastSuccess = vi.fn()
 const mockToastError = vi.fn()
-const mockRecordPdfDownload = vi.fn()
 const mockRenderPDFStream = vi.fn()
 const mockSaveAs = vi.fn()
 let mockIsAuthenticated = false
@@ -65,7 +64,6 @@ vi.mock('file-saver', () => ({
 }))
 
 vi.mock('../services/api', () => ({
-  recordPdfDownload: (...args: unknown[]) => mockRecordPdfDownload(...args),
   renderPDFStream: (...args: unknown[]) => mockRenderPDFStream(...args),
 }))
 
@@ -110,7 +108,6 @@ describe('SharePage auth toggle & workspace continuation', () => {
     mockSetCurrentResumeId.mockReset()
     mockToastSuccess.mockReset()
     mockToastError.mockReset()
-    mockRecordPdfDownload.mockReset()
     mockSaveAs.mockReset()
     mockRenderPDFStream.mockReset()
     mockRenderPDFStream.mockImplementation(() => new Promise(() => {}))
@@ -133,7 +130,7 @@ describe('SharePage auth toggle & workspace continuation', () => {
     vi.unstubAllGlobals()
   })
 
-  it('when authEnabled=false, renders PDF preview & downloads directly without login or recordPdfDownload()', async () => {
+  it('when authEnabled=false, renders PDF preview & downloads directly without login or quota gating', async () => {
     mockIsAuthenticated = false
     mockAuthEnabled = false
     mockSaveResume.mockResolvedValue({ id: 'resume_local_123' })
@@ -169,7 +166,6 @@ describe('SharePage auth toggle & workspace continuation', () => {
       await Promise.resolve()
     })
 
-    expect(mockRecordPdfDownload).not.toHaveBeenCalled()
     expect(mockOpenModal).not.toHaveBeenCalled()
     expect(mockSaveAs).toHaveBeenCalledTimes(1)
 
@@ -209,11 +205,10 @@ describe('SharePage auth toggle & workspace continuation', () => {
     expect(mockOpenModal).toHaveBeenCalledWith('login')
   })
 
-  it('allows authenticated users to import into cloud workspace and records PDF download', async () => {
+  it('allows authenticated users to import into cloud workspace and download PDF directly without quota gating', async () => {
     mockIsAuthenticated = true
     mockAuthEnabled = true
     mockSaveResume.mockResolvedValue({ id: 'resume_cloud_456' })
-    mockRecordPdfDownload.mockResolvedValue({ unlimited: false, limit: 10, used: 1, remaining: 9 })
     mockRenderPDFStream.mockResolvedValue(new Blob(['%PDF-1.4'], { type: 'application/pdf' }))
 
     await act(async () => {
@@ -234,7 +229,6 @@ describe('SharePage auth toggle & workspace continuation', () => {
       downloadBtn!.click()
       await Promise.resolve()
     })
-    expect(mockRecordPdfDownload).toHaveBeenCalledTimes(1)
     expect(mockSaveAs).toHaveBeenCalledTimes(1)
 
     await act(async () => {

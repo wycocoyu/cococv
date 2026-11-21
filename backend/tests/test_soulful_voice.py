@@ -156,7 +156,7 @@ def test_greeting_stream_emits_public_thought_before_response(monkeypatch):
 
 
 def test_committed_resume_sample_formats_as_grounded_context():
-    sample_path = Path(__file__).parents[2] / "简历测试" / "张三测试.json"
+    sample_path = Path(__file__).parent / "fixtures" / "sample_resume.json"
     resume_data = json.loads(sample_path.read_text(encoding="utf-8"))
     reader = ReadCVContext()
     reader.set_resume_data(resume_data)
