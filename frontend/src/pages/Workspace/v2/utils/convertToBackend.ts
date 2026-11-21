@@ -1,7 +1,8 @@
 /**
  * 将前端 ResumeData 转换为后端需要的格式
  */
-import type { ResumeData, CustomItem } from '../types'
+import type { ResumeData, CustomItem, GlobalSettings } from '../types'
+import { syncGlobalSettingsWithBuilder } from '../../../Builder/adapter'
 import { resolveEmploymentStatusForRender } from './birthDateDisplay'
 import { stripHtmlTags } from './textUtils'
 
@@ -83,10 +84,7 @@ export interface BackendResumeData {
   sectionOrder: string[]
   sectionTitles?: Record<string, string>
   customData?: Record<string, CustomItem[]>
-  globalSettings?: {
-    experienceListType?: 'none' | 'unordered' | 'ordered'
-    [key: string]: any
-  }
+  globalSettings?: GlobalSettings & Record<string, any>
 }
 
 export function convertToBackendFormat(data: ResumeData): BackendResumeData {
@@ -209,9 +207,12 @@ export function convertToBackendFormat(data: ResumeData): BackendResumeData {
           dateRange: item.dateRange || '',
           description: item.description || '',
           visible: item.visible !== false,
+          ...(Array.isArray(item.extraFields) && item.extraFields.length > 0
+            ? { extraFields: item.extraFields }
+            : {}),
         }))
       return acc
     }, {}),
-    globalSettings: data.globalSettings,  // 传递全局设置
+    globalSettings: syncGlobalSettingsWithBuilder(data.globalSettings),  // 传递并同步全局/模块级样式设置
   }
 }
