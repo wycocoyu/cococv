@@ -311,4 +311,97 @@ describe('ASu-Tech & ASu-01..18 样式解锁、纯黑配色、字号与 HTML 导
     expect(asu08Html).toContain('template-asu-variant template-asu-08')
     expect(asu08Html).toContain('--theme-color: #151515;')
   })
+
+  it('per-item 字号 > 单模块 sectionStyles.itemTitleFontSize > 全局 *NameFontSize 优先级生效（不被全局兜底遮蔽）', () => {
+    const resume = createSampleResumeData({
+      education: [
+        {
+          id: 'edu-global-override',
+          school: 'Section覆盖大学',
+          major: '软件工程',
+          degree: '本科',
+          startDate: '2018.09',
+          endDate: '2022.06',
+        },
+        {
+          id: 'edu-item-override',
+          school: '条目覆盖大学',
+          major: '计算机',
+          degree: '硕士',
+          startDate: '2022.09',
+          endDate: '2025.06',
+          schoolNameFontSize: 24,
+        },
+      ],
+      workExperience: [
+        {
+          id: 'work-section',
+          company: 'Section覆盖公司',
+          position: '工程师',
+          date: '2024 - 至今',
+          details: '<ul><li>工作内容</li></ul>',
+        },
+      ],
+      experience: [
+        {
+          id: 'exp-item',
+          company: '条目覆盖实习公司',
+          position: '实习生',
+          date: '2023.06 - 2023.09',
+          details: '<ul><li>实习内容</li></ul>',
+          companyNameFontSize: 23,
+        },
+      ],
+      projects: [
+        {
+          id: 'proj-section',
+          name: 'Section覆盖项目',
+          role: '作者',
+          date: '2024',
+          description: '<ul><li>项目内容</li></ul>',
+          visible: true,
+        },
+        {
+          id: 'proj-item',
+          name: '条目覆盖项目',
+          role: '作者',
+          date: '2024',
+          description: '<ul><li>项目内容</li></ul>',
+          visible: true,
+          projectNameFontSize: 25,
+        },
+      ],
+      globalSettings: {
+        companyNameFontSize: 13,
+        schoolNameFontSize: 13,
+        projectNameFontSize: 13,
+        sectionStyles: {
+          education: { itemTitleFontSize: 20 },
+          workExperience: { itemTitleFontSize: 19 },
+          projects: { itemTitleFontSize: 21 },
+        },
+      },
+    })
+
+    const builderData = toBuilderResumeData(resume)
+    const techHtml = renderToStaticMarkup(<ResumeAsuTech data={builderData} />)
+    const variantHtml = renderToStaticMarkup(<ResumeAsuVariant data={builderData} variantId="asu-02" />)
+    const exportHtml = generateHTML(resume, 'asu-tech', { editable: false })
+
+    for (const output of [techHtml, variantHtml]) {
+      expect(output).toContain('font-size:20px') // Section覆盖大学 overrides global 13px
+      expect(output).toContain('font-size:24px') // 条目覆盖大学 overrides section 20px
+      expect(output).toContain('font-size:19px') // Section覆盖公司 overrides global 13px
+      expect(output).toContain('font-size:23px') // 条目覆盖实习公司 overrides section 19px
+      expect(output).toContain('font-size:21px') // Section覆盖项目 overrides global 13px
+      expect(output).toContain('font-size:25px') // 条目覆盖项目 overrides section 21px
+      expect(output).not.toContain('font-size:13px') // global 13px never shadows section override
+    }
+
+    expect(exportHtml).toContain('font-size:20px')
+    expect(exportHtml).toContain('font-size:24px')
+    expect(exportHtml).toContain('font-size:19px')
+    expect(exportHtml).toContain('font-size:21px')
+    expect(exportHtml).toContain('font-size:25px')
+  })
 })

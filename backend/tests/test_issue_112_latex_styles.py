@@ -160,6 +160,79 @@ def test_apply_section_style_overrides_no_change_without_override():
     assert proxy["name"] == "张测试"
 
 
+def test_per_item_gt_section_override_gt_global_font_size_precedence():
+    resume = {
+        "name": "张测试",
+        "contact": {"phone": "13800000000", "email": "candidate@example.com", "location": "上海"},
+        "objective": "后端工程师",
+        "education": [
+            {
+                "title": "Section覆盖大学",
+                "subtitle": "计算机",
+                "degree": "本科",
+                "date": "2018.09 - 2022.06",
+                "details": [],
+            },
+            {
+                "title": "条目覆盖大学",
+                "subtitle": "计算机",
+                "degree": "硕士",
+                "date": "2022.09 - 2025.06",
+                "schoolNameFontSize": 28,
+                "details": [],
+            },
+        ],
+        "workExperience": [
+            {
+                "title": "Section覆盖公司",
+                "subtitle": "工程师",
+                "date": "2024.07 - 至今",
+                "highlights": ["研发"],
+            },
+            {
+                "title": "条目覆盖公司",
+                "subtitle": "高级工程师",
+                "date": "2023.06 - 2024.06",
+                "companyNameFontSize": 26,
+                "highlights": ["架构"],
+            },
+        ],
+        "projects": [
+            {
+                "title": "Section覆盖项目",
+                "subtitle": "作者",
+                "date": "2024",
+                "highlights": ["实现"],
+            },
+            {
+                "title": "条目覆盖项目",
+                "subtitle": "作者",
+                "date": "2024",
+                "projectNameFontSize": 32,
+                "highlights": ["实现"],
+            },
+        ],
+        "globalSettings": {
+            "companyNameFontSize": 14,
+            "schoolNameFontSize": 14,
+            "projectNameFontSize": 14,
+            "sectionStyles": {
+                "education": {"itemTitleFontSize": 22},
+                "workExperience": {"itemTitleFontSize": 20},
+                "projects": {"itemTitleFontSize": 24},
+            },
+        },
+    }
+    tex = json_to_latex(resume, section_order=["education", "workExperience", "projects"])
+    assert r"\fontsize{16.5pt}" in tex  # education section override 22px * 0.75
+    assert r"\fontsize{21.0pt}" in tex  # education per-item 28px * 0.75
+    assert r"\fontsize{15.0pt}" in tex  # workExperience section override 20px * 0.75
+    assert r"\fontsize{19.5pt}" in tex  # workExperience per-item 26px * 0.75
+    assert r"\fontsize{18pt}" in tex    # projects section override 24px * 0.75
+    assert r"\fontsize{24pt}" in tex    # projects per-item 32px * 0.75
+    assert r"\fontsize{10.5pt}" not in tex  # global 14px must not shadow section override
+
+
 def test_workspace_v2_payload_with_styles_and_custom_configs_passes_cli_schema():
     payload = {
         "id": "res-1",

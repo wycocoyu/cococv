@@ -290,7 +290,7 @@ def prepare_section_resume_data(
     item_title_px = _safe_px(override.get("itemTitleFontSize"), 8, 36) if override else None
 
     if section_id in ("internships", "experience", "workExperience", "work_experience"):
-        if item_title_px is not None and not gs.get("companyNameFontSize"):
+        if item_title_px is not None:
             proxy = dict(resume_data)
             proxy_gs = dict(gs)
             proxy_gs["companyNameFontSize"] = item_title_px
@@ -299,7 +299,7 @@ def prepare_section_resume_data(
         return resume_data
 
     if section_id == "education":
-        if item_title_px is not None and not gs.get("schoolNameFontSize"):
+        if item_title_px is not None:
             proxy = dict(resume_data)
             proxy_gs = dict(gs)
             proxy_gs["schoolNameFontSize"] = item_title_px
