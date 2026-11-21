@@ -1,9 +1,10 @@
 /**
  * 布局模块项组件
- * 支持拖拽排序、显示/隐藏；默认模块不显示删除按钮（仅支持隐藏），自定义模块可删除
+ * 支持拖拽排序、内联重命名、显示/隐藏；默认模块不显示删除按钮（仅支持隐藏），自定义模块可删除
  */
+import { useState } from 'react'
 import { motion, Reorder, useDragControls } from 'framer-motion'
-import { Eye, GripVertical, Trash2 } from 'lucide-react'
+import { Check, Eye, GripVertical, Pencil, Trash2, X } from 'lucide-react'
 import { cn } from '../../../../lib/utils'
 import type { MenuSection } from '../types'
 
@@ -40,6 +41,33 @@ const LayoutItem = ({
   menuSections
 }: LayoutItemProps) => {
   const dragControls = useDragControls()
+  const [isRenaming, setIsRenaming] = useState(false)
+  const [draftTitle, setDraftTitle] = useState(item.title)
+
+  const startRename = (e?: React.SyntheticEvent) => {
+    e?.stopPropagation()
+    setDraftTitle(item.title)
+    setIsRenaming(true)
+  }
+
+  const confirmRename = (e?: React.SyntheticEvent) => {
+    e?.stopPropagation()
+    const trimmed = draftTitle.trim()
+    if (trimmed && trimmed !== item.title) {
+      updateMenuSections(
+        menuSections.map((section) =>
+          section.id === item.id ? { ...section, title: trimmed } : section
+        )
+      )
+    }
+    setIsRenaming(false)
+  }
+
+  const cancelRename = (e?: React.SyntheticEvent) => {
+    e?.stopPropagation()
+    setDraftTitle(item.title)
+    setIsRenaming(false)
+  }
 
   // 基本信息模块（不可拖拽、不可删除）
   if (isBasic) {
@@ -110,61 +138,128 @@ const LayoutItem = ({
 
       {/* 模块内容 */}
       <div
-        className="flex select-none items-center p-3 space-x-3 flex-1 cursor-pointer"
-        onClick={() => setActiveSection(item.id)}
+        className="flex select-none items-center p-3 space-x-3 flex-1 cursor-pointer min-w-0"
+        onClick={() => {
+          if (!isRenaming) setActiveSection(item.id)
+        }}
       >
-        <div className="flex flex-1 items-center">
+        <div className="flex flex-1 items-center min-w-0 gap-1">
           <span
             className={cn(
-              'text-lg mr-2',
+              'text-lg mr-1 shrink-0',
               'text-gray-600 dark:text-neutral-300'
             )}
           >
             {item.icon}
           </span>
-          <span className="font-mono fresh:font-sans text-xs font-bold uppercase fresh:normal-case tracking-wide fresh:tracking-normalr fresh:tracking-normal flex-1">{item.title}</span>
-
-          {/* 显示/隐藏按钮 */}
-          <motion.button
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.9 }}
-            onClick={(e) => {
-              e.stopPropagation()
-              toggleSectionVisibility(item.id)
-            }}
-            className={cn(
-              'p-1.5 rounded-none fresh:rounded-md',
-              DEFAULT_SECTION_IDS.has(item.id) ? 'mr-0' : 'mr-2',
-              'hover:bg-[#F1F2F5] text-gray-600',
-              'dark:hover:bg-neutral-700 dark:text-neutral-300'
-            )}
-          >
-            <Eye className={cn('w-4 h-4', item.enabled ? 'text-primary' : 'text-gray-300')} />
-          </motion.button>
-
-          {/* 删除按钮：仅自定义模块显示，默认模块不允许删除 */}
-          {!DEFAULT_SECTION_IDS.has(item.id) && (
-            <motion.button
-              whileHover={{ scale: 1.1 }}
-              whileTap={{ scale: 0.9 }}
-              onClick={(e) => {
-                e.stopPropagation()
-                const currentIndex = menuSections.findIndex((s) => s.id === item.id)
-                updateMenuSections(
-                  menuSections.filter((section) => section.id !== item.id)
-                )
-                if (currentIndex > 0) {
-                  setActiveSection(menuSections[currentIndex - 1].id)
-                }
-              }}
-              className={cn(
-                'p-1.5 rounded-none fresh:rounded-md',
-                'hover:bg-[#F1F2F5] text-gray-600',
-                'dark:hover:bg-neutral-700 dark:text-neutral-300'
-              )}
+          {isRenaming ? (
+            <div
+              className="flex flex-1 items-center gap-1 min-w-0"
+              onClick={(e) => e.stopPropagation()}
+              onPointerDown={(e) => e.stopPropagation()}
             >
-              <Trash2 className="w-4 h-4 text-red-400" />
-            </motion.button>
+              <input
+                type="text"
+                autoFocus
+                aria-label={`编辑模块名称 ${item.title}`}
+                value={draftTitle}
+                onChange={(e) => setDraftTitle(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') confirmRename(e)
+                  else if (e.key === 'Escape') cancelRename(e)
+                }}
+                className="min-w-0 flex-1 bg-white dark:bg-neutral-800 border border-primary px-1.5 py-0.5 text-xs font-bold outline-none"
+              />
+              <button
+                type="button"
+                aria-label="确认重命名"
+                onClick={confirmRename}
+                className="p-1 text-green-600 hover:bg-green-50 dark:hover:bg-neutral-700 shrink-0"
+                title="确认"
+              >
+                <Check className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                aria-label="取消重命名"
+                onClick={cancelRename}
+                className="p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-neutral-700 shrink-0"
+                title="取消"
+              >
+                <X className="w-3.5 h-3.5" />
+              </button>
+            </div>
+          ) : (
+            <>
+              <span
+                onDoubleClick={startRename}
+                title="双击或点击铅笔重命名模块"
+                className="font-mono fresh:font-sans text-xs font-bold uppercase fresh:normal-case tracking-wide fresh:tracking-normal flex-1 truncate"
+              >
+                {item.title}
+              </span>
+
+              {/* 重命名按钮（内置模块与自定义模块均可修改名称） */}
+              <button
+                type="button"
+                aria-label={`重命名 ${item.title}`}
+                title="重命名模块"
+                onClick={startRename}
+                onPointerDown={(e) => e.stopPropagation()}
+                className={cn(
+                  'p-1 rounded-none fresh:rounded-md opacity-70 group-hover:opacity-100 transition-opacity',
+                  'hover:bg-[#F1F2F5] text-gray-500 hover:text-primary',
+                  'dark:hover:bg-neutral-700 dark:text-neutral-400'
+                )}
+              >
+                <Pencil className="w-3.5 h-3.5" />
+              </button>
+
+              {/* 显示/隐藏按钮 */}
+              <motion.button
+                whileHover={{ scale: 1.1 }}
+                whileTap={{ scale: 0.9 }}
+                aria-label={item.enabled ? `隐藏 ${item.title}` : `显示 ${item.title}`}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  toggleSectionVisibility(item.id)
+                }}
+                className={cn(
+                  'p-1.5 rounded-none fresh:rounded-md',
+                  DEFAULT_SECTION_IDS.has(item.id) ? 'mr-0' : 'mr-1',
+                  'hover:bg-[#F1F2F5] text-gray-600',
+                  'dark:hover:bg-neutral-700 dark:text-neutral-300'
+                )}
+              >
+                <Eye className={cn('w-4 h-4', item.enabled ? 'text-primary' : 'text-gray-300')} />
+              </motion.button>
+
+              {/* 删除按钮：仅自定义模块显示，默认模块不允许删除 */}
+              {!DEFAULT_SECTION_IDS.has(item.id) && (
+                <motion.button
+                  whileHover={{ scale: 1.1 }}
+                  whileTap={{ scale: 0.9 }}
+                  aria-label={`删除 ${item.title}`}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    const currentIndex = menuSections.findIndex((s) => s.id === item.id)
+                    updateMenuSections(
+                      menuSections.filter((section) => section.id !== item.id)
+                    )
+                    if (currentIndex > 0) {
+                      setActiveSection(menuSections[currentIndex - 1].id)
+                    }
+                  }}
+                  className={cn(
+                    'p-1.5 rounded-none fresh:rounded-md',
+                    'hover:bg-[#F1F2F5] text-gray-600',
+                    'dark:hover:bg-neutral-700 dark:text-neutral-300'
+                  )}
+                >
+                  <Trash2 className="w-4 h-4 text-red-400" />
+                </motion.button>
+              )}
+            </>
           )}
         </div>
       </div>

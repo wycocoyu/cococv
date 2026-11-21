@@ -39,6 +39,12 @@ from .latex_sections import (
 )
 from .company_logos import download_logos_to_dir
 from .school_logos import download_school_logos_to_dir, is_school_logo_latex_supported
+from .latex_style import (
+    apply_section_style_overrides,
+    build_latex_document_start,
+    build_latex_style_preamble,
+    prepare_section_resume_data,
+)
 
 
 def _safe_float(value: Any, default: float, min_value: float, max_value: float) -> float:
@@ -572,10 +578,16 @@ def json_to_latex(
         latex_content.append(f"\\geometry{{a4paper,left={margin},right={margin},top={margin},bottom={margin},nohead}}")
     if line_spacing != 1.0:
         latex_content.append(f"\\linespread{{{line_spacing}}}")
+    style_preamble = build_latex_style_preamble(global_settings)
+    if style_preamble:
+        latex_content.extend(style_preamble)
     
     latex_content.append("")
     latex_content.append(r"\begin{document}")
     latex_content.append(r"\pagenumbering{gobble}")
+    doc_start_lines = build_latex_document_start(global_settings)
+    if doc_start_lines:
+        latex_content.extend(doc_start_lines)
     latex_content.append("")
 
     if abs(header_top_gap_px) > 0.01:
@@ -690,11 +702,18 @@ def json_to_latex(
     """按顺序生成各 section（严格区分 None 与空列表 []）"""
     order = section_order if section_order is not None else DEFAULT_SECTION_ORDER
     for section_id in order:
+        if not isinstance(section_id, str):
+            continue
+        section_resume_data = prepare_section_resume_data(resume_data, section_id, global_settings)
         generator = SECTION_GENERATORS.get(section_id)
         if generator:
-            latex_content.extend(generator(resume_data, section_titles))
-        elif isinstance(section_id, str) and section_id.startswith('custom_'):
-            latex_content.extend(generate_section_custom(resume_data, section_id, section_titles))
+            section_lines = generator(section_resume_data, section_titles)
+        elif section_id.startswith('custom_'):
+            section_lines = generate_section_custom(section_resume_data, section_id, section_titles)
+        else:
+            section_lines = []
+        if section_lines:
+            latex_content.extend(apply_section_style_overrides(section_id, section_lines, global_settings))
     
     """文档结尾"""
     latex_content.append(r"\end{document}")
