@@ -3,27 +3,44 @@
 批准时允许携带编辑后的参数(仅限工具声明的 approval_editable_fields),
 合并后同步执行工具并返回结果——不复活 SSE 流,前端直接用响应更新卡片。
 """
+import re
 from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from backend.agent import approval as approval_store
 from backend.agent.schema import Message
 from backend.agent.web.routes.stream import get_active_agent
 from backend.core.logger import get_logger
-from backend.middleware.auth import get_current_user
-from backend.middleware.auth import AppUser
+from backend.middleware.auth import AppUser, get_current_user_optional
+from backend.services.ai_guard import _resolve_effective_user
 
 logger = get_logger(__name__)
 
 router = APIRouter(tags=["Agent"])
+
+_ANON_TOKEN_RE = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
 
 
 class ApprovalActionRequest(BaseModel):
     approval_id: str
     action: str  # approve | cancel
     params: Optional[Dict[str, Any]] = None
+
+
+def _resolve_caller_owner_key(
+    current_user: Optional[AppUser],
+    request: Request,
+) -> Optional[str]:
+    if current_user is not None:
+        return f"user:{current_user.id}"
+    raw_token = (request.headers.get("X-Anon-Session-Token") or "").strip()
+    if not raw_token:
+        return None
+    if not _ANON_TOKEN_RE.fullmatch(raw_token):
+        raise HTTPException(status_code=400, detail="无效的匿名会话标识。")
+    return f"anon:{raw_token}"
 
 
 def _write_back_to_agent_memory(session_id: str, text: str) -> None:
@@ -47,16 +64,28 @@ def _build_tool(tool_name: str, pending: Dict[str, Any]):
 @router.post("/approval")
 async def handle_approval(
     payload: ApprovalActionRequest,
-    current_user: AppUser = Depends(get_current_user),
+    request: Request,
+    current_user: Optional[AppUser] = Depends(get_current_user_optional),
 ):
+    effective_user = await _resolve_effective_user(request, current_user)
+    caller_owner_key = _resolve_caller_owner_key(effective_user, request)
+
     pending = approval_store.get_valid(payload.approval_id)
     if not pending:
         raise HTTPException(status_code=404, detail="确认请求不存在或已过期,请重新发起。")
-    if pending["user_id"] is not None and pending["user_id"] != current_user.id:
-        raise HTTPException(status_code=403, detail="无权操作该确认请求。")
+
+    pending_owner_key = pending.get("owner_key")
+    pending_user_id = pending.get("user_id")
+    if pending_owner_key is not None:
+        if caller_owner_key != pending_owner_key:
+            raise HTTPException(status_code=403, detail="无权操作该确认请求。")
+    elif pending_user_id is not None:
+        if effective_user is None or str(effective_user.id) != str(pending_user_id):
+            raise HTTPException(status_code=403, detail="无权操作该确认请求。")
 
     if payload.action == "cancel":
-        approval_store.pop(payload.approval_id)
+        if approval_store.pop(payload.approval_id) is None:
+            raise HTTPException(status_code=404, detail="确认请求不存在或已过期,请重新发起。")
         _write_back_to_agent_memory(
             pending["session_id"],
             f"[邮件发送结果] 用户取消了这次发送(收件人 {pending['args'].get('to_email', '?')}),邮件未发出。",
@@ -78,7 +107,8 @@ async def handle_approval(
         if key in editable:
             args[key] = value
 
-    approval_store.pop(payload.approval_id)  # 单次有效:执行前即失效,防重放
+    if approval_store.pop(payload.approval_id) is None:  # 单次有效:执行前即失效,防重放
+        raise HTTPException(status_code=404, detail="确认请求不存在或已过期,请重新发起。")
     try:
         result = await tool.execute(**args)
     except Exception as exc:
