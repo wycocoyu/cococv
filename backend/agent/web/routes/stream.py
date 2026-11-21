@@ -560,6 +560,7 @@ async def _stream_event_generator(
     byok_config: Optional[ByokRequestConfig] = None,
     history_messages: Optional[list[dict[str, Any]]] = None,
     stream_token: Optional[str] = None,
+    register_stream: bool = True,
 ) -> AsyncGenerator[str, None]:
     """Generate SSE events from agent execution."""
     canonical_run_id = run_id or f"run_{uuid.uuid4().hex}"
@@ -599,11 +600,12 @@ async def _stream_event_generator(
         f"[SSE Generator] Starting generator for conversation: {conversation_id}"
     )
     try:
-        runtime_state_store.register_active_stream(
-            conversation_id,
-            active_token,
-            owner_key=owner_key,
-        )
+        if register_stream:
+            runtime_state_store.register_active_stream(
+                conversation_id,
+                active_token,
+                owner_key=owner_key,
+            )
         session = await run_in_threadpool(
             _get_or_create_session,
             conversation_id,
@@ -637,6 +639,40 @@ async def _stream_event_generator(
 
         last_emit_time = time.time()
         last_agent_event_time = time.time()
+
+        # If a stop request arrived between HTTP stream registration and generator start,
+        # short-circuit cleanly before starting the agent loop.
+        early_stop_reason = runtime_state_store.get_stop_reason(
+            conversation_id,
+            stream_token=active_token,
+        )
+        if early_stop_reason:
+            state_machine.request_stop(reason=early_stop_reason)
+            early_stop_msg = (
+                "Execution stopped due to session switch"
+                if early_stop_reason == "session_switch"
+                else "Execution stopped by user"
+            )
+            yield wrap_stream_event(
+                SystemEvent(
+                    message=early_stop_msg,
+                    level="info",
+                    session_id=conversation_id,
+                )
+            ).to_sse_format()
+            yield wrap_event(
+                "status",
+                {"content": "cancelled", "conversation_id": conversation_id},
+            ).to_sse_format()
+            yield wrap_event(
+                "done",
+                {
+                    "conversation_id": conversation_id,
+                    "last_emit_seconds_ago": 0.0,
+                    "last_agent_event_seconds_ago": 0.0,
+                },
+            ).to_sse_format()
+            return
 
         logger.info("[SSE Generator] Preparing initial status event")
         status_event = wrap_event(
@@ -1025,6 +1061,7 @@ async def stream_events(
             byok_config=byok_config,
             history_messages=payload.history_messages,
             stream_token=stream_token,
+            register_stream=False,
         ),
         media_type="text/event-stream",
         headers={

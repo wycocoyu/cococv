@@ -339,3 +339,80 @@ def test_real_subprocess_cross_process_state_sharing(tmp_path: Path):
         ).status_code
         == 404
     )
+
+
+def test_stop_before_generator_start_and_session_switch_token_preservation(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    """Regression for stop-before-generator-start & cross-worker session_switch token preservation."""
+    monkeypatch.setattr(stream_route, "ResumeAgentRuntime", _SlowAgentRuntime)
+    model_called = False
+
+    async def _fail_if_called(_agent, _messages):
+        nonlocal model_called
+        model_called = True
+        yield AssistantChunk(
+            kind="done",
+            turn=ModelTurn(content="should not run", stop_reason="stop"),
+        )
+
+    monkeypatch.setattr(pi_stream, "stream_resume_model", _fail_if_called)
+
+    # 1. Stop arrives after stream_events registers stream_token, before generator iterates
+    async def _run_stop_before_start():
+        conv_id = "conv-early-stop-1"
+        req = SimpleNamespace(
+            headers={"X-Anon-Session-Token": "tok-early"},
+            client=SimpleNamespace(host="127.0.0.1"),
+            app=app,
+        )
+        payload = stream_route.StreamRequest(
+            conversation_id=conv_id,
+            message="hello",
+        )
+        streaming_resp = await stream_route.stream_events(payload, req, current_user=None)
+        stop_res = await stream_route.stop_stream(conv_id, req, current_user=None)
+        assert stop_res == {"status": "stopped", "conversation_id": conv_id}
+
+        chunks = [chunk async for chunk in streaming_resp.body_iterator]
+        text = "".join(c.decode("utf-8") if isinstance(c, bytes) else c for c in chunks)
+        events = _parse_sse([text])
+        types = [e["type"] for e in events]
+        assert "system" in types
+        assert "done" in types
+        assert model_called is False
+        assert runtime_state_store.has_active_stream(conv_id) is False
+
+    asyncio.run(_run_stop_before_start())
+
+    # 2. session_switch registering new_token preserves old_token's stop signal without stopping new_token
+    conv_sw = "conv-switch-preserve-1"
+    runtime_state_store.register_active_stream(
+        conv_sw, "tok-old", owner_key="anon:tok-sw"
+    )
+    assert (
+        runtime_state_store.request_stop(conv_sw, reason="session_switch") is True
+    )
+    runtime_state_store.register_active_stream(
+        conv_sw, "tok-new", owner_key="anon:tok-sw"
+    )
+    assert (
+        runtime_state_store.get_stop_reason(conv_sw, stream_token="tok-old")
+        == "session_switch"
+    )
+    assert (
+        runtime_state_store.get_stop_reason(conv_sw, stream_token="tok-new")
+        is None
+    )
+
+    # Old stream cleanup must not erase new stream, and cleans up old stop file
+    assert (
+        runtime_state_store.clear_active_stream(conv_sw, stream_token="tok-old")
+        is False
+    )
+    active = runtime_state_store.get_active_stream(conv_sw)
+    assert active is not None and active["stream_token"] == "tok-new"
+    assert (
+        runtime_state_store.get_stop_reason(conv_sw, stream_token="tok-old")
+        is None
+    )

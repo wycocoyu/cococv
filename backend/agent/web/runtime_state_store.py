@@ -148,8 +148,21 @@ def register_active_stream(
         return
     now = time.time()
     with _LOCAL_LOCK:
-        # Clear any stale stop signal from an earlier finished run before starting.
-        _stop_path(conversation_id).unlink(missing_ok=True)
+        # Preserve live token-scoped stop signals (both for current stream_token
+        # and for an older stream_token still shutting down during session_switch).
+        stop_file = _stop_path(conversation_id)
+        if stop_file.is_file():
+            stop_payload = read_json_dict(stop_file)
+            if (
+                stop_payload is None
+                or _is_expired(
+                    stop_payload,
+                    now=now,
+                    default_ttl=DEFAULT_STOP_SIGNAL_TTL_SECONDS,
+                )
+                or stop_payload.get("stream_token") is None
+            ):
+                stop_file.unlink(missing_ok=True)
         atomic_write_json(
             _stream_path(conversation_id),
             {
@@ -206,13 +219,15 @@ def clear_active_stream(conversation_id: str, stream_token: Optional[str] = None
     stream_file = _stream_path(conversation_id)
     stop_file = _stop_path(conversation_id)
     with _LOCAL_LOCK:
+        stop_existing = read_json_dict(stop_file)
         if stream_token is not None:
             existing = read_json_dict(stream_file)
             if existing and existing.get("stream_token") not in (None, stream_token):
+                if stop_existing and stop_existing.get("stream_token") == stream_token:
+                    stop_file.unlink(missing_ok=True)
                 return False
         existed = stream_file.is_file()
         stream_file.unlink(missing_ok=True)
-        stop_existing = read_json_dict(stop_file)
         if stream_token is None or not stop_existing or stop_existing.get("stream_token") in (None, stream_token):
             stop_file.unlink(missing_ok=True)
         return existed
