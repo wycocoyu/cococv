@@ -1,7 +1,7 @@
 # Decision & Progress Log — Issue #103 (Track A: Zero-Login Web Resume Agent + Browser BYOK)
 
-- **Date**: 2026-11-18
-- **Status**: Draft PR v1 (`feat/issue-103-anon-agent-byok`, unmerged WIP checkpoint — backend route wiring & full E2E scheduled for follow-up commits)
+- **Date**: 2026-11-21
+- **Status**: Track A implementation complete on `swarm/agent-runtime` (paired with Issue #81 multi-worker runtime state and Issue #83 Part 1 zero anonymous 401 polling)
 - **Issue**: https://github.com/wycocoyu/cococv/issues/103
 - **OSS Audit Comment**: https://github.com/wycocoyu/cococv/issues/103#issuecomment-6974563993
 - **Approval**: 老板拍板 `/swarm 按照你的推荐去实施。先提 PR 先不合并。在 PR 里启动和测试`，随后指示 `可以先提一版PR。后续再继续做`
@@ -40,9 +40,12 @@ Main repo `/Users/mac/开源工具/ResumeAgent` (`main` @ `b123e2b6`) is complet
   - `frontend/src/components/agent-chat/ByokConfigModal.tsx` & `ByokConfigModal.test.tsx`: added BYOK modal UI and component tests.
   - `frontend/src/services/agentStream.ts`, `frontend/src/transports/SSETransport.ts`, `frontend/src/hooks/useCLTP.ts`, `frontend/src/pages/WorkspaceLayout/index.tsx`, `frontend/src/components/sidebar/RecentSessions.tsx`, `frontend/src/pages/AgentChat/CocoChat.tsx`: wired zero-login entry, local history routing, top bar mode badge + `自带 API Key` modal trigger, and rate-limit CTA.
 
-### Remaining Before Ready-for-Review / Merge
-- `backend/agent/web/routes/stream.py`: convert `/stream`, `/stream/stop/{conversation_id}`, `/stream/session/{conversation_id}`, session-scoped `/stream/metrics` to `get_current_user_optional`, enforce `owner_key` `403`, strip `user_id`/`_meta.user_id` from anonymous `resume_data`, use `ChatHistoryManager(storage=None)` + `history_messages` rehydration, apply `X-AI-*` BYOK headers + `validate_byok_base_url` + `check_agent_ai_guard`, restore server channel if BYOK is cleared, and scrub secrets mid-stream.
-- `backend/agent/web/routes/approval.py`: switch `/approval` to `get_current_user_optional` + `owner_key` ownership verification (and verify frontend approval callers attach `getAgentRequestHeaders()`).
-- Update default `agent_enabled` assertions in `backend/tests/test_issue_97_runtime_toggles.py`, add `backend/tests/test_issue_103_anon_agent_byok.py`, and run full `pytest backend/tests/`.
-- Update `frontend/src/data/changelog.ts` (merge into `2026-11-18`, bump `3.14.3` -> `3.15.0`, pure `YYYY-MM-DD`) and link this doc in `docs/README.md`.
-- Run full `npm test -- --run` and live backend/frontend + `~/.local/bin/tabbit-cli` visual checks against this PR worktree.
+### Completed in Track A Finalization (`swarm/agent-runtime`)
+- `backend/agent/web/routes/stream.py`: converted `/stream`, `/stream/stop/{conversation_id}`, `/stream/session/{conversation_id}`, session-scoped `/stream/metrics` to `get_current_user_optional`, enforced `owner_key` (`user:<id>` vs `anon:<token>`) `403` isolation, stripped `user_id`/`_meta.user_id` from anonymous `resume_data`, wired `ChatHistoryManager(storage=None)` + `history_messages` rehydration, validated `X-AI-*` BYOK headers via `validate_byok_base_url` + `check_agent_ai_guard`, restored server channel when BYOK is cleared, and scrubbed secrets mid-stream and in error paths via `redact_secrets`.
+- `backend/agent/web/routes/approval.py` & `backend/agent/approval.py`: switched `/approval` to `get_current_user_optional` + `owner_key` ownership verification with atomic cross-worker file-backed persistence.
+- `backend/agent/web/runtime_state_store.py` & `stream.py` (Issue #81): lowered `HEARTBEAT_INTERVAL` to `25s` and added cross-worker atomic file-backed active stream, stop signaling, and session owner state.
+- `frontend/src/components/sidebar/RecentSessions.tsx` & `RecentSessions.test.tsx` (Issue #83 Part 1): verified zero unauthenticated `/api/agent/history/sessions/list` polling with Vitest coverage.
+- `backend/tests/test_issue_97_runtime_toggles.py`, `backend/tests/test_issue_103_anon_agent_byok.py`, `backend/tests/test_issue_81_sse_multiworker.py`: updated default `agent_enabled` assertions and added full regression tests.
+
+### Remaining Post-Merge (Coordinator Release)
+- Update `frontend/src/data/changelog.ts` and link this doc in `docs/README.md` during swarm merge/release.

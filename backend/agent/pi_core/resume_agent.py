@@ -300,6 +300,8 @@ class ResumeAgentRuntime:
         """Apply provider safety defaults before a model request."""
 
         llm = self.llm
+        if getattr(llm, "_is_byok", False):
+            return messages
         model = str(getattr(llm, "model", "") or "")
         if model.startswith("deepseek"):
             extra_body = getattr(llm, "extra_body", None)

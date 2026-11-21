@@ -12,7 +12,6 @@ import { getApiBaseUrl, isAgentEnabled } from "@/lib/runtimeEnv";
 import { getAgentRequestHeaders } from "@/services/agentByokConfig";
 import { getRecentHistoryPayload } from "@/services/agentLocalHistory";
 import {
-  AgentStreamHttpError,
   streamAgent,
   type AgentStreamEvent,
 } from "@/services/agentStream";
@@ -23,6 +22,14 @@ import {
 } from "@/agent-presentation/ConversationRunReducer";
 import type { ConversationRunState } from "@/agent-presentation/model";
 import type { RunCancelReason } from "@/agent-presentation/events";
+
+function extractHttpErrorCode(error: unknown): string | null {
+  if (!error || typeof error !== "object") return null;
+  const candidate = (error as { code?: unknown }).code;
+  return typeof candidate === "string" && candidate.trim()
+    ? candidate.trim()
+    : null;
+}
 
 function normalizeText(value: unknown): string {
   if (typeof value === "string") return value;
@@ -298,8 +305,9 @@ export function useCLTP(options: UseCLTPOptions = {}): UseCLTPResult {
             },
             onError: (error) => {
               const message = error.message || "流式请求失败，请稍后重试。";
-              if (error instanceof AgentStreamHttpError && error.code) {
-                setLastErrorCode(error.code);
+              const errCode = extractHttpErrorCode(error);
+              if (errCode) {
+                setLastErrorCode(errCode);
               }
               recordFailure(message);
               setLastError(message);
@@ -315,8 +323,9 @@ export function useCLTP(options: UseCLTPOptions = {}): UseCLTPResult {
       } catch (error) {
         if (!(error instanceof Error && error.name === "AbortError")) {
           const msg = error instanceof Error ? error.message : "流式请求失败";
-          if (error instanceof AgentStreamHttpError && error.code) {
-            setLastErrorCode(error.code);
+          const errCode = extractHttpErrorCode(error);
+          if (errCode) {
+            setLastErrorCode(errCode);
           }
           recordFailure(msg);
           setLastError(msg);

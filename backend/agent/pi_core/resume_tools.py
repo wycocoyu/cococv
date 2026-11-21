@@ -110,10 +110,15 @@ async def execute_resume_tool_native(
     try:
         result = await tools.execute(name=name, tool_input=args)
     except Exception as exc:
-        logger.exception(
-            f"Resume tool execution failed for {name} (call_id={call_id})"
+        from backend.services.ai_guard import redact_secrets
+
+        tool_key = getattr(getattr(tool, "llm", None), "api_key", None)
+        extra = (str(tool_key),) if isinstance(tool_key, str) and tool_key else ()
+        safe_exc = redact_secrets(str(exc), extra)
+        logger.error(
+            f"Resume tool execution failed for {name} (call_id={call_id}): {safe_exc}"
         )
-        return f"⚠️ Tool '{name}' encountered a problem: {exc}"
+        return f"⚠️ Tool '{name}' encountered a problem: {safe_exc}"
     finally:
         if progress_token is not None:
             tool.clear_progress_callback(progress_token)
