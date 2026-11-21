@@ -23,13 +23,13 @@ from backend.agent.utils.experience_entry import is_indexed_array_item_path
 from backend.agent.application.resume_diagnosis import build_resume_diagnosis
 
 _WORK = {
-    "company": "腾讯",
+    "company": "星云科技",
     "position": "后端工程师",
     "date": "2024.01 - 2025.06",
     "details": "<ul class=\"custom-list\"><li><p>主导搜索服务拆分，超时率下降 80%</p></li></ul>",
 }
 _INTERN = {
-    "company": "深言科技",
+    "company": "云智科技",
     "position": "算法实习生",
     "date": "2023.07 - 2023.12",
     "details": "<ul class=\"custom-list\"><li><p>参与 RAG 检索链路优化</p></li></ul>",
@@ -38,8 +38,8 @@ _INTERN = {
 
 def _resume(**over):
     base = {
-        "basic": {"name": "韦宇", "title": "后端开发"},
-        "education": [{"school": "华南理工大学", "major": "计算机", "degree": "本科"}],
+        "basic": {"name": "张三", "title": "后端开发"},
+        "education": [{"school": "示例大学", "major": "计算机", "degree": "本科"}],
         "workExperience": [_WORK],
         "experience": [_INTERN],
         "projects": [],
@@ -59,13 +59,13 @@ def test_work_experience_generator_registered():
 
 def test_work_experience_renders_own_section_only():
     data = {
-        "workExperience": [{"title": "腾讯", "subtitle": "后端工程师", "date": "2024", "highlights": ["<p>拆分服务</p>"]}],
-        "internships": [{"title": "深言科技", "subtitle": "实习生", "date": "2023", "highlights": ["<p>实习</p>"]}],
+        "workExperience": [{"title": "星云科技", "subtitle": "后端工程师", "date": "2024", "highlights": ["<p>拆分服务</p>"]}],
+        "internships": [{"title": "云智科技", "subtitle": "实习生", "date": "2023", "highlights": ["<p>实习</p>"]}],
     }
     out = "\n".join(generate_section_work_experience(data, {"workExperience": "工作经历"}))
     assert "\\section{工作经历}" in out
-    assert "腾讯" in out
-    assert "深言科技" not in out  # 不串实习板块的数据
+    assert "星云科技" in out
+    assert "云智科技" not in out  # 不串实习板块的数据
 
 
 def test_work_experience_title_falls_back_and_respects_rename():
@@ -86,14 +86,14 @@ def test_work_experience_empty_renders_nothing():
 # normalize_resume_json，漏掉「workExperience 被子串匹配误判改名」这类上游 bug。
 
 _PDF_PAYLOAD = {
-    "name": "韦宇",
+    "name": "张三",
     "contact": {"phone": "", "email": ""},
     "workExperience": [
-        {"title": "腾讯科技", "subtitle": "高级后端工程师", "date": "2024.01 - 2025.06",
+        {"title": "星云科技", "subtitle": "高级后端工程师", "date": "2024.01 - 2025.06",
          "highlights": ["<ul class=\"custom-list\"><li><p>负责搜索服务架构拆分</p></li></ul>"]},
     ],
     "internships": [
-        {"title": "深言科技", "subtitle": "算法实习生", "date": "2023.07 - 2023.12",
+        {"title": "云智科技", "subtitle": "算法实习生", "date": "2023.07 - 2023.12",
          "highlights": ["<ul class=\"custom-list\"><li><p>参与 RAG 检索优化</p></li></ul>"]},
     ],
     "education": [],
@@ -106,26 +106,26 @@ _PDF_PAYLOAD = {
 def test_normalizer_keeps_work_experience_key():
     """normalize 不得把 workExperience 误判成 experience 并改名（PDF 丢段根因）。"""
     normalized = normalize_resume_json(_PDF_PAYLOAD)
-    assert "腾讯科技" in str(normalized.get("workExperience")), (
+    assert "星云科技" in str(normalized.get("workExperience")), (
         f"workExperience 丢失或被改名，实际 keys={list(normalized.keys())}"
     )
     # 实习经历不受影响
-    assert "深言科技" in str(normalized.get("internships"))
+    assert "云智科技" in str(normalized.get("internships"))
 
 
 def test_full_latex_pipeline_renders_both_sections():
     """前端真实调用形态：显式传 section_order（renderPDF 传了 sectionOrder 时）。"""
     latex = json_to_latex(_PDF_PAYLOAD, ["workExperience", "internships"])
-    assert "工作经历" in latex and "腾讯科技" in latex, "工作经历板块在 PDF 链路中丢失"
-    assert "实习经历" in latex and "深言科技" in latex, "实习经历板块受影响"
+    assert "工作经历" in latex and "星云科技" in latex, "工作经历板块在 PDF 链路中丢失"
+    assert "实习经历" in latex and "云智科技" in latex, "实习经历板块受影响"
 
 
 def test_full_latex_pipeline_default_order_covers_work_experience():
     """renderPDF 的 sectionOrder 是可选参数，未传时回落 DEFAULT_SECTION_ORDER，
     该默认顺序必须包含 workExperience，否则这条路径仍会丢整段。"""
     latex = json_to_latex(_PDF_PAYLOAD)
-    assert "腾讯科技" in latex, "默认 section 顺序漏掉 workExperience"
-    assert "深言科技" in latex
+    assert "星云科技" in latex, "默认 section 顺序漏掉 workExperience"
+    assert "云智科技" in latex
 
 
 def test_full_latex_pipeline_legacy_resume_unaffected():
@@ -133,7 +133,7 @@ def test_full_latex_pipeline_legacy_resume_unaffected():
     payload = {k: v for k, v in _PDF_PAYLOAD.items() if k != "workExperience"}
     payload["sectionOrder"] = ["internships"]
     latex = json_to_latex(payload)
-    assert "深言科技" in latex
+    assert "云智科技" in latex
     assert "工作经历" not in latex
 
 
@@ -141,14 +141,14 @@ def test_full_latex_pipeline_legacy_resume_unaffected():
 
 def test_context_keeps_two_sections_separate():
     n = normalize_resume_for_context(_resume())
-    assert [e["company"] for e in n["workExperience"]] == ["腾讯"]
-    assert [e["company"] for e in n["experience"]] == ["深言科技"]
+    assert [e["company"] for e in n["workExperience"]] == ["星云科技"]
+    assert [e["company"] for e in n["experience"]] == ["云智科技"]
 
 
 def test_context_legacy_resume_without_work_experience():
     n = normalize_resume_for_context(_resume(workExperience=None))
     assert n["workExperience"] == []
-    assert [e["company"] for e in n["experience"]] == ["深言科技"]
+    assert [e["company"] for e in n["experience"]] == ["云智科技"]
 
 
 def test_context_normalizes_backend_shaped_work_items():

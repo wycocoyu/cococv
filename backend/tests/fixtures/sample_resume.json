@@ -1,0 +1,91 @@
+{
+  "id": "sample-resume-001",
+  "title": "张三-后端开发",
+  "createdAt": "2026-01-15T10:00:00.000Z",
+  "updatedAt": "2026-01-15T10:00:00.000Z",
+  "templateId": null,
+  "templateType": "latex",
+  "basic": {
+    "name": "张三",
+    "title": "大模型应用开发/后端开发",
+    "email": "example@cococv.cn",
+    "phone": "13800138000",
+    "location": "深圳"
+  },
+  "education": [
+    {
+      "id": "edu_1",
+      "school": "示例大学",
+      "major": "计算机科学与技术",
+      "degree": "本科",
+      "startDate": "2022-09",
+      "endDate": "2026-06",
+      "description": "<p>主修数据结构、操作系统、计算机网络与分布式系统。</p>",
+      "visible": true
+    }
+  ],
+  "experience": [
+    {
+      "id": "exp_1",
+      "company": "星云科技有限公司",
+      "position": "后端开发实习生",
+      "date": "2025.06 - 2025.10",
+      "details": "<ul class=\"custom-list\"><li><p><strong>核心服务拆分</strong>：按读写属性将核心查询服务拆分为独立集群，配置隔离连接池并补充路由降级策略。</p></li><li><p><strong>多级缓存架构</strong>：落地本地缓存 + Redis 分布式缓存，配合过期策略与一致性同步机制支撑高并发读请求。</p></li></ul>",
+      "visible": true
+    },
+    {
+      "id": "exp_2",
+      "company": "云智科技有限公司",
+      "position": "AI 应用开发实习生",
+      "date": "2025.02 - 2025.06",
+      "details": "<ul class=\"custom-list\"><li><p><strong>多源检索链路</strong>：基于向量检索与关键词稀疏检索构建混合召回流水线，提升长尾问题召回率。</p></li><li><p><strong>Agent 编排</strong>：参与意图拆解与结构化输出生成模块研发，完善端到端评估指标追踪。</p></li></ul>",
+      "visible": true
+    }
+  ],
+  "projects": [
+    {
+      "id": "proj_1",
+      "name": "分布式任务调度平台",
+      "role": "核心开发者",
+      "date": "2024.09 - 2025.01",
+      "description": "<ul class=\"custom-list\"><li><p>基于 Go + Redis 实现高可用延迟任务队列与分片调度器，支持失败重试与死信监控。</p></li></ul>",
+      "visible": true
+    }
+  ],
+  "openSource": [
+    {
+      "id": "os_1",
+      "name": "Open Distributed Transaction Community",
+      "role": "Contributor",
+      "date": "2024.06 - 2025.01",
+      "description": "<ul class=\"custom-list\"><li><p>实现本地缓存计数器优化并参与社区 Issue 复现与排查。</p></li></ul>",
+      "visible": true
+    },
+    {
+      "id": "os_2",
+      "name": "My-Agent Workflow",
+      "role": "Author",
+      "date": "2024.11 - 至今",
+      "description": "<ul class=\"custom-list\"><li><p>基于 ReAct 与 RAG 搭建知识增强工作流示例项目。</p></li></ul>",
+      "visible": true
+    }
+  ],
+  "awards": [],
+  "customData": {},
+  "selfEvaluation": "",
+  "skillContent": "<ul class=\"custom-list\"><li><p><strong>后端开发</strong>：熟悉 Go、Python、Java 编程语言及主流 Web 框架。</p></li><li><p><strong>数据库与缓存</strong>：熟悉 MySQL、Redis、Elasticsearch 原理与 SQL 调优实践。</p></li><li><p><strong>AI 应用</strong>：熟悉 RAG、Agent 工作流、Function Calling 与 Prompt 调优。</p></li></ul>",
+  "activeSection": "basic",
+  "draggingProjectId": null,
+  "menuSections": [
+    { "id": "basic", "title": "基本信息", "icon": "👤", "enabled": true, "order": 0 },
+    { "id": "education", "title": "教育经历", "icon": "🎓", "enabled": true, "order": 1 },
+    { "id": "experience", "title": "实习经历", "icon": "💼", "enabled": true, "order": 2 },
+    { "id": "workExperience", "title": "工作经历", "icon": "🏢", "enabled": true, "order": 3 },
+    { "id": "projects", "title": "项目经历", "icon": "🚀", "enabled": true, "order": 4 },
+    { "id": "openSource", "title": "开源经历", "icon": "🌐", "enabled": true, "order": 5 },
+    { "id": "awards", "title": "荣誉奖项", "icon": "🏆", "enabled": true, "order": 6 },
+    { "id": "skills", "title": "专业技能", "icon": "⚡", "enabled": true, "order": 7 },
+    { "id": "selfEvaluation", "title": "自我评价", "icon": "📝", "enabled": true, "order": 8 }
+  ],
+  "globalSettings": {}
+}

@@ -16,7 +16,7 @@ import AgentPdfPreviewPanel from "./AgentPdfPreviewPanel";
   .IS_REACT_ACT_ENVIRONMENT = true;
 
 const BASE_PROPS = {
-  resumeName: "张露巍",
+  resumeName: "李四",
   pdfBlob: null,
   loading: false,
   error: null,
@@ -54,7 +54,7 @@ describe("AgentPdfPreviewPanel · 视觉隐藏但保持渲染", () => {
     expect(aside).not.toBeNull();
     // 内容仍在 DOM（标题/简历名保持挂载），只是视觉隐藏
     expect(container.textContent).toContain("简历 PDF 预览");
-    expect(container.textContent).toContain("张露巍");
+    expect(container.textContent).toContain("李四");
     // display:none（Tailwind hidden）在视觉与可访问性树上都隐藏，DOM 保留
     expect(aside!.className).toContain("hidden");
   });

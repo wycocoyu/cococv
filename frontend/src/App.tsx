@@ -30,10 +30,8 @@ function WorkspaceLegacyRedirect() {
 const LeetCodePage = lazyWithRetry(() => import('./pages/LeetCode'))
 const TermsPage = lazyWithRetry(() => import('./pages/Legal/Terms'))
 const PrivacyPage = lazyWithRetry(() => import('./pages/Legal/Privacy'))
-const RefundPage = lazyWithRetry(() => import('./pages/Legal/Refund'))
 const ChangelogPage = lazyWithRetry(() => import('./pages/Changelog'))
 const AccountPage = lazyWithRetry(() => import('./pages/Account'))
-const PricingPage = lazyWithRetry(() => import('./pages/Pricing'))
 
 function RouteFallback() {
   return (
@@ -107,10 +105,10 @@ function App() {
               <Route path="/share/:shareId" element={<SharePage />} />
               <Route path="/terms" element={<TermsPage />} />
               <Route path="/privacy" element={<PrivacyPage />} />
-              <Route path="/refund" element={<RefundPage />} />
+              <Route path="/refund" element={<Navigate to="/" replace />} />
               <Route path="/changelog" element={<ChangelogPage />} />
               <Route path="/account" element={authEnabled ? <AccountPage /> : <Navigate to="/workspace" replace />} />
-              <Route path="/pricing" element={<PricingPage />} />
+              <Route path="/pricing" element={<Navigate to="/" replace />} />
             </Routes>
           </Suspense>
           <Toaster />

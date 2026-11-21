@@ -24,7 +24,7 @@ const SUGGESTIONS_EVENT = {
         section: "basic",
         severity: "warning" as const,
         title: "更换更专业的联系邮箱",
-        original: "3658043236@qq.com",
+        original: "123456@qq.com",
         recommendation: "建议替换为个人域名邮箱。",
         evidence: "纯数字 QQ 邮箱显随意。",
         requires_facts: [],

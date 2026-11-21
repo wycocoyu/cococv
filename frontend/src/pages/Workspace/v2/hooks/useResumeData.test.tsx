@@ -39,8 +39,8 @@ import { useResumeData } from "./useResumeData";
 
 // 一份「幽灵」草稿：非空白（有姓名+经历），模拟删除前编辑过的旧简历
 const GHOST_DRAFT = {
-  basic: { name: "张露巍", title: "算法工程师" },
-  experience: [{ id: "e1", company: "联想", position: "实习", date: "", details: "x" }],
+  basic: { name: "李四", title: "算法工程师" },
+  experience: [{ id: "e1", company: "示例科技", position: "实习", date: "", details: "x" }],
   projects: [],
   education: [],
   menuSections: [],
@@ -93,12 +93,12 @@ describe("useResumeData · 删除后不显示幽灵简历（L1 加载失效兜�
 
     const { data } = await renderAndSettle();
 
-    // 不再显示幽灵「张露巍」，而是空白默认模板「张三」
+    // 不再显示幽灵「李四」，而是空白默认模板「张三」
     expect(data.basic.name).toBe("张三");
     expect(getResume).toHaveBeenCalledWith("deleted-id");
     // 幽灵草稿已被清（下次加载不会再复活）
     const persisted = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-    expect(persisted.basic?.name).not.toBe("张露巍");
+    expect(persisted.basic?.name).not.toBe("李四");
   });
 
   it("resets to blank on bare /workspace with no current resume (all deleted)", async () => {
@@ -117,13 +117,13 @@ describe("useResumeData · 删除后不显示幽灵简历（L1 加载失效兜�
     mockRouteResumeId = "real-id";
     getResume.mockResolvedValue({
       id: "real-id",
-      name: "韦宇",
+      name: "王五",
       data: { basic: { title: "后端" }, experience: [], projects: [], education: [], menuSections: [] },
     });
 
     const { data } = await renderAndSettle();
 
-    expect(data.basic.name).toBe("韦宇");
+    expect(data.basic.name).toBe("王五");
   });
 
   it("clears previous basic.photo when loading a saved resume without photo", async () => {

@@ -1,14 +1,13 @@
-"""Tests for PDF download quota enforcement.
+"""Tests for unlimited PDF download quota compatibility & disabled mock billing.
 
-2026-07-17 身份统一：配额计数存 better_auth_entitlements，入参为 AppUser
-（BetterAuth 非数字字符串 id——同时充当防 int() 假设复活的回归护栏）。
+2026-07-17 身份统一：入参仍兼容 AppUser（BetterAuth 非数字字符串 id）；
+Issue #84：移除 10 次 PDF 下载上限拦截与模拟充值路由，保留兼容响应结构。
 """
 
-import logging
 from types import SimpleNamespace
 
 import pytest
-from fastapi import HTTPException
+from fastapi.testclient import TestClient
 from starlette.requests import Request
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
@@ -19,14 +18,16 @@ from backend.core.logger import setup_logging
 
 setup_logging(is_production=False, log_level="ERROR", log_dir=None)
 
+from backend.main import app as fastapi_app
 from backend.middleware.auth import AppUser
+from backend.routes import billing as billing_routes
 from backend.routes import pdf as pdf_routes
 from backend.models import RenderPDFRequest
 from backend.services.pdf_download_quota import (
-    PDF_DOWNLOAD_LIMIT,
     assert_pdf_download_allowed,
     build_quota_payload,
     get_pdf_download_remaining,
+    is_pdf_download_unlimited,
     record_successful_pdf_download,
 )
 
@@ -69,70 +70,78 @@ def db_session():
         session.close()
 
 
-def test_regular_user_quota_payload(db_session):
-    session, user = db_session
+def test_regular_user_quota_payload_is_unlimited(db_session):
+    _session, user = db_session
+    assert is_pdf_download_unlimited(user) is True
+    assert get_pdf_download_remaining(user) is None
+
     payload = build_quota_payload(user)
-    assert payload["limit"] == PDF_DOWNLOAD_LIMIT
-    assert payload["used"] == 0
-    assert payload["remaining"] == PDF_DOWNLOAD_LIMIT
-    assert payload["unlimited"] is False
+    assert payload == {
+        "limit": None,
+        "used": 0,
+        "remaining": None,
+        "unlimited": True,
+    }
 
 
 def test_admin_user_unlimited():
     admin = SimpleNamespace(role="admin", pdf_download_count=99)
     payload = build_quota_payload(admin)
-    assert payload["unlimited"] is True
-    assert payload["remaining"] is None
+    assert payload == {
+        "limit": None,
+        "used": 99,
+        "remaining": None,
+        "unlimited": True,
+    }
     assert_pdf_download_allowed(admin)
 
 
-def test_record_successful_pdf_download_increments(db_session):
+def test_high_download_count_is_never_blocked_and_record_is_noop(db_session):
     session, user = db_session
+    _set_count(session, 999)
+    user.pdf_download_count = 999
+
+    assert_pdf_download_allowed(user)
     record_successful_pdf_download(user, session)
-    assert user.pdf_download_count == 1
-    assert get_pdf_download_remaining(user) == PDF_DOWNLOAD_LIMIT - 1
+
+    assert user.pdf_download_count == 999
+    assert get_pdf_download_remaining(user) is None
     stored = (
         session.query(BetterAuthEntitlement.pdf_download_count)
         .filter(BetterAuthEntitlement.better_auth_user_id == BA_ID)
         .scalar()
     )
-    assert stored == 1
-
-
-def test_limit_blocks_after_max(db_session):
-    session, user = db_session
-    _set_count(session, PDF_DOWNLOAD_LIMIT)
-    user.pdf_download_count = PDF_DOWNLOAD_LIMIT
-
-    with pytest.raises(HTTPException) as exc:
-        assert_pdf_download_allowed(user)
-    assert exc.value.status_code == 403
-
-    with pytest.raises(HTTPException) as exc2:
-        record_successful_pdf_download(user, session)
-    assert exc2.value.status_code == 403
-
-
-def test_limit_exceeded_logs_quota_context(db_session, caplog):
-    session, user = db_session
-    _set_count(session, PDF_DOWNLOAD_LIMIT)
-    user.pdf_download_count = PDF_DOWNLOAD_LIMIT
-
-    with caplog.at_level(logging.WARNING, logger="backend"):
-        with pytest.raises(HTTPException):
-            assert_pdf_download_allowed(user)
-
-    assert "PDF_DOWNLOAD_LIMIT_EXCEEDED" in caplog.text
-    assert f"user_id={user.id}" in caplog.text
-    assert f"used={PDF_DOWNLOAD_LIMIT}" in caplog.text
-    assert f"limit={PDF_DOWNLOAD_LIMIT}" in caplog.text
+    assert stored == 999
 
 
 @pytest.mark.anyio
-async def test_render_pdf_preview_does_not_consume_download_quota(db_session, monkeypatch):
+async def test_pdf_quota_and_record_routes_return_unlimited_payload(db_session):
     session, user = db_session
-    _set_count(session, PDF_DOWNLOAD_LIMIT)
-    user.pdf_download_count = PDF_DOWNLOAD_LIMIT
+    _set_count(session, 25)
+    user.pdf_download_count = 25
+
+    quota_resp = await pdf_routes.get_pdf_download_quota(current_user=user)
+    assert quota_resp == {
+        "limit": None,
+        "used": 25,
+        "remaining": None,
+        "unlimited": True,
+    }
+
+    record_resp = await pdf_routes.record_pdf_download(current_user=user, db=session)
+    assert record_resp == {
+        "limit": None,
+        "used": 25,
+        "remaining": None,
+        "unlimited": True,
+    }
+
+
+@pytest.mark.anyio
+async def test_render_pdf_succeeds_without_quota_gating(db_session, monkeypatch):
+    session, user = db_session
+    _set_count(session, 999)
+    user.pdf_download_count = 999
 
     monkeypatch.setattr(pdf_routes, "_prepare_latex_content", lambda *_args, **_kwargs: "latex")
     monkeypatch.setattr(pdf_routes, "_compile_pdf_bytes", lambda *_args, **_kwargs: b"%PDF-1.4\n")
@@ -153,10 +162,20 @@ async def test_render_pdf_preview_does_not_consume_download_quota(db_session, mo
     response = await pdf_routes.render_pdf(body, request, user, session)
 
     assert response.status_code == 200
-    assert user.pdf_download_count == PDF_DOWNLOAD_LIMIT
+    assert response.headers["X-PDF-Download-Remaining"] == "-1"
     stored = (
         session.query(BetterAuthEntitlement.pdf_download_count)
         .filter(BetterAuthEntitlement.better_auth_user_id == BA_ID)
         .scalar()
     )
-    assert stored == PDF_DOWNLOAD_LIMIT
+    assert stored == 999
+
+
+def test_mock_billing_router_is_disabled_and_unmounted():
+    assert not any(
+        getattr(route, "path", "").endswith("/mock-checkout")
+        for route in billing_routes.router.routes
+    )
+    client = TestClient(fastapi_app)
+    resp = client.post("/api/billing/mock-checkout", json={"package": "starter"})
+    assert resp.status_code == 404
