@@ -359,9 +359,7 @@ function mapExperienceItems(
   items: ResumeData['experience'] | undefined,
   globalLogoSize: number,
   idOffset = 0,
-  globalCompanyFontSize?: number,
 ): StyledExperience[] {
-  const fallbackFontSize = sanitizeFontSizePx(globalCompanyFontSize)
   return (items || [])
     .filter((item) => item.visible !== false)
     .map((item) => ({
@@ -372,7 +370,7 @@ function mapExperienceItems(
       Boolean(item.company?.trim() || item.position?.trim() || description.length > 0)
     )
     .map(({ item, description }, index) => {
-      const companyNameFontSize = sanitizeFontSizePx(item.companyNameFontSize) ?? fallbackFontSize
+      const companyNameFontSize = sanitizeFontSizePx(item.companyNameFontSize)
       return {
         id: idOffset + index,
         company: item.company || undefined,
@@ -393,7 +391,6 @@ function toFullTimeExperience(data: ResumeData): StyledExperience[] {
     data.workExperience,
     globalLogoSize,
     0,
-    data.globalSettings?.companyNameFontSize,
   )
 }
 
@@ -404,7 +401,6 @@ function toInternships(data: ResumeData): StyledExperience[] {
     data.experience,
     globalLogoSize,
     fullTimeCount,
-    data.globalSettings?.companyNameFontSize,
   )
 }
 
@@ -414,7 +410,6 @@ function toWorkExperience(data: ResumeData): StyledExperience[] {
 
 function toEducation(data: ResumeData): StyledEducation[] {
   const globalLogoSize = data.globalSettings?.companyLogoSize ?? DEFAULT_LOGO_SIZE
-  const fallbackSchoolFontSize = sanitizeFontSizePx(data.globalSettings?.schoolNameFontSize)
   return data.education
     .filter((item) => item.visible !== false)
     .map((item, index): StyledEducation | null => {
@@ -427,7 +422,7 @@ function toEducation(data: ResumeData): StyledEducation[] {
       if (!institution && !degree && description.length === 0) {
         return null
       }
-      const schoolNameFontSize = sanitizeFontSizePx(item.schoolNameFontSize) ?? fallbackSchoolFontSize
+      const schoolNameFontSize = sanitizeFontSizePx(item.schoolNameFontSize)
       return {
         id: index,
         institution,
@@ -444,13 +439,11 @@ function toEducation(data: ResumeData): StyledEducation[] {
 }
 
 function toProjects(data: ResumeData): StyledProject[] {
-  const fallbackNameSize = sanitizeFontSizePx(data.globalSettings?.projectNameFontSize)
-  const fallbackLinkSize = sanitizeFontSizePx(data.globalSettings?.projectLinkFontSize)
   return data.projects
     .filter((item) => item.visible !== false)
     .map((item, index) => {
-      const projectNameFontSize = sanitizeFontSizePx(item.projectNameFontSize) ?? fallbackNameSize
-      const projectLinkFontSize = sanitizeFontSizePx(item.projectLinkFontSize) ?? fallbackLinkSize
+      const projectNameFontSize = sanitizeFontSizePx(item.projectNameFontSize)
+      const projectLinkFontSize = sanitizeFontSizePx(item.projectLinkFontSize)
       return {
         id: index,
         name: item.name || undefined,
@@ -465,13 +458,11 @@ function toProjects(data: ResumeData): StyledProject[] {
 }
 
 function toOpenSource(data: ResumeData): StyledProject[] {
-  const fallbackNameSize = sanitizeFontSizePx(data.globalSettings?.projectNameFontSize)
-  const fallbackLinkSize = sanitizeFontSizePx(data.globalSettings?.projectLinkFontSize)
   return data.openSource
     .filter((item) => item.visible !== false)
     .map((item, index) => {
-      const projectNameFontSize = sanitizeFontSizePx(item.projectNameFontSize) ?? fallbackNameSize
-      const projectLinkFontSize = sanitizeFontSizePx(item.repoUrlFontSize) ?? fallbackLinkSize
+      const projectNameFontSize = sanitizeFontSizePx(item.projectNameFontSize)
+      const projectLinkFontSize = sanitizeFontSizePx(item.repoUrlFontSize)
       return {
         id: index,
         name: item.name || undefined,
