@@ -233,6 +233,25 @@ class PiCoreAgentStream:
             raise
         except Exception as exc:
             metrics.failed_runs += 1
+            using_byok = bool(getattr(self._state_machine, "using_byok", False))
+            if not using_byok:
+                from backend.services.ai_guard import (
+                    AI_QUOTA_EXHAUSTED_MESSAGE,
+                    AiQuotaExhaustedError,
+                    handle_upstream_quota_exception,
+                )
+
+                try:
+                    handle_upstream_quota_exception(exc)
+                except AiQuotaExhaustedError:
+                    await self._state_machine.handle_error(exc)
+                    yield AgentErrorEvent(
+                        error_message=AI_QUOTA_EXHAUSTED_MESSAGE,
+                        error_type="AiQuotaExhaustedError",
+                        error_code="AI_QUOTA_EXHAUSTED",
+                        session_id=self._session_id,
+                    )
+                    return
             await self._state_machine.handle_error(exc)
             yield AgentErrorEvent(
                 error_message="刚才这一步运行出了点问题，请稍后重试。",

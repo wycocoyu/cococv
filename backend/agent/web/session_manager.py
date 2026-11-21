@@ -81,8 +81,10 @@ def discard_session(conversation_id: str, *, clear_resume_data: bool = True) -> 
     return session is not None
 
 
-def clear_sessions_for_user(user_id: str) -> int:
+def clear_sessions_for_user(user_id: Optional[str]) -> int:
     """移除某用户全部内存会话（含 ResumeDataStore 清理），返回清理数量。"""
+    if not user_id:
+        return 0
     stale_ids = [
         conversation_id
         for conversation_id, session in list(_active_sessions.items())
