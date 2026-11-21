@@ -9,6 +9,7 @@ interface UseAutoSaveResumeProps {
   resumeData: ResumeData
   currentResumeId: string | null
   routeResumeId?: string
+  routePathname?: string
   isDataLoaded: boolean
   setCurrentId: (id: string | null) => void
   delayMs?: number
@@ -20,22 +21,40 @@ export function useAutoSaveResume({
   resumeData,
   currentResumeId,
   routeResumeId,
+  routePathname,
   isDataLoaded,
   setCurrentId,
   delayMs = DEFAULT_AUTO_SAVE_DELAY_MS,
 }: UseAutoSaveResumeProps) {
   const [saveStatus, setSaveStatus] = useState<AutoSaveStatus>('idle')
   const [saveError, setSaveError] = useState<string | null>(null)
+  const mountedRef = useRef(true)
   const initializedRef = useRef(false)
   const lastSavedDataRef = useRef('')
   const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const isSavingRef = useRef(false)
+  const pendingResaveRef = useRef(false)
+  const createdResumeIdRef = useRef<string | null>(null)
   const resumeDataRef = useRef(resumeData)
   const currentResumeIdRef = useRef(currentResumeId)
   const routeResumeIdRef = useRef(routeResumeId)
+  const routePathnameRef = useRef(routePathname)
 
   resumeDataRef.current = resumeData
   currentResumeIdRef.current = currentResumeId
   routeResumeIdRef.current = routeResumeId
+  routePathnameRef.current = routePathname
+
+  useEffect(() => {
+    createdResumeIdRef.current = null
+  }, [routeResumeId])
+
+  useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
 
   const clearSaveTimer = useCallback(() => {
     if (saveTimerRef.current) {
@@ -50,6 +69,11 @@ export function useAutoSaveResume({
     clearSaveTimer()
     if (!isDataLoaded || !initializedRef.current) return
 
+    if (isSavingRef.current) {
+      pendingResaveRef.current = true
+      return
+    }
+
     const data = resumeDataRef.current
     const dataStr = serializeResume(data)
     if (dataStr === lastSavedDataRef.current) {
@@ -57,25 +81,64 @@ export function useAutoSaveResume({
       return
     }
 
+    isSavingRef.current = true
     setSaveStatus('saving')
     setSaveError(null)
 
     try {
-      const saveId = routeResumeIdRef.current || currentResumeIdRef.current || undefined
-      const saved = await saveResume(data as any, saveId)
+      const existingId =
+        routeResumeIdRef.current ||
+        currentResumeIdRef.current ||
+        createdResumeIdRef.current ||
+        undefined
+      const saved = await saveResume(data as any, existingId)
       if (!currentResumeIdRef.current && saved.id) {
+        createdResumeIdRef.current = saved.id
         setCurrentId(saved.id)
         setCurrentResumeId(saved.id)
         currentResumeIdRef.current = saved.id
       }
+      // 首次从 /workspace/new（或裸 /workspace）创建并持久化后，就地替换浏览器 URL 为 /workspace/:id，
+      // 防止刷新页面再次进入 /workspace/new 触发 resetEditorToBlank，同时不惊动 useResumeData 路由重载或丢弃编辑态。
+      if (
+        mountedRef.current &&
+        !routeResumeIdRef.current &&
+        !existingId &&
+        saved.id &&
+        typeof window !== 'undefined'
+      ) {
+        const activePath = routePathnameRef.current ?? window.location.pathname
+        if (activePath === '/workspace/new' || activePath === '/workspace') {
+          const nextUrl = `/workspace/${encodeURIComponent(saved.id)}`
+          if (window.location.pathname !== nextUrl) {
+            window.history.replaceState(window.history.state, '', nextUrl)
+          }
+        }
+      }
       lastSavedDataRef.current = dataStr
-      setSaveStatus('saved')
+      if (mountedRef.current) {
+        const latestDataStr = serializeResume(resumeDataRef.current)
+        setSaveStatus(latestDataStr === dataStr ? 'saved' : 'pending')
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : '自动保存失败'
       console.error('自动保存失败:', error)
-      setSaveError(message)
-      setSaveStatus('error')
-      toast.error(`自动保存失败：${message}`)
+      if (mountedRef.current) {
+        setSaveError(message)
+        setSaveStatus('error')
+        toast.error(`自动保存失败：${message}`)
+      }
+    } finally {
+      isSavingRef.current = false
+      if (pendingResaveRef.current) {
+        pendingResaveRef.current = false
+        if (
+          mountedRef.current &&
+          serializeResume(resumeDataRef.current) !== lastSavedDataRef.current
+        ) {
+          void saveNow()
+        }
+      }
     }
   }, [clearSaveTimer, isDataLoaded, serializeResume, setCurrentId])
 
