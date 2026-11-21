@@ -5,6 +5,7 @@ import base64
 import hashlib
 import io
 import json
+import os
 import time
 import logging
 import threading
@@ -28,6 +29,7 @@ try:
         record_successful_pdf_download,
     )
     from services.runtime_features import is_auth_enabled
+    from services import pdf_guard
 except ImportError:
     from backend.models import RenderPDFRequest
     from backend.database import get_db
@@ -38,6 +40,7 @@ except ImportError:
         record_successful_pdf_download,
     )
     from backend.services.runtime_features import is_auth_enabled
+    from backend.services import pdf_guard
 
 router = APIRouter(prefix="/api", tags=["PDF"])
 logger = logging.getLogger("backend")
@@ -101,13 +104,52 @@ def _get_latex_template_fingerprint() -> str:
 
 class PDFCache:
     """
-    基于 LRU 策略的 PDF 内存缓存
-    使用请求参数的规范化 JSON SHA256 作为缓存键
+    L1 内存 LRU + L2 跨 Worker 磁盘 LRU 共享缓存
+    使用请求参数的规范化 JSON SHA256 作为缓存键（包含模板指纹）
     """
-    def __init__(self, max_size: int = 100):
+    def __init__(
+        self,
+        max_size: int = 100,
+        *,
+        disk_dir: Optional[str | Path] = None,
+        max_disk_bytes: Optional[int] = None,
+        enable_disk_cache: Optional[bool] = None,
+    ):
         self.max_size = max_size
         self._cache: OrderedDict[str, bytes] = OrderedDict()
         self._lock = threading.Lock()
+        self._explicit_disk_dir = Path(disk_dir) if disk_dir is not None else None
+        self._explicit_max_disk_bytes = max_disk_bytes
+        self._explicit_enable_disk = enable_disk_cache
+
+    def _resolve_disk_dir(self) -> Optional[Path]:
+        if self._explicit_enable_disk is False:
+            return None
+        if self._explicit_disk_dir is not None:
+            return self._explicit_disk_dir
+        env_dir = (os.getenv("PDF_DISK_CACHE_DIR") or "").strip()
+        if env_dir:
+            return Path(env_dir)
+        if self._explicit_enable_disk is True:
+            return pdf_guard.get_pdf_disk_cache_dir()
+        return None
+
+    def _resolve_max_disk_bytes(self) -> int:
+        if self._explicit_max_disk_bytes is not None:
+            return max(0, int(self._explicit_max_disk_bytes))
+        return pdf_guard.get_pdf_disk_cache_max_bytes()
+
+    def _disk_entry_path(self, key: str) -> Optional[Path]:
+        disk_dir = self._resolve_disk_dir()
+        if disk_dir is None or not pdf_guard.is_safe_cache_key(key):
+            return None
+        candidate = disk_dir / f"{key}.pdf"
+        try:
+            if not candidate.resolve().is_relative_to(disk_dir.resolve()):
+                return None
+        except OSError:
+            return None
+        return candidate
 
     def get_cache_key(self, resume_data: Any, section_order: Optional[List[Any]] = None) -> str:
         payload = {
@@ -122,14 +164,7 @@ class PDFCache:
         fp = _get_latex_template_fingerprint()
         return hashlib.sha256(f"{fp}::{latex_content}".encode("utf-8")).hexdigest()
 
-    def get(self, key: str) -> Optional[bytes]:
-        with self._lock:
-            if key in self._cache:
-                self._cache.move_to_end(key)
-                return self._cache[key]
-            return None
-
-    def put(self, key: str, pdf_bytes: bytes) -> None:
+    def _put_l1(self, key: str, pdf_bytes: bytes) -> None:
         with self._lock:
             if key in self._cache:
                 self._cache.move_to_end(key)
@@ -138,16 +173,70 @@ class PDFCache:
                     self._cache.popitem(last=False)
             self._cache[key] = pdf_bytes
 
+    def get_with_tier(self, key: str) -> tuple[Optional[bytes], Optional[str]]:
+        with self._lock:
+            if key in self._cache:
+                self._cache.move_to_end(key)
+                return self._cache[key], "L1"
+
+        disk_path = self._disk_entry_path(key)
+        if disk_path is None or not disk_path.is_file():
+            return None, None
+        try:
+            data = disk_path.read_bytes()
+        except OSError:
+            return None, None
+        if not data:
+            disk_path.unlink(missing_ok=True)
+            return None, None
+        try:
+            os.utime(disk_path, None)
+        except OSError:
+            pass
+        self._put_l1(key, data)
+        return data, "L2"
+
+    def get(self, key: str) -> Optional[bytes]:
+        data, _tier = self.get_with_tier(key)
+        return data
+
+    def put(self, key: str, pdf_bytes: bytes) -> None:
+        self._put_l1(key, pdf_bytes)
+
+        if not pdf_bytes:
+            return
+        disk_path = self._disk_entry_path(key)
+        if disk_path is None:
+            return
+        max_bytes = self._resolve_max_disk_bytes()
+        if max_bytes <= 0 or len(pdf_bytes) > max_bytes:
+            return
+        try:
+            pdf_guard.atomic_write_bytes(disk_path, pdf_bytes, prefix=f".{key[:16]}.")
+            os.utime(disk_path, None)
+            pdf_guard.evict_dir_lru_bytes(
+                disk_path.parent,
+                max_bytes,
+                glob_pattern="*.pdf",
+                preserve=disk_path,
+            )
+        except OSError:
+            pass
+
     def clear(self) -> None:
         with self._lock:
             self._cache.clear()
+        disk_dir = self._resolve_disk_dir()
+        if disk_dir is not None and disk_dir.is_dir():
+            for path in disk_dir.glob("*.pdf"):
+                path.unlink(missing_ok=True)
 
     def __len__(self) -> int:
         with self._lock:
             return len(self._cache)
 
 
-_pdf_cache = PDFCache(max_size=100)
+_pdf_cache = PDFCache(max_size=100, enable_disk_cache=True)
 
 
 def _encode_pdf_event(pdf_bytes: bytes, requested_encoding: str) -> dict:
@@ -179,6 +268,20 @@ def _compile_pdf_bytes(latex_content: str, template_dir: Path, resume_data):
     except ImportError:
         from latex_generator import compile_latex_to_pdf
     return compile_latex_to_pdf(latex_content, template_dir, resume_data=resume_data).getvalue()
+
+
+def _compile_pdf_bytes_guarded(latex_content: str, template_dir: Path, resume_data):
+    with pdf_guard.compile_slot_held_context():
+        return _compile_pdf_bytes(latex_content, template_dir, resume_data)
+
+
+def _compile_latex_raw_guarded(latex_content: str) -> bytes:
+    try:
+        from backend.latex_compiler import compile_latex_raw
+    except ImportError:
+        from latex_compiler import compile_latex_raw
+    with pdf_guard.compile_slot_held_context():
+        return compile_latex_raw(latex_content).getvalue()
 
 
 def _resume_brief(resume_data):
@@ -260,6 +363,59 @@ async def record_pdf_download(
     return build_quota_payload(current_user)
 
 
+def _build_pdf_streaming_response(
+    pdf_bytes: bytes,
+    *,
+    render_time: float,
+    cache_status: str,
+    cache_tier: str,
+    trace_id: Optional[str] = None,
+    quota: Optional[dict] = None,
+) -> StreamingResponse:
+    headers = {
+        "Content-Disposition": 'inline; filename="resume.pdf"',
+        "X-Render-Time": f"{render_time:.4f}" if cache_status == "HIT" else str(render_time),
+        "X-PDF-Cache": cache_status,
+        "X-PDF-Cache-Tier": cache_tier,
+    }
+    if trace_id is not None:
+        headers["X-PDF-Trace-Id"] = trace_id
+        remaining = quota["remaining"] if quota and quota["remaining"] is not None else -1
+        headers["X-PDF-Download-Remaining"] = str(remaining)
+    return StreamingResponse(iter([pdf_bytes]), media_type="application/pdf", headers=headers)
+
+
+def _quota_sse_event(quota: Optional[dict]) -> Optional[dict]:
+    if not quota:
+        return None
+    return dict(
+        event="quota",
+        data=str(
+            {
+                "remaining": quota["remaining"],
+                "used": quota["used"],
+                "limit": quota["limit"],
+            }
+        ),
+    )
+
+
+def _cached_render_stream_events(
+    pdf_bytes: bytes,
+    payload_encoding: str,
+    current_user: Optional[AppUser],
+) -> list[dict]:
+    events = [
+        dict(event="start", data="开始生成PDF..."),
+        dict(event="progress", data="命中渲染缓存，即时就绪 (0.0s)"),
+        _encode_pdf_event(pdf_bytes, payload_encoding),
+    ]
+    quota_ev = _quota_sse_event(build_quota_payload(current_user) if current_user else None)
+    if quota_ev is not None:
+        events.append(quota_ev)
+    return events
+
+
 @router.post("/pdf/render")
 async def render_pdf(
     body: RenderPDFRequest,
@@ -270,7 +426,7 @@ async def render_pdf(
     """
     将简历 JSON 渲染为 PDF 并返回
     使用 LaTeX (xelatex) 生成专业排版的简历
-    优先命中 LRU 内存缓存加速
+    优先命中 L1/L2 LRU 缓存加速
     """
     start_time = time.time()
     resume_data = body.resume
@@ -290,30 +446,42 @@ async def render_pdf(
     )
 
     cache_key = _pdf_cache.get_cache_key(resume_data, body.section_order)
-    cached_pdf = _pdf_cache.get(cache_key)
+    cached_pdf, cache_tier = _pdf_cache.get_with_tier(cache_key)
     if cached_pdf:
         render_time = time.time() - start_time
         quota = build_quota_payload(current_user) if current_user else None
         print(
-            f"[PDF TRACE][render:cache-hit] trace_id={trace_id} elapsed={render_time:.4f}s "
+            f"[PDF TRACE][render:cache-hit] trace_id={trace_id} tier={cache_tier} elapsed={render_time:.4f}s "
             f"bytes={len(cached_pdf)} user_id={uid}"
         )
-        return StreamingResponse(
-            iter([cached_pdf]),
-            media_type="application/pdf",
-            headers={
-                "Content-Disposition": 'inline; filename="resume.pdf"',
-                "X-Render-Time": f"{render_time:.4f}",
-                "X-PDF-Cache": "HIT",
-                "X-PDF-Trace-Id": trace_id,
-                "X-PDF-Download-Remaining": str(quota["remaining"] if quota and quota["remaining"] is not None else -1),
-            },
+        return _build_pdf_streaming_response(
+            cached_pdf,
+            render_time=render_time,
+            cache_status="HIT",
+            cache_tier=cache_tier or "L1",
+            trace_id=trace_id,
+            quota=quota,
         )
 
+    pdf_guard.enforce_pdf_compile_rate_limit(request)
+    lease = await pdf_guard.acquire_compile_slot_async()
     try:
+        cached_pdf, cache_tier = _pdf_cache.get_with_tier(cache_key)
+        if cached_pdf:
+            render_time = time.time() - start_time
+            quota = build_quota_payload(current_user) if current_user else None
+            return _build_pdf_streaming_response(
+                cached_pdf,
+                render_time=render_time,
+                cache_status="HIT",
+                cache_tier=cache_tier or "L1",
+                trace_id=trace_id,
+                quota=quota,
+            )
+
         latex_content = await run_in_threadpool(_prepare_latex_content, resume_data, body.section_order)
         pdf_bytes = await run_in_threadpool(
-            _compile_pdf_bytes,
+            _compile_pdf_bytes_guarded,
             latex_content,
             _resolve_template_dir(),
             resume_data,
@@ -328,22 +496,23 @@ async def render_pdf(
             f"bytes={len(pdf_bytes)} user_id={uid} pdf_used={quota['used'] if quota else '-'}"
         )
 
-        return StreamingResponse(
-            iter([pdf_bytes]),
-            media_type="application/pdf",
-            headers={
-                "Content-Disposition": 'inline; filename="resume.pdf"',
-                "X-Render-Time": str(render_time),
-                "X-PDF-Cache": "MISS",
-                "X-PDF-Trace-Id": trace_id,
-                "X-PDF-Download-Remaining": str(quota["remaining"] if quota and quota["remaining"] is not None else -1),
-            },
+        return _build_pdf_streaming_response(
+            pdf_bytes,
+            render_time=render_time,
+            cache_status="MISS",
+            cache_tier="MISS",
+            trace_id=trace_id,
+            quota=quota,
         )
     except HTTPException:
         raise
+    except pdf_guard.LatexCompileQueueTimeoutError as exc:
+        raise HTTPException(status_code=429, detail=str(exc), headers={"Retry-After": "5"}) from exc
     except Exception as e:
         print(f"[PDF TRACE][render:error] trace_id={trace_id} error={e}")
         raise HTTPException(status_code=500, detail=f"PDF 渲染失败: {e}")
+    finally:
+        lease.release()
 
 
 @router.post("/pdf/render/stream")
@@ -363,44 +532,47 @@ async def render_pdf_stream(
     trace_trigger = request.headers.get("X-PDF-Trace-Trigger") or "-"
     payload_encoding = request.headers.get(PDF_PAYLOAD_ENCODING_HEADER) or "-"
     client = request.client.host if request.client else "-"
+    resume_data = body.resume
+    uid = current_user.id if current_user else "anon"
+    urole = current_user.role if current_user else "anon"
 
-    async def generate_pdf():
-        resume_data = body.resume
-        uid = current_user.id if current_user else "anon"
-        urole = current_user.role if current_user else "anon"
-        print(
-            f"[PDF TRACE][stream:request] trace_id={trace_id} source={trace_source} trigger={trace_trigger} "
-            f"user_id={uid} role={urole} payload_encoding={payload_encoding} "
-            f"session_id={session_id or '-'} resume_id={resume_id or '-'} client={client} "
-            f"origin={request.headers.get('origin') or '-'} referer={request.headers.get('referer') or '-'} "
-            f"section_order={body.section_order} resume_brief={_resume_brief(resume_data)}"
-        )
+    cache_key = _pdf_cache.get_cache_key(resume_data, body.section_order)
+    cached_pdf, cache_tier = _pdf_cache.get_with_tier(cache_key)
+    if cached_pdf:
+        async def generate_cached_pdf():
+            print(
+                f"[PDF TRACE][stream:request] trace_id={trace_id} source={trace_source} trigger={trace_trigger} "
+                f"user_id={uid} role={urole} payload_encoding={payload_encoding} "
+                f"session_id={session_id or '-'} resume_id={resume_id or '-'} client={client} "
+                f"origin={request.headers.get('origin') or '-'} referer={request.headers.get('referer') or '-'} "
+                f"section_order={body.section_order} resume_brief={_resume_brief(resume_data)}"
+            )
+            print(f"[PDF TRACE][stream:cache-hit] trace_id={trace_id} tier={cache_tier}")
+            for ev in _cached_render_stream_events(cached_pdf, payload_encoding, current_user):
+                yield ev
+            print(
+                f"[PDF TRACE][stream:done-cached] trace_id={trace_id} session_id={session_id or '-'} "
+                f"resume_id={resume_id or '-'} size={len(cached_pdf)} bytes user_id={uid}"
+            )
 
+        return EventSourceResponse(generate_cached_pdf())
+
+    pdf_guard.enforce_pdf_compile_rate_limit(request)
+    lease = await pdf_guard.acquire_compile_slot_async()
+
+    async def generate_pdf(slot_lease: pdf_guard.CompileSlotLease):
         try:
-            cache_key = _pdf_cache.get_cache_key(resume_data, body.section_order)
-            cached_pdf = _pdf_cache.get(cache_key)
-            if cached_pdf:
-                print(f"[PDF TRACE][stream:cache-hit] trace_id={trace_id}")
-                yield dict(event="start", data="开始生成PDF...")
-                yield dict(event="progress", data="命中渲染缓存，即时就绪 (0.0s)")
-                quota = build_quota_payload(current_user) if current_user else None
-                pdf_event = _encode_pdf_event(cached_pdf, payload_encoding)
-                yield pdf_event
-                if quota:
-                    yield dict(
-                        event="quota",
-                        data=str(
-                            {
-                                "remaining": quota["remaining"],
-                                "used": quota["used"],
-                                "limit": quota["limit"],
-                            }
-                        ),
-                    )
-                print(
-                    f"[PDF TRACE][stream:done-cached] trace_id={trace_id} session_id={session_id or '-'} "
-                    f"resume_id={resume_id or '-'} event={pdf_event['event']} size={len(cached_pdf)} bytes user_id={uid}"
-                )
+            print(
+                f"[PDF TRACE][stream:request] trace_id={trace_id} source={trace_source} trigger={trace_trigger} "
+                f"user_id={uid} role={urole} payload_encoding={payload_encoding} "
+                f"session_id={session_id or '-'} resume_id={resume_id or '-'} client={client} "
+                f"origin={request.headers.get('origin') or '-'} referer={request.headers.get('referer') or '-'} "
+                f"section_order={body.section_order} resume_brief={_resume_brief(resume_data)}"
+            )
+            queued_hit, _ = _pdf_cache.get_with_tier(cache_key)
+            if queued_hit:
+                for ev in _cached_render_stream_events(queued_hit, payload_encoding, current_user):
+                    yield ev
                 return
 
             print(f"[PDF TRACE][stream:start] trace_id={trace_id}")
@@ -426,7 +598,7 @@ async def render_pdf_stream(
 
             try:
                 pdf_bytes = await run_in_threadpool(
-                    _compile_pdf_bytes,
+                    _compile_pdf_bytes_guarded,
                     latex_content,
                     _resolve_template_dir(),
                     resume_data,
@@ -443,17 +615,9 @@ async def render_pdf_stream(
 
                 pdf_event = _encode_pdf_event(pdf_bytes, payload_encoding)
                 yield pdf_event
-                if quota:
-                    yield dict(
-                        event="quota",
-                        data=str(
-                            {
-                                "remaining": quota["remaining"],
-                                "used": quota["used"],
-                                "limit": quota["limit"],
-                            }
-                        ),
-                    )
+                quota_ev = _quota_sse_event(quota)
+                if quota_ev is not None:
+                    yield quota_ev
                 print(
                     f"[PDF TRACE][stream:done] trace_id={trace_id} session_id={session_id or '-'} "
                     f"resume_id={resume_id or '-'} event={pdf_event['event']} size={len(pdf_bytes)} bytes user_id={uid} "
@@ -478,104 +642,128 @@ async def render_pdf_stream(
         except HTTPException as exc:
             detail = exc.detail
             message = detail.get("message") if isinstance(detail, dict) else str(detail)
-            yield dict(event="error", data=message or "PDF 下载次数已达上限")
+            yield dict(event="error", data=message or "PDF 渲染请求被拒绝")
         except Exception as e:
             import traceback
             error_msg = f"PDF生成失败: {str(e)}\n{traceback.format_exc()}"
             print(f"[PDF TRACE][stream:error] trace_id={trace_id} detail={error_msg}")
             error_data = str(e) if len(str(e)) <= 5000 else str(e)[:5000] + "...(错误信息过长，已截断)"
             yield dict(event="error", data=error_data)
+        finally:
+            slot_lease.release()
 
-    return EventSourceResponse(generate_pdf())
+    handed_off = False
+    try:
+        response = EventSourceResponse(generate_pdf(lease))
+        handed_off = True
+        return response
+    finally:
+        if not handed_off:
+            lease.release()
 
 
 @router.post("/pdf/compile-latex")
 async def compile_latex(
     body: CompileLatexRequest,
+    request: Request,
     current_user: AppUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     """
     直接编译 LaTeX 源代码为 PDF
     使用 slager 原版样式（与 slager.link 完全一致）
-    优先命中 LRU 内存缓存
+    优先命中 LRU 内存/磁盘缓存
     """
     start_time = time.time()
     cache_key = _pdf_cache.get_latex_cache_key(body.latex_content)
-    cached_pdf = _pdf_cache.get(cache_key)
+    cached_pdf, cache_tier = _pdf_cache.get_with_tier(cache_key)
     if cached_pdf:
-        render_time = time.time() - start_time
-        return StreamingResponse(
-            io.BytesIO(cached_pdf),
-            media_type='application/pdf',
-            headers={
-                'Content-Disposition': 'inline; filename="resume.pdf"',
-                'X-Render-Time': f"{render_time:.4f}",
-                'X-PDF-Cache': 'HIT',
-            }
+        return _build_pdf_streaming_response(
+            cached_pdf,
+            render_time=time.time() - start_time,
+            cache_status="HIT",
+            cache_tier=cache_tier or "L1",
         )
 
+    pdf_guard.enforce_pdf_compile_rate_limit(request)
+    lease = await pdf_guard.acquire_compile_slot_async()
     try:
-        try:
-            from backend.latex_compiler import compile_latex_raw
-        except ImportError:
-            from latex_compiler import compile_latex_raw
+        cached_pdf, cache_tier = _pdf_cache.get_with_tier(cache_key)
+        if cached_pdf:
+            return _build_pdf_streaming_response(
+                cached_pdf,
+                render_time=time.time() - start_time,
+                cache_status="HIT",
+                cache_tier=cache_tier or "L1",
+            )
+
         # subprocess.run(timeout=180) 是重阻塞，必须放线程池，否则冻结事件循环，
         # 连带同进程所有 asyncio.to_thread 结果回调（如 PDF 导入结构化）一起卡住。
-        pdf_io = await run_in_threadpool(compile_latex_raw, body.latex_content)
-        pdf_bytes = pdf_io.getvalue()
+        pdf_bytes = await run_in_threadpool(_compile_latex_raw_guarded, body.latex_content)
         _pdf_cache.put(cache_key, pdf_bytes)
 
         render_time = time.time() - start_time
         print(f"[LaTeX 编译] 完成，耗时: {render_time:.2f}秒, user_id={current_user.id}")
 
-        return StreamingResponse(io.BytesIO(pdf_bytes), media_type='application/pdf', headers={
-            'Content-Disposition': 'inline; filename="resume.pdf"',
-            'X-Render-Time': str(render_time),
-            'X-PDF-Cache': 'MISS',
-        })
+        return _build_pdf_streaming_response(
+            pdf_bytes,
+            render_time=render_time,
+            cache_status="MISS",
+            cache_tier="MISS",
+        )
     except HTTPException:
         raise
+    except pdf_guard.LatexCompileQueueTimeoutError as exc:
+        raise HTTPException(status_code=429, detail=str(exc), headers={"Retry-After": "5"}) from exc
     except Exception as e:
         import traceback
         error_msg = f"LaTeX 编译失败: {str(e)}"
         print(f"[错误] {error_msg}\n{traceback.format_exc()}")
         raise HTTPException(status_code=500, detail=error_msg)
+    finally:
+        lease.release()
 
 
 @router.post("/pdf/compile-latex/stream")
 async def compile_latex_stream(
     body: CompileLatexRequest,
+    request: Request,
     current_user: AppUser = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
     """
     流式编译 LaTeX 源代码为 PDF，提供实时进度反馈
     """
-    async def generate():
+    cache_key = _pdf_cache.get_latex_cache_key(body.latex_content)
+    cached_pdf, _ = _pdf_cache.get_with_tier(cache_key)
+    if cached_pdf:
+        async def generate_cached():
+            yield dict(event="start", data="开始编译 LaTeX...")
+            yield dict(event="progress", data="命中编译缓存，即时就绪 (0.0s)")
+            yield dict(event="pdf", data=cached_pdf.hex())
+
+        return EventSourceResponse(generate_cached())
+
+    pdf_guard.enforce_pdf_compile_rate_limit(request)
+    lease = await pdf_guard.acquire_compile_slot_async()
+
+    async def generate(slot_lease: pdf_guard.CompileSlotLease):
         try:
-            cache_key = _pdf_cache.get_latex_cache_key(body.latex_content)
-            cached_pdf = _pdf_cache.get(cache_key)
-            if cached_pdf:
+            queued_hit, _ = _pdf_cache.get_with_tier(cache_key)
+            if queued_hit:
                 yield dict(event="start", data="开始编译 LaTeX...")
                 yield dict(event="progress", data="命中编译缓存，即时就绪 (0.0s)")
-                yield dict(event="pdf", data=cached_pdf.hex())
+                yield dict(event="pdf", data=queued_hit.hex())
                 return
 
             yield dict(event="start", data="开始编译 LaTeX...")
             yield dict(event="progress", data="正在准备编译环境...")
 
             compile_start = time.time()
-
-            try:
-                from backend.latex_compiler import compile_latex_raw
-            except ImportError:
-                from latex_compiler import compile_latex_raw
             yield dict(event="progress", data="正在编译 PDF（可能需要几秒）...")
 
             # 同 /pdf/compile-latex：subprocess.run 必须放线程池，避免冻结事件循环。
-            pdf_io = await run_in_threadpool(compile_latex_raw, body.latex_content)
-            pdf_bytes = pdf_io.getvalue()
+            pdf_bytes = await run_in_threadpool(_compile_latex_raw_guarded, body.latex_content)
             _pdf_cache.put(cache_key, pdf_bytes)
             compile_time = time.time() - compile_start
 
@@ -588,12 +776,21 @@ async def compile_latex_stream(
         except HTTPException as exc:
             detail = exc.detail
             message = detail.get("message") if isinstance(detail, dict) else str(detail)
-            yield dict(event="error", data=message or "PDF 下载次数已达上限")
+            yield dict(event="error", data=message or "LaTeX 编译请求被拒绝")
         except Exception as e:
             import traceback
             error_msg = f"LaTeX 编译错误: {str(e)}"
             print(f"[错误] {error_msg}\n{traceback.format_exc()}")
             error_data = str(e) if len(str(e)) <= 5000 else str(e)[:5000] + "...(错误信息过长，已截断)"
             yield dict(event="error", data=error_data)
+        finally:
+            slot_lease.release()
 
-    return EventSourceResponse(generate())
+    handed_off = False
+    try:
+        response = EventSourceResponse(generate(lease))
+        handed_off = True
+        return response
+    finally:
+        if not handed_off:
+            lease.release()
