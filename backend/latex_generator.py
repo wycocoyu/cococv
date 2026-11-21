@@ -740,6 +740,190 @@ def _filter_supported_logos_in_dir(
     return verified
 
 
+def _get_pdf_guard():
+    try:
+        from .services import pdf_guard
+    except ImportError:
+        from services import pdf_guard
+    return pdf_guard
+
+
+def _resolve_section_logos_cached(
+    items: list,
+    temp_dir: str,
+    *,
+    prefix: str = "logo",
+    offline: bool = False,
+    is_school: bool = False,
+) -> Dict[int, str]:
+    """Resolve section logos via local dir, cross-worker RemoteAssetCache (SSRF-safe), or COS fallback."""
+    if not items:
+        return {}
+
+    pdf_guard = _get_pdf_guard()
+    asset_cache = pdf_guard.get_remote_asset_cache()
+    logos_dir = Path(temp_dir) / "logos"
+    logos_dir.mkdir(parents=True, exist_ok=True)
+
+    try:
+        from . import company_logos as _company_logos_mod
+        from . import school_logos as _school_logos_mod
+    except ImportError:
+        import company_logos as _company_logos_mod
+        import school_logos as _school_logos_mod
+
+    namespace = "logo:school" if is_school else "logo:company"
+    resolved_map: Dict[int, str] = {}
+    remaining_items: list = []
+    remaining_indices: set[int] = set()
+
+    for idx, item in enumerate(items):
+        if not isinstance(item, dict) or not item.get("logo"):
+            remaining_items.append({})
+            continue
+
+        logo_key = item.get("logo")
+        if isinstance(logo_key, str) and (
+            logo_key.startswith("http://") or logo_key.startswith("https://")
+        ):
+            remaining_items.append({})
+            if offline:
+                continue
+            try:
+                fetched = pdf_guard.fetch_remote_asset_cached(
+                    logo_key,
+                    namespace=namespace,
+                    max_bytes=20 * 1024 * 1024,
+                    ext_detector=_detect_xelatex_image_ext,
+                    downloader=getattr(_company_logos_mod, "_download_url_to_path", None),
+                    staging_dir=logos_dir,
+                )
+            except Exception:
+                fetched = None
+            if fetched is not None:
+                ext, raw_bytes = fetched
+                fname = f"school_logo_{idx}{ext}" if is_school else f"{prefix}_{idx}.png"
+                (logos_dir / fname).write_bytes(raw_bytes)
+                resolved_map[idx] = fname
+            continue
+
+        local_src = (
+            _school_logos_mod.get_school_logo_local_path(logo_key)
+            if is_school
+            else _company_logos_mod.get_logo_local_path(logo_key)
+        )
+        if local_src and local_src.is_file():
+            remaining_items.append(item)
+            remaining_indices.add(idx)
+            continue
+
+        if not offline:
+            cache_key = asset_cache.key_for(namespace, str(logo_key))
+            cached = asset_cache.get(cache_key)
+            if cached is not None:
+                ext, raw_bytes = cached
+                if _detect_xelatex_image_ext(raw_bytes):
+                    fname = f"school_logo_{idx}{ext or '.png'}" if is_school else f"{prefix}_{idx}.png"
+                    (logos_dir / fname).write_bytes(raw_bytes)
+                    resolved_map[idx] = fname
+                    remaining_items.append({})
+                    continue
+
+        remaining_items.append(item)
+        remaining_indices.add(idx)
+
+    if remaining_indices:
+        fetched_map = (
+            download_school_logos_to_dir(remaining_items, temp_dir, offline=offline)
+            if is_school
+            else download_logos_to_dir(remaining_items, temp_dir, prefix=prefix, offline=offline)
+        )
+        for idx, fname in fetched_map.items():
+            resolved_map[idx] = fname
+            fpath = logos_dir / fname
+            if not offline and idx in remaining_indices and fpath.is_file():
+                logo_key = items[idx].get("logo") if idx < len(items) and isinstance(items[idx], dict) else None
+                try:
+                    raw_bytes = fpath.read_bytes()
+                except OSError:
+                    continue
+                detected_ext = _detect_xelatex_image_ext(raw_bytes)
+                if logo_key and detected_ext:
+                    cache_key = asset_cache.key_for(namespace, str(logo_key))
+                    asset_cache.put(cache_key, detected_ext, raw_bytes)
+
+    return resolved_map
+
+
+def _resolve_user_photo_cached(
+    photo_url: str,
+    temp_dir: str,
+    *,
+    offline: bool = False,
+) -> str | None:
+    """Resolve user photo with SSRF validation and cross-worker RemoteAssetCache."""
+    if not photo_url or not isinstance(photo_url, str):
+        return None
+    if photo_url.startswith("data:image/"):
+        return _decode_data_url_photo_to_dir(photo_url, temp_dir)
+    if offline:
+        return None
+    if not (photo_url.startswith("http://") or photo_url.startswith("https://")):
+        return None
+
+    pdf_guard = _get_pdf_guard()
+    try:
+        from . import company_logos as _company_logos_mod
+    except ImportError:
+        import company_logos as _company_logos_mod
+
+    downloader = getattr(_company_logos_mod, "_download_url_to_path", None)
+    logos_dir = Path(temp_dir) / "logos"
+    logos_dir.mkdir(parents=True, exist_ok=True)
+
+    try:
+        use_custom = downloader is not None and pdf_guard._is_monkeypatched_company_downloader(downloader)
+        pdf_guard.validate_remote_asset_url(photo_url, allow_unresolved_dns=use_custom)
+
+        now = time.time()
+        with _USER_PHOTO_CACHE_LOCK:
+            cached = _USER_PHOTO_CACHE.get(photo_url)
+            if cached is not None:
+                fetched_at, cached_ext, cached_bytes = cached
+                if (now - fetched_at) < _USER_PHOTO_CACHE_TTL:
+                    _USER_PHOTO_CACHE.move_to_end(photo_url)
+                    local_name = f"photo{cached_ext}"
+                    (logos_dir / local_name).write_bytes(cached_bytes)
+                    return local_name
+                _USER_PHOTO_CACHE.pop(photo_url, None)
+
+        fetched = pdf_guard.fetch_remote_asset_cached(
+            photo_url,
+            namespace="avatar",
+            max_bytes=_USER_PHOTO_CACHE_MAX_BYTES,
+            ttl_seconds=_USER_PHOTO_CACHE_TTL,
+            ext_detector=_detect_xelatex_image_ext,
+            downloader=downloader,
+            staging_dir=logos_dir,
+        )
+        if fetched is None:
+            return None
+        detected_ext, raw_bytes = fetched
+        local_name = f"photo{detected_ext}"
+        (logos_dir / local_name).write_bytes(raw_bytes)
+
+        if 0 < len(raw_bytes) <= _USER_PHOTO_CACHE_MAX_BYTES:
+            with _USER_PHOTO_CACHE_LOCK:
+                _USER_PHOTO_CACHE[photo_url] = (time.time(), detected_ext, raw_bytes)
+                _USER_PHOTO_CACHE.move_to_end(photo_url)
+                while len(_USER_PHOTO_CACHE) > _USER_PHOTO_CACHE_MAX:
+                    _USER_PHOTO_CACHE.popitem(last=False)
+
+        return local_name
+    except Exception:
+        return None
+
+
 def compile_latex_to_pdf(
     latex_content: str,
     template_dir: Path,
@@ -749,6 +933,7 @@ def compile_latex_to_pdf(
     offline: bool = False,
     local_photo_bytes: tuple[str, bytes] | None = None,
     warnings_out: List[str] | None = None,
+    use_fmt: bool | None = None,
 ) -> BytesIO:
     """
     编译 LaTeX 代码为 PDF
@@ -761,6 +946,7 @@ def compile_latex_to_pdf(
         offline: True 时严格禁止任何网络请求
         local_photo_bytes: CLI 边界已校验通过的本地/base64 头像字节 (ext, bytes)
         warnings_out: 可选告警收集列表
+        use_fmt: 是否尝试预编译 .fmt 加速（None 时读取环境变量）
 
     返回:
         PDF 文件的 BytesIO 对象
@@ -768,6 +954,8 @@ def compile_latex_to_pdf(
     template_dir = Path(template_dir)
     if not template_dir.is_dir() or not (template_dir / "resume.cls").is_file():
         raise RuntimeError(f"LaTeX 模板目录无效或缺少 resume.cls: {template_dir}")
+
+    pdf_guard = _get_pdf_guard()
 
     """创建临时目录"""
     temp_dir = tempfile.mkdtemp()
@@ -803,18 +991,21 @@ def compile_latex_to_pdf(
         if resume_data:
             internships = resume_data.get('internships') or []
             if any(isinstance(it, dict) and it.get('logo') for it in internships):
-                logo_map = download_logos_to_dir(internships, temp_dir, offline=offline)
+                logo_map = _resolve_section_logos_cached(
+                    internships, temp_dir, prefix="logo", offline=offline, is_school=False
+                )
                 logo_map = _filter_supported_logos_in_dir(
                     internships, logo_map, temp_dir, "实习经历", warnings_out
                 )
                 print(f"[Logo] 下载完成，共 {len(logo_map)} 个 Logo")
             work_experience = resume_data.get('workExperience') or []
             if any(isinstance(it, dict) and it.get('logo') for it in work_experience):
-                work_logo_map = download_logos_to_dir(
+                work_logo_map = _resolve_section_logos_cached(
                     work_experience,
                     temp_dir,
                     prefix=WORK_EXPERIENCE_LOGO_PREFIX,
                     offline=offline,
+                    is_school=False,
                 )
                 work_logo_map = _filter_supported_logos_in_dir(
                     work_experience, work_logo_map, temp_dir, "工作经历", warnings_out
@@ -822,8 +1013,8 @@ def compile_latex_to_pdf(
                 print(f"[Logo] 工作经历下载完成，共 {len(work_logo_map)} 个 Logo")
             education = resume_data.get('education') or []
             if any(isinstance(ed, dict) and ed.get('logo') for ed in education):
-                school_logo_map = download_school_logos_to_dir(
-                    education, temp_dir, offline=offline
+                school_logo_map = _resolve_section_logos_cached(
+                    education, temp_dir, prefix="school_logo", offline=offline, is_school=True
                 )
                 school_logo_map = _filter_supported_logos_in_dir(
                     education, school_logo_map, temp_dir, "教育经历", warnings_out
@@ -876,7 +1067,7 @@ def compile_latex_to_pdf(
                 )
                 local_photo = None
             else:
-                local_photo = _download_user_photo_to_dir(
+                local_photo = _resolve_user_photo_cached(
                     photo_url, temp_dir, offline=offline
                 )
                 if not local_photo:
@@ -901,47 +1092,65 @@ def compile_latex_to_pdf(
         xelatex_path = resolve_xelatex_executable()
         if not xelatex_path:
             raise RuntimeError(f"xelatex 命令未找到。{xelatex_install_hint()}")
-        
-        # 使用 xelatex 编译
-        compile_cmd = [
-            xelatex_path,
-            '-interaction=nonstopmode',
-            '-output-directory', temp_dir,
-            str(tex_file)
-        ]
 
-        # 只编译一次；Windows MiKTeX 首次运行可能按需装包，给足时间
         _latex_env = subprocess_env_with_xelatex_bin(xelatex_path)
-        result = subprocess.run(
-            compile_cmd,
-            cwd=temp_dir,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=180,
-            env=_latex_env,
-        )
 
-        if result.returncode != 0:
-            error_msg = result.stderr or result.stdout
-            error_summary = _summarize_latex_error(error_msg)
-            print(f"LaTeX 编译失败: {error_summary}")
-            raise RuntimeError(f"LaTeX 编译失败: {error_summary}")
+        with pdf_guard.acquire_compile_slot_sync():
+            fmt_enabled = pdf_guard.is_latex_fmt_enabled() if use_fmt is None else bool(use_fmt)
+            if fmt_enabled:
+                fmt_pdf = pdf_guard.try_compile_with_fmt(
+                    latex_content=latex_content,
+                    template_dir=template_dir,
+                    temp_dir=Path(temp_dir),
+                    xelatex_path=xelatex_path,
+                    env=_latex_env,
+                    runner=subprocess.run,
+                    cmap_fixer=_ensure_cjk_tounicode_cmaps,
+                )
+                if fmt_pdf is not None:
+                    pdf_io = BytesIO(fmt_pdf)
+                    pdf_io.seek(0)
+                    return pdf_io
 
-        """读取生成的 PDF"""
-        pdf_file = Path(temp_dir) / 'resume.pdf'
-        if not pdf_file.exists():
-            raise RuntimeError("PDF 文件未生成")
+            # 使用 xelatex 编译
+            compile_cmd = [
+                xelatex_path,
+                '-interaction=nonstopmode',
+                '-output-directory', temp_dir,
+                str(tex_file)
+            ]
 
-        # 读取 PDF 并补齐 CJK CIDFontType0 缺失的 ToUnicode CMap（避免无 cMapUrl 的 pdf.js 预览器丢失中文字形）
-        pdf_bytes = _ensure_cjk_tounicode_cmaps(pdf_file.read_bytes(), template_dir)
-        print(f"PDF 生成成功，大小: {len(pdf_bytes)} 字节")
+            # 只编译一次；Windows MiKTeX 首次运行可能按需装包，给足时间
+            result = subprocess.run(
+                compile_cmd,
+                cwd=temp_dir,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=180,
+                env=_latex_env,
+            )
 
-        pdf_io = BytesIO(pdf_bytes)
-        pdf_io.seek(0)
+            if result.returncode != 0:
+                error_msg = result.stderr or result.stdout
+                error_summary = _summarize_latex_error(error_msg)
+                print(f"LaTeX 编译失败: {error_summary}")
+                raise RuntimeError(f"LaTeX 编译失败: {error_summary}")
 
-        return pdf_io
+            """读取生成的 PDF"""
+            pdf_file = Path(temp_dir) / 'resume.pdf'
+            if not pdf_file.exists():
+                raise RuntimeError("PDF 文件未生成")
+
+            # 读取 PDF 并补齐 CJK CIDFontType0 缺失的 ToUnicode CMap（避免无 cMapUrl 的 pdf.js 预览器丢失中文字形）
+            pdf_bytes = _ensure_cjk_tounicode_cmaps(pdf_file.read_bytes(), template_dir)
+            print(f"PDF 生成成功，大小: {len(pdf_bytes)} 字节")
+
+            pdf_io = BytesIO(pdf_bytes)
+            pdf_io.seek(0)
+
+            return pdf_io
 
     finally:
         """清理临时目录"""
