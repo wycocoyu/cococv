@@ -52,17 +52,18 @@ All title and header fields below must be plain strings, with no HTML tags:
   - `employementStatus`: e.g. `"26届应届"` or `"在职-考虑机会"` (note spelling `employementStatus` with `e`)
   - `workYears`: e.g. `"3年经验"`
   - `blog`: URL string, e.g. `"https://github.com/username"`
-  - `photo`: CLI accepts local PNG/JPEG/PDF file path or `data:image/png;base64,...` (or `https://...` with `--online`). WebP and SVG are rejected by magic-byte check.
+  - `photo`: CLI accepts local PNG/JPEG/PDF/WebP file path or `data:image/...;base64,...` (or `https://...` with `--online`). Use `cococv assets optimize <file> -o photo.jpg --kind photo` (or `python3 scripts/cococv_local.py assets optimize ...`) to crop, strip EXIF, and optimize user photos before embedding.
   - `photoOffsetX`, `photoOffsetY`, `photoWidthCm`, `photoHeightCm`: `number`
 
 ### `education[*]` (`Education`)
 - Required: `id` (non-empty `string`), `school`, `major`, `degree`, `startDate`, `endDate`.
-- Optional: `gpa`, `description` (HTML), `visible` (`boolean`), `schoolNameFontSize` (`number`), `schoolLogo` (Chinese school name key, e.g. `"北京大学"`), `schoolLogoSize` (`number`).
+- Optional: `gpa`, `description` (HTML), `visible` (`boolean`), `schoolNameFontSize` (`number`), `schoolLogo` (built-in Chinese school name key, e.g. `"北京大学"`, or local image file path in CLI/Skill mode), `schoolLogoSize` (`number`).
+- Built-in `schoolLogo` keys (`images/school_logo/` & `images/manifest.json`): <!-- gen:school-logos -->.
 
 ### `workExperience[*]` and `experience[*]` (`Experience`)
 - Required: `id`, `company`, `position`, `date`, `details` (HTML).
-- Optional: `visible` (`boolean`), `companyNameFontSize` (`number`), `companyLogo` (`string`), `companyLogoSize` (`number`).
-- Built-in `companyLogo` keys: <!-- gen:company-logos -->.
+- Optional: `visible` (`boolean`), `companyNameFontSize` (`number`), `companyLogo` (`string` built-in key or local image file path in CLI/Skill mode), `companyLogoSize` (`number`).
+- Built-in `companyLogo` keys (`images/logo/` & `images/manifest.json`): <!-- gen:company-logos -->.
 
 ### `projects[*]` (`Project`)
 - Required: `id`, `name`, `role`, `date`, `description` (HTML).

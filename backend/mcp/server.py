@@ -5,7 +5,6 @@ Authoritative specs:
 - FastMCP standard tools: get_resume, validate_resume, patch_resume, render_pdf, sync_workspace
 - Transports: stdio and sse
 """
-from __future__ import annotations
 
 import argparse
 import copy
@@ -31,6 +30,7 @@ finally:
 
 from starlette.applications import Starlette
 from starlette.requests import Request
+from starlette.responses import Response
 from starlette.routing import Mount, Route
 
 logger = logging.getLogger("cococv.mcp")
@@ -332,11 +332,18 @@ def create_sse_app(mount_prefix: str = "") -> Starlette:
     prefix = mount_prefix.rstrip("/")
     if prefix and not prefix.startswith("/"):
         prefix = f"/{prefix}"
-    sse = SseServerTransport(f"{prefix}{server.settings.message_path}")
+    # mcp>=1.12 SseServerTransport.connect_sse prepends scope["root_path"] automatically;
+    # keep transport endpoint app-relative to avoid duplicating mount_prefix ("/mcp/mcp/...").
+    sse = SseServerTransport(server.settings.message_path)
 
-    async def handle_sse(request: Request) -> None:
+    async def handle_sse(request: Request) -> Response:
+        scope = request.scope
+        if prefix:
+            current_root = (scope.get("root_path") or "").rstrip("/")
+            if not current_root.endswith(prefix):
+                scope = {**scope, "root_path": f"{current_root}{prefix}"}
         async with sse.connect_sse(
-            request.scope,
+            scope,
             request.receive,
             request._send,  # type: ignore[reportPrivateUsage]
         ) as streams:
@@ -345,6 +352,7 @@ def create_sse_app(mount_prefix: str = "") -> Starlette:
                 streams[1],
                 server._mcp_server.create_initialization_options(),
             )
+        return Response()
 
     return Starlette(
         debug=server.settings.debug,

@@ -41,7 +41,7 @@ OPENAPI_TAGS_METADATA: list[dict[str, str]] = [
     {"name": "PDF", "description": "XeLaTeX PDF 编译与流式进度推送。"},
     {"name": "Agent", "description": "Pi-Core 对话流式 SSE、历史会话、工具审批与工作区状态。"},
     {"name": "Config", "description": "AI / OCR 密钥配置、连通性检测与系统运行统计。"},
-    {"name": "Logos", "description": "企业 Logo 检索、本地缓存与 COS 上传。"},
+    {"name": "Logos", "description": "企业 Logo 检索、本地管理与自定义上传接口。"},
     {"name": "SchoolLogos", "description": "高校校徽检索、匹配与管理接口。"},
     {"name": "Photos", "description": "证件照上传、裁剪与安全访问。"},
     {"name": "ASR", "description": "语音识别转写接口。"},

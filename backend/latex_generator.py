@@ -347,6 +347,55 @@ def _decode_data_url_photo_to_dir(photo_url: str, temp_dir: str) -> str | None:
     return local_name
 
 
+def _resolve_local_uploaded_photo_to_dir(photo_url: str, temp_dir: str) -> str | None:
+    """Resolve `/api/photos/file/<account>/<filename>` from LOCAL_PHOTO_UPLOAD_DIR safely."""
+    prefix = "/api/photos/file/"
+    if not photo_url.startswith(prefix):
+        return None
+    rel = photo_url[len(prefix):]
+    parts = rel.split("/")
+    if len(parts) != 2:
+        return None
+    account, filename = parts
+    if (
+        not account
+        or not filename
+        or account in (".", "..")
+        or filename in (".", "..")
+        or "\\" in rel
+        or ".." in rel
+        or "\x00" in rel
+    ):
+        return None
+    try:
+        try:
+            from .routes.photos import get_photo_upload_dir
+        except ImportError:
+            from routes.photos import get_photo_upload_dir
+        base_dir = get_photo_upload_dir().resolve()
+        candidate = (base_dir / account / filename).resolve()
+        if not candidate.is_relative_to(base_dir) or not candidate.is_file():
+            return None
+        raw_bytes = candidate.read_bytes()
+    except Exception:
+        return None
+
+    if not raw_bytes or len(raw_bytes) > _USER_PHOTO_CACHE_MAX_BYTES:
+        return None
+    detected_ext = _detect_xelatex_image_ext(raw_bytes)
+    if not detected_ext:
+        converted = _convert_webp_to_xelatex_bytes(raw_bytes)
+        if converted is None:
+            return None
+        detected_ext, raw_bytes = converted
+
+    logos_dir = Path(temp_dir) / "logos"
+    logos_dir.mkdir(parents=True, exist_ok=True)
+    local_name = f"photo{detected_ext}"
+    (logos_dir / local_name).write_bytes(raw_bytes)
+    return local_name
+
+
 def _download_user_photo_to_dir(
     photo_url: str,
     temp_dir: str,
@@ -355,13 +404,15 @@ def _download_user_photo_to_dir(
 ) -> str | None:
     """
     下载用户照片到临时目录，固定命名为 photo.<ext>
-    支持 data:image/...;base64,... 瞬时解码与 http(s)://（严禁读取服务器本地路径），
-    offline=True 时仍允许 data:image/... 解码但跳过远程下载。
+    支持 data:image/...;base64,...、/api/photos/file/<account>/<file> 与 http(s)://（严禁读取任意服务器本地路径），
+    offline=True 时仍允许 data:image/... 与本地上传路由解析，跳过远程下载。
     """
     if not photo_url or not isinstance(photo_url, str):
         return None
     if photo_url.startswith("data:image/"):
         return _decode_data_url_photo_to_dir(photo_url, temp_dir)
+    if photo_url.startswith("/api/photos/file/"):
+        return _resolve_local_uploaded_photo_to_dir(photo_url, temp_dir)
     if offline:
         return None
     if not (photo_url.startswith("http://") or photo_url.startswith("https://")):
@@ -414,6 +465,7 @@ def _sanitize_resume_for_latex(
     *,
     offline: bool = False,
     warnings_out: List[str] | None = None,
+    allowed_custom_school_logos: set[str] | None = None,
 ) -> Dict[str, Any]:
     """
     LaTeX 与前端图片支持范围不同：前端可显示 svg/webp，但 XeLaTeX 不支持这些学校 Logo。
@@ -426,6 +478,8 @@ def _sanitize_resume_for_latex(
             if not isinstance(item, dict):
                 continue
             logo_key = item.get("logo")
+            if logo_key and allowed_custom_school_logos and logo_key in allowed_custom_school_logos:
+                continue
             if logo_key and not is_school_logo_latex_supported(logo_key, offline=offline):
                 _append_warning(
                     warnings_out,
@@ -484,6 +538,7 @@ def json_to_latex(
     *,
     offline: bool = False,
     warnings_out: List[str] | None = None,
+    allowed_custom_school_logos: set[str] | None = None,
 ) -> str:
     """
     将简历 JSON 转换为 LaTeX 代码
@@ -500,6 +555,7 @@ def json_to_latex(
         resume_data,
         offline=offline,
         warnings_out=warnings_out,
+        allowed_custom_school_logos=allowed_custom_school_logos,
     )
 
     """标准化 JSON：先尝试通用方法，失败则降级到固定映射"""
@@ -774,8 +830,9 @@ def _resolve_section_logos_cached(
     prefix: str = "logo",
     offline: bool = False,
     is_school: bool = False,
+    local_custom_logos: Dict[str, tuple[str, bytes]] | None = None,
 ) -> Dict[int, str]:
-    """Resolve section logos via local dir, cross-worker RemoteAssetCache (SSRF-safe), or COS fallback."""
+    """Resolve section logos via local dir, trusted CLI custom bytes, or cross-worker RemoteAssetCache (SSRF-safe)."""
     if not items:
         return {}
 
@@ -802,6 +859,13 @@ def _resolve_section_logos_cached(
             continue
 
         logo_key = item.get("logo")
+        if local_custom_logos and isinstance(logo_key, str) and logo_key in local_custom_logos:
+            ext, raw_bytes = local_custom_logos[logo_key]
+            fname = f"school_logo_{idx}{ext}" if is_school else f"{prefix}_{idx}.png"
+            (logos_dir / fname).write_bytes(raw_bytes)
+            resolved_map[idx] = fname
+            remaining_items.append({})
+            continue
         if isinstance(logo_key, str) and (
             logo_key.startswith("http://") or logo_key.startswith("https://")
         ):
@@ -880,11 +944,13 @@ def _resolve_user_photo_cached(
     *,
     offline: bool = False,
 ) -> str | None:
-    """Resolve user photo with SSRF validation and cross-worker RemoteAssetCache."""
+    """Resolve user photo with local upload route support, SSRF validation and cross-worker RemoteAssetCache."""
     if not photo_url or not isinstance(photo_url, str):
         return None
     if photo_url.startswith("data:image/"):
         return _decode_data_url_photo_to_dir(photo_url, temp_dir)
+    if photo_url.startswith("/api/photos/file/"):
+        return _resolve_local_uploaded_photo_to_dir(photo_url, temp_dir)
     if offline:
         return None
     if not (photo_url.startswith("http://") or photo_url.startswith("https://")):
@@ -951,6 +1017,7 @@ def compile_latex_to_pdf(
     section_order: List[str] | None = None,
     offline: bool = False,
     local_photo_bytes: tuple[str, bytes] | None = None,
+    local_custom_logos: Dict[str, tuple[str, bytes]] | None = None,
     warnings_out: List[str] | None = None,
     use_fmt: bool | None = None,
 ) -> BytesIO:
@@ -1011,12 +1078,17 @@ def compile_latex_to_pdf(
             internships = resume_data.get('internships') or []
             if any(isinstance(it, dict) and it.get('logo') for it in internships):
                 logo_map = _resolve_section_logos_cached(
-                    internships, temp_dir, prefix="logo", offline=offline, is_school=False
+                    internships,
+                    temp_dir,
+                    prefix="logo",
+                    offline=offline,
+                    is_school=False,
+                    local_custom_logos=local_custom_logos,
                 )
                 logo_map = _filter_supported_logos_in_dir(
                     internships, logo_map, temp_dir, "实习经历", warnings_out
                 )
-                print(f"[Logo] 下载完成，共 {len(logo_map)} 个 Logo")
+                print(f"[Logo] 本地解析完成，共 {len(logo_map)} 个 Logo")
             work_experience = resume_data.get('workExperience') or []
             if any(isinstance(it, dict) and it.get('logo') for it in work_experience):
                 work_logo_map = _resolve_section_logos_cached(
@@ -1025,20 +1097,26 @@ def compile_latex_to_pdf(
                     prefix=WORK_EXPERIENCE_LOGO_PREFIX,
                     offline=offline,
                     is_school=False,
+                    local_custom_logos=local_custom_logos,
                 )
                 work_logo_map = _filter_supported_logos_in_dir(
                     work_experience, work_logo_map, temp_dir, "工作经历", warnings_out
                 )
-                print(f"[Logo] 工作经历下载完成，共 {len(work_logo_map)} 个 Logo")
+                print(f"[Logo] 工作经历本地解析完成，共 {len(work_logo_map)} 个 Logo")
             education = resume_data.get('education') or []
             if any(isinstance(ed, dict) and ed.get('logo') for ed in education):
                 school_logo_map = _resolve_section_logos_cached(
-                    education, temp_dir, prefix="school_logo", offline=offline, is_school=True
+                    education,
+                    temp_dir,
+                    prefix="school_logo",
+                    offline=offline,
+                    is_school=True,
+                    local_custom_logos=local_custom_logos,
                 )
                 school_logo_map = _filter_supported_logos_in_dir(
                     education, school_logo_map, temp_dir, "教育经历", warnings_out
                 )
-                print(f"[SchoolLogo] 下载完成，共 {len(school_logo_map)} 个 Logo")
+                print(f"[SchoolLogo] 本地解析完成，共 {len(school_logo_map)} 个 Logo")
 
             sanitized_for_assets = _sanitize_resume_for_available_assets(
                 resume_data,
@@ -1059,6 +1137,7 @@ def compile_latex_to_pdf(
                     effective_order,
                     offline=offline,
                     warnings_out=warnings_out,
+                    allowed_custom_school_logos=set(local_custom_logos.keys()) if local_custom_logos else None,
                 )
 
         photo_url = resume_data.get("photo") if isinstance(resume_data, dict) else None

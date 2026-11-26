@@ -128,6 +128,18 @@ python3 "$SKILL_PY" init -o resume.json --title "后端开发简历" --json
 
 - **8 个 HTML 富文本字段**（`education[*].description`、`workExperience[*].details`、`experience[*].details`、`projects[*].description`、`openSource[*].description`、`customData[*][*].description`、`selfEvaluation`、`skillContent`）：使用干净 HTML（如 `<ul class="custom-list"><li><p><strong>关键词</strong>：职责与量化结果</p></li></ul>` 或 `<p>...</p>`）。
 - **纯文本字段**（尤其是 `awards[*].description` 及姓名、公司、学校、职位、日期）：严禁写入 HTML 标签，否则 LaTeX 编译会原样印出 `<p>`。
+- **内置公司/校徽资源包与本地图片适配（完全离线、不依赖 COS）**：
+  - 仓库 `images/manifest.json`（及 `images/logo/`、`images/school_logo/`）内置标准公司 Logo 与高校校徽，可用下方命令检索并直接把 `key` 写入 `companyLogo` / `schoolLogo`：
+    ```bash
+    cococv assets list --kind all --json
+    # 零依赖兜底：
+    python3 "$SKILL_PY" assets list --kind all --json
+    ```
+  - 若用户提供了本机证件照或自定义 Logo（PNG/JPEG/WebP），先用本地优化命令完成居中裁剪、去 EXIF、尺寸压缩与格式转换，再把生成文件路径或 `data_uri` 写入 `basic.photo` / `companyLogo` / `schoolLogo`：
+    ```bash
+    python3 "$SKILL_PY" assets optimize "<本地图片路径>" -o photo.jpg --kind photo --aspect 3:4 --json
+    python3 "$SKILL_PY" assets optimize "<自定义Logo路径>" -o custom-logo.png --kind logo --json
+    ```
 - **模块显隐与顺序**：通过 `menuSections` 的 `enabled` 与数组顺序控制，未使用的模块设为 `enabled: false`。
 
 校验必须通过（Exit Code `0`）：

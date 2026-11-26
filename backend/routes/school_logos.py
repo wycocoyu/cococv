@@ -1,22 +1,26 @@
 """
-学校 Logo 路由
-- GET  /api/school-logos
-- GET  /api/school-logos/file/{key}
-- POST /api/school-logos/upload
+学校 Logo 路由（纯本地存储版）
+- GET    /api/school-logos
+- GET    /api/school-logos/file/{key}
+- POST   /api/school-logos/upload
+- DELETE /api/school-logos
 """
 from __future__ import annotations
 
-import os
 import mimetypes
+import os
+import tempfile
 from pathlib import Path
 
-from fastapi import APIRouter, HTTPException, UploadFile, File, Depends, Form
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.concurrency import run_in_threadpool
+
 from middleware.auth import AppUser, require_admin_only
-# User(users) 已退役(2026-07-17 身份统一),身份用 middleware.auth.AppUser
 
 router = APIRouter(prefix="/api", tags=["SchoolLogos"])
+
+_ALLOWED_GROUPS = {"985", "211", "香港", "双非"}
 
 
 def _import_school_logos():
@@ -25,6 +29,20 @@ def _import_school_logos():
     except ModuleNotFoundError:
         import school_logos as m
     return m
+
+
+def _atomic_write_bytes(target_path: Path, content: bytes) -> None:
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".school_logo_", suffix=".tmp", dir=str(target_path.parent))
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(content)
+            fh.flush()
+        os.replace(tmp_path, target_path)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
 
 
 @router.get("/school-logos/file/{key}")
@@ -65,14 +83,14 @@ async def upload_school_logo(
     group: str = Form(...),
     current_user: AppUser = Depends(require_admin_only),
 ):
+    del current_user
     if not file.filename:
         raise HTTPException(status_code=400, detail="缺少文件名")
     safe_filename = Path(file.filename).name
-    if not safe_filename:
+    if not safe_filename or safe_filename in (".", ".."):
         raise HTTPException(status_code=400, detail="文件名无效")
 
-    allowed_groups = {"985", "211", "香港", "双非"}
-    if group not in allowed_groups:
+    if group not in _ALLOWED_GROUPS:
         raise HTTPException(status_code=400, detail="分组无效")
 
     allowed_ext = {".png", ".jpg", ".jpeg", ".webp", ".svg"}
@@ -86,47 +104,24 @@ async def upload_school_logo(
         raise HTTPException(status_code=400, detail="文件过大，最大 2MB")
 
     try:
-        secret_id = os.getenv("COS_SECRET_ID", "")
-        secret_key = os.getenv("COS_SECRET_KEY", "")
-        region = os.getenv("COS_REGION", "ap-guangzhou")
-        bucket = os.getenv("COS_BUCKET", "resumecos-1327706280")
-
-        if not secret_id or not secret_key:
-            raise HTTPException(status_code=503, detail="COS 凭证未配置")
-
-        cos_key = f"school_logo/{group}/{safe_filename}"
         m = _import_school_logos()
 
-        def _upload_sync():
-            from qcloud_cos import CosConfig, CosS3Client
-
-            config = CosConfig(Region=region, SecretId=secret_id, SecretKey=secret_key)
-            client = CosS3Client(config)
-            client.put_object(
-                Bucket=bucket,
-                Body=content,
-                Key=cos_key,
-                ContentType=file.content_type or "image/png",
-            )
+        def _save_sync():
             local_dir = Path(m.LOCAL_SCHOOL_LOGO_DIR) / group
-            local_dir.mkdir(parents=True, exist_ok=True)
-            (local_dir / safe_filename).write_bytes(content)
+            _atomic_write_bytes(local_dir / safe_filename, content)
             m.clear_cache()
 
-        await run_in_threadpool(_upload_sync)
-
-        import urllib.request
+        await run_in_threadpool(_save_sync)
 
         name = os.path.splitext(safe_filename)[0]
-        url = f"{m.COS_BASE_URL}/{urllib.request.quote(cos_key, safe='/')}"
-
         return {
             "success": True,
             "logo": {
                 "key": name,
                 "name": name,
                 "group": group,
-                "url": url,
+                "filename": safe_filename,
+                "url": f"/api/school-logos/file/{name}",
             },
         }
     except HTTPException:
@@ -141,36 +136,36 @@ async def delete_school_logo(
     group: str,
     current_user: AppUser = Depends(require_admin_only),
 ):
-    """删除学校 Logo：从 COS 删除对象 + 本地缓存，并清列表缓存。仅管理员。"""
+    """删除本地学校 Logo（支持传入文件名或校名 key），并清列表缓存。仅管理员。"""
+    del current_user
     safe = Path(filename).name
-    if not safe:
+    if not safe or safe in (".", "..") or "/" in filename or "\\" in filename or ".." in filename:
         raise HTTPException(status_code=400, detail="文件名无效")
-    allowed_groups = {"985", "211", "香港", "双非"}
-    if group not in allowed_groups:
+    if group not in _ALLOWED_GROUPS:
         raise HTTPException(status_code=400, detail="分组无效")
 
     m = _import_school_logos()
-    cos_key = f"school_logo/{group}/{safe}"
     try:
-        secret_id = os.getenv("COS_SECRET_ID", "")
-        secret_key = os.getenv("COS_SECRET_KEY", "")
-        region = os.getenv("COS_REGION", "ap-guangzhou")
-        bucket = os.getenv("COS_BUCKET", "resumecos-1327706280")
-        if not secret_id or not secret_key:
-            raise HTTPException(status_code=503, detail="COS 凭证未配置")
+        def _delete_sync() -> bool:
+            group_dir = (Path(m.LOCAL_SCHOOL_LOGO_DIR) / group).resolve()
+            if not group_dir.is_dir():
+                return False
+            direct = (group_dir / safe).resolve()
+            if direct.is_relative_to(group_dir) and direct.is_file():
+                direct.unlink()
+                m.clear_cache()
+                return True
+            stem = os.path.splitext(safe)[0]
+            for candidate in group_dir.iterdir():
+                if candidate.is_file() and candidate.stem == stem:
+                    candidate.unlink()
+                    m.clear_cache()
+                    return True
+            return False
 
-        def _delete_sync():
-            from qcloud_cos import CosConfig, CosS3Client
-
-            config = CosConfig(Region=region, SecretId=secret_id, SecretKey=secret_key)
-            client = CosS3Client(config)
-            client.delete_object(Bucket=bucket, Key=cos_key)
-            local_path = Path(m.LOCAL_SCHOOL_LOGO_DIR) / group / safe
-            if local_path.exists():
-                local_path.unlink()
-            m.clear_cache()
-
-        await run_in_threadpool(_delete_sync)
+        deleted = await run_in_threadpool(_delete_sync)
+        if not deleted:
+            raise HTTPException(status_code=404, detail="校徽不存在")
         return {"success": True}
     except HTTPException:
         raise

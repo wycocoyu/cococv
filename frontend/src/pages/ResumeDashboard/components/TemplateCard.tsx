@@ -5,14 +5,11 @@ import { Button } from './ui/button'
 import { LayoutGrid } from './Icons'
 import { cn } from '@/lib/utils'
 import type { TemplateMetadata } from '@/data/templates'
-// COS 图片 URL
-const COS_BASE_URL = 'https://resumecos-1327706280.cos.ap-guangzhou.myqcloud.com'
-
 // 模板图片映射
 const templateImages: Record<string, string> = {
-  default: `${COS_BASE_URL}/classic.png`,
-  classic: `${COS_BASE_URL}/classic.png`,
-  'html-classic': `${COS_BASE_URL}/html.png`,
+  default: '/template-previews/classic-latex-preview.png',
+  classic: '/template-previews/classic-latex-preview.png',
+  'html-classic': '/template-previews/classic-latex-preview.png',
 }
 
 interface TemplateCardProps {

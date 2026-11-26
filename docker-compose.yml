@@ -37,7 +37,6 @@ services:
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:-change-me-to-a-random-string}
       EMAIL_CREDENTIAL_ENC_KEY: ${EMAIL_CREDENTIAL_ENC_KEY:-}
-      COS_SECRET_KEY: ${COS_SECRET_KEY:-}
       AGENT_ASKING_MODE_ENABLED: ${AGENT_ASKING_MODE_ENABLED:-false}
       # 认证栈启用时（--profile auth）后端经 compose 内网访问 web
       BETTER_AUTH_INTERNAL_URL: ${BETTER_AUTH_INTERNAL_URL:-http://web:3000}

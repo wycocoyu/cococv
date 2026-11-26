@@ -1,6 +1,5 @@
 import os
 import sys
-from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 
@@ -22,8 +21,6 @@ def test_local_school_logos_are_grouped_from_nested_directories(tmp_path, monkey
     (base / "双非" / "深圳大学.png").write_bytes(b"fake")
 
     monkeypatch.setattr(school_logos, "LOCAL_SCHOOL_LOGO_DIR", base)
-    monkeypatch.delenv("COS_SECRET_ID", raising=False)
-    monkeypatch.delenv("COS_SECRET_KEY", raising=False)
     school_logos.clear_cache()
 
     groups = school_logos.get_grouped_school_logos_with_urls()
@@ -43,8 +40,6 @@ def test_school_logos_api_returns_groups_and_flat_list(tmp_path, monkeypatch):
     (base / "985" / "北京大学.png").write_bytes(b"fake")
 
     monkeypatch.setattr(school_logos, "LOCAL_SCHOOL_LOGO_DIR", base)
-    monkeypatch.delenv("COS_SECRET_ID", raising=False)
-    monkeypatch.delenv("COS_SECRET_KEY", raising=False)
     school_logos.clear_cache()
 
     client = TestClient(app)
@@ -53,5 +48,6 @@ def test_school_logos_api_returns_groups_and_flat_list(tmp_path, monkeypatch):
     assert response.status_code == 200
     payload = response.json()
     assert payload["logos"][0]["name"] == "北京大学"
+    assert payload["logos"][0]["url"] == "/api/school-logos/file/北京大学"
     assert payload["groups"][0]["name"] == "985"
     assert payload["groups"][0]["logos"][0]["name"] == "北京大学"

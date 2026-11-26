@@ -107,17 +107,18 @@ All title and header fields below must be plain strings, with no HTML tags:
   - `employementStatus`: e.g. `"26届应届"` or `"在职-考虑机会"` (note spelling `employementStatus` with `e`)
   - `workYears`: e.g. `"3年经验"`
   - `blog`: URL string, e.g. `"https://github.com/username"`
-  - `photo`: CLI accepts local PNG/JPEG/PDF file path or `data:image/png;base64,...` (or `https://...` with `--online`). WebP and SVG are rejected by magic-byte check.
+  - `photo`: CLI accepts local PNG/JPEG/PDF/WebP file path or `data:image/...;base64,...` (or `https://...` with `--online`). Use `cococv assets optimize <file> -o photo.jpg --kind photo` (or `python3 scripts/cococv_local.py assets optimize ...`) to crop, strip EXIF, and optimize user photos before embedding.
   - `photoOffsetX`, `photoOffsetY`, `photoWidthCm`, `photoHeightCm`: `number`
 
 ### `education[*]` (`Education`)
 - Required: `id` (non-empty `string`), `school`, `major`, `degree`, `startDate`, `endDate`.
-- Optional: `gpa`, `description` (HTML), `visible` (`boolean`), `schoolNameFontSize` (`number`), `schoolLogo` (Chinese school name key, e.g. `"北京大学"`), `schoolLogoSize` (`number`).
+- Optional: `gpa`, `description` (HTML), `visible` (`boolean`), `schoolNameFontSize` (`number`), `schoolLogo` (built-in Chinese school name key, e.g. `"北京大学"`, or local image file path in CLI/Skill mode), `schoolLogoSize` (`number`).
+- Built-in `schoolLogo` keys (`images/school_logo/` & `images/manifest.json`): `东北大学`, `中央民族大学`, `中山大学`, `兰州大学`, `北京交通大学`, `北京化工大学`, `北京大学`, `北京林业大学`, `北京航天航空大学`, `北京邮电大学`, `华中农业大学`, `华南理工大学`, `南京航天航空大学`, `南京邮电大学`, `合肥工业大学`, `吉林大学`, `哈尔滨工业大学`, `四川大学`, `太原理工大学`, `广东工业大学`, `广东药科大学`, `杭州电子科技大学`, `深圳大学`, `清华大学`, `电子科技大学`, `西北大学`, `西藏大学`, `重庆大学`, `重庆邮电大学`, `香港中文大学`, `香港科技大学`.
 
 ### `workExperience[*]` and `experience[*]` (`Experience`)
 - Required: `id`, `company`, `position`, `date`, `details` (HTML).
-- Optional: `visible` (`boolean`), `companyNameFontSize` (`number`), `companyLogo` (`string`), `companyLogoSize` (`number`).
-- Built-in `companyLogo` keys: `bytedance`, `tencent`, `tencentcloud`, `alibaba`, `meituan`, `kuaishou`, `baidu`, `jd`, `huawei`, `xiaohongshu`, `netease`, `xiaomi`, `didi`, `pinduoduo`, `bilibili`, `antgroup`, `microsoft`, `google`, `apple`, `deeplang`.
+- Optional: `visible` (`boolean`), `companyNameFontSize` (`number`), `companyLogo` (`string` built-in key or local image file path in CLI/Skill mode), `companyLogoSize` (`number`).
+- Built-in `companyLogo` keys (`images/logo/` & `images/manifest.json`): `bytedance`, `bytedance-icon`, `tencent`, `tencentcloud`, `alibaba`, `meituan`, `kuaishou`, `baidu`, `jd`, `huawei`, `xiaohongshu`, `netease`, `xiaomi`, `didi`, `pinduoduo`, `bilibili`, `antgroup`, `microsoft`, `google`, `apple`, `deeplang`, `meshy`, `karis`, `云鲸`, `同花顺`, `宁波银行`, `影石`, `智谱`, `科大讯飞`.
 
 ### `projects[*]` (`Project`)
 - Required: `id`, `name`, `role`, `date`, `description` (HTML).
