@@ -61,7 +61,6 @@ tomli>=2.0.0
 # mineru requires huggingface-hub>=0.32.4
 huggingface-hub>=0.32.4,<1
 python-multipart~=0.0.22
-cos-python-sdk-v5>=1.9.30
 
 # TTS (Text-to-Speech) - Edge TTS（推荐）或 Coqui TTS
 edge-tts>=6.1.0

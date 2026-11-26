@@ -1,20 +1,22 @@
 """
-公司 Logo 路由
-- GET  /api/logos           获取所有可用的 Logo 列表
-- GET  /api/logos/file/{key}  获取本地 Logo 图片（当使用 images/logo 时）
-- POST /api/logos/upload    上传自定义 Logo 到 COS
+公司 Logo 路由（纯本地存储版）
+- GET    /api/logos             获取所有可用的 Logo 列表
+- GET    /api/logos/file/{key}  获取本地 Logo 图片
+- POST   /api/logos/upload      上传自定义 Logo 到本地 images/logo
+- DELETE /api/logos             从本地 images/logo 删除 Logo
 """
 import asyncio
-import os
 import logging
 import mimetypes
+import os
+import tempfile
 from pathlib import Path
 
-from fastapi import APIRouter, UploadFile, File, HTTPException, Depends
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from starlette.concurrency import run_in_threadpool
+
 from middleware.auth import AppUser, require_admin_only
-# User(users) 已退役(2026-07-17 身份统一),身份用 middleware.auth.AppUser
 
 router = APIRouter(prefix="/api", tags=["Logos"])
 logger = logging.getLogger(__name__)
@@ -27,6 +29,20 @@ def _import_logos():
     except ModuleNotFoundError:
         import company_logos as m
     return m
+
+
+def _atomic_write_bytes(target_path: Path, content: bytes) -> None:
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".logo_", suffix=".tmp", dir=str(target_path.parent))
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(content)
+            fh.flush()
+        os.replace(tmp_path, target_path)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
 
 
 @router.get("/logos/file/{key}")
@@ -44,7 +60,7 @@ async def get_logo_file(key: str):
 
 @router.get("/logos")
 async def get_logos():
-    """获取所有可用的公司 Logo 列表（含 COS URL）。异常时始终返回 200 + 空列表，避免 500。"""
+    """获取所有可用的本地公司 Logo 列表。异常时始终返回 200 + 空列表，避免 500。"""
     try:
         m = _import_logos()
         logos = await asyncio.to_thread(m.get_all_logos_with_urls)
@@ -81,73 +97,50 @@ async def upload_logo(
     current_user: AppUser = Depends(require_admin_only),
 ):
     """
-    上传自定义 Logo 到 COS
+    上传自定义 Logo 到本地 images/logo/
     - 支持 png/jpg/jpeg/webp/svg 格式
     - 文件名作为 Logo 名称（去掉后缀）
     - 上传成功后清除缓存，下次 GET /api/logos 会包含新 Logo
     """
+    del current_user
     if not file.filename:
         raise HTTPException(status_code=400, detail="缺少文件名")
     safe_filename = Path(file.filename).name
-    if not safe_filename:
+    if not safe_filename or safe_filename in (".", ".."):
         raise HTTPException(status_code=400, detail="文件名无效")
 
-    # 校验格式
-    allowed_ext = {'.png', '.jpg', '.jpeg', '.webp', '.svg'}
+    allowed_ext = {".png", ".jpg", ".jpeg", ".webp", ".svg"}
     ext = os.path.splitext(safe_filename)[1].lower()
     if ext not in allowed_ext:
-        raise HTTPException(status_code=400, detail=f"不支持的格式 {ext}，仅支持 {', '.join(allowed_ext)}")
+        raise HTTPException(status_code=400, detail=f"不支持的格式 {ext}，仅支持 {', '.join(sorted(allowed_ext))}")
 
-    # 校验大小（读取内容）
     content = await file.read()
     max_size = 2 * 1024 * 1024  # 2MB
     if len(content) > max_size:
         raise HTTPException(status_code=400, detail="文件过大，最大 2MB")
 
     try:
-        secret_id = os.getenv('COS_SECRET_ID', '')
-        secret_key = os.getenv('COS_SECRET_KEY', '')
-        region = os.getenv('COS_REGION', 'ap-guangzhou')
-        bucket = os.getenv('COS_BUCKET', 'resumecos-1327706280')
-
-        if not secret_id or not secret_key:
-            raise HTTPException(status_code=503, detail="COS 凭证未配置")
-
         m = _import_logos()
-        cos_key = f"{m.COMPANY_LOGO_PREFIX}{safe_filename}"
+        stem = os.path.splitext(safe_filename)[0]
+        api_key = m.DISPLAY_NAME_TO_KEY.get(stem, stem)
 
-        def _upload_sync():
-            from qcloud_cos import CosConfig, CosS3Client
-
-            config = CosConfig(Region=region, SecretId=secret_id, SecretKey=secret_key)
-            client = CosS3Client(config)
-            client.put_object(
-                Bucket=bucket,
-                Body=content,
-                Key=cos_key,
-                ContentType=file.content_type or 'image/png',
-            )
+        def _save_sync():
             local_dir = Path(m.LOCAL_LOGO_DIR)
-            target_path = local_dir / cos_key
-            target_path.parent.mkdir(parents=True, exist_ok=True)
-            target_path.write_bytes(content)
+            target_path = local_dir / safe_filename
+            _atomic_write_bytes(target_path, content)
             m.clear_cache()
 
-        await run_in_threadpool(_upload_sync)
-
-        import urllib.request
-        cos_base = m.COS_BASE_URL
-        url = f"{cos_base}/{urllib.request.quote(cos_key, safe='/')}"
+        await run_in_threadpool(_save_sync)
 
         return {
             "success": True,
             "logo": {
-                "key": os.path.splitext(safe_filename)[0],
-                "name": os.path.splitext(safe_filename)[0],
-                "url": url,
-            }
+                "key": api_key,
+                "name": stem,
+                "filename": safe_filename,
+                "url": f"/api/logos/file/{api_key}",
+            },
         }
-
     except HTTPException:
         raise
     except Exception as e:
@@ -159,34 +152,31 @@ async def delete_logo(
     filename: str,
     current_user: AppUser = Depends(require_admin_only),
 ):
-    """删除公司 Logo：从 COS 删除对象 + 本地缓存，并清列表缓存。仅管理员。"""
+    """删除本地公司 Logo（支持传入文件名或 key），并清列表缓存。仅管理员。"""
+    del current_user
     safe = Path(filename).name
-    if not safe:
+    if not safe or safe in (".", "..") or "/" in filename or "\\" in filename or ".." in filename:
         raise HTTPException(status_code=400, detail="文件名无效")
 
     m = _import_logos()
-    cos_key = f"{m.COMPANY_LOGO_PREFIX}{safe}"
     try:
-        secret_id = os.getenv('COS_SECRET_ID', '')
-        secret_key = os.getenv('COS_SECRET_KEY', '')
-        region = os.getenv('COS_REGION', 'ap-guangzhou')
-        bucket = os.getenv('COS_BUCKET', 'resumecos-1327706280')
-        if not secret_id or not secret_key:
-            raise HTTPException(status_code=503, detail="COS 凭证未配置")
+        def _delete_sync() -> bool:
+            local_dir = Path(m.LOCAL_LOGO_DIR).resolve()
+            direct = (local_dir / safe).resolve()
+            if direct.is_relative_to(local_dir) and direct.is_file():
+                direct.unlink()
+                m.clear_cache()
+                return True
+            matched = m.get_logo_local_path(safe)
+            if matched is not None and matched.is_file():
+                matched.unlink()
+                m.clear_cache()
+                return True
+            return False
 
-        def _delete_sync():
-            from qcloud_cos import CosConfig, CosS3Client
-
-            config = CosConfig(Region=region, SecretId=secret_id, SecretKey=secret_key)
-            client = CosS3Client(config)
-            client.delete_object(Bucket=bucket, Key=cos_key)
-            local_dir = Path(m.LOCAL_LOGO_DIR)
-            for candidate in (local_dir / cos_key, local_dir / safe):
-                if candidate.exists():
-                    candidate.unlink()
-            m.clear_cache()
-
-        await run_in_threadpool(_delete_sync)
+        deleted = await run_in_threadpool(_delete_sync)
+        if not deleted:
+            raise HTTPException(status_code=404, detail="Logo 不存在")
         return {"success": True}
     except HTTPException:
         raise

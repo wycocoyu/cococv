@@ -692,7 +692,7 @@ def test_remote_asset_cache_ttl_lru_and_cos_logo_cross_compile_cache(
     time.sleep(0.22)
     assert cache.get(k1) is None  # expired by TTL
 
-    # 2. Company & school COS logos cached across cold compiles even if LOCAL_*_DIR is not persisted
+    # 2. Remote HTTP company & school logo URLs cached across cold compiles via RemoteAssetCache
     monkeypatch.setenv("PDF_ASSET_CACHE_TTL_SECONDS", "600")
     monkeypatch.setenv("PDF_ASSET_CACHE_MAX_BYTES", str(10 * 1024 * 1024))
     empty_co = tmp_path / "empty_co"
@@ -701,26 +701,13 @@ def test_remote_asset_cache_ttl_lru_and_cos_logo_cross_compile_cache(
     empty_sc.mkdir()
     monkeypatch.setattr(company_logos, "LOCAL_LOGO_DIR", empty_co)
     monkeypatch.setattr(school_logos, "LOCAL_SCHOOL_LOGO_DIR", empty_sc)
-    monkeypatch.setattr(company_logos, "_persist_logo_to_local", lambda *_a, **_k: None)
-    monkeypatch.setattr(school_logos, "_persist_school_logo_to_local", lambda *_a, **_k: None)
 
-    cos_downloads: list[str] = []
-
-    def _fake_cos_scan():
-        company_logos._cos_key_to_file = {"acme": "company_logo/acme.png"}
-        company_logos._key_to_file = dict(company_logos._cos_key_to_file)
-        return [{"key": "acme", "name": "acme", "url": "https://cos.example/company_logo/acme.png"}]
-
-    def _fake_school_scan():
-        school_logos._cos_key_to_file["univx"] = "school_logo/univx.png"
-        return [{"key": "univx", "name": "univx", "url": "https://cos.example/school_logo/univx.png"}], []
+    remote_downloads: list[str] = []
 
     def _fake_download(url: str, local_path: Path, timeout: float = 15.0):
-        cos_downloads.append(url)
+        remote_downloads.append(url)
         Path(local_path).write_bytes(FAKE_PNG)
 
-    monkeypatch.setattr(company_logos, "_scan_cos_logos", _fake_cos_scan)
-    monkeypatch.setattr(school_logos, "_scan_cos_school_logos", _fake_school_scan)
     monkeypatch.setattr(company_logos, "_download_url_to_path", _fake_download)
     monkeypatch.setattr(latex_generator, "resolve_xelatex_executable", lambda: "/usr/bin/xelatex")
     monkeypatch.setattr(
@@ -735,16 +722,16 @@ def test_remote_asset_cache_ttl_lru_and_cos_logo_cross_compile_cache(
     tpl_dir = Path(__file__).resolve().parents[2] / "latex-resume-template"
     resume = {
         "name": "张三",
-        "internships": [{"company": "Acme", "logo": "acme"}],
-        "education": [{"title": "UnivX", "logo": "univx"}],
+        "internships": [{"company": "Acme", "logo": "https://cdn.example.com/acme.png"}],
+        "education": [{"title": "UnivX", "logo": "https://cdn.example.com/univx.png"}],
     }
 
     latex_generator.compile_latex_to_pdf(SAMPLE_RESUME_TEX, tpl_dir, resume_data=resume, use_fmt=False)
-    assert len(cos_downloads) == 2
+    assert len(remote_downloads) == 2
 
-    # Second cold compile hits RemoteAssetCache with zero COS downloads
+    # Second cold compile hits RemoteAssetCache with zero remote HTTP downloads
     latex_generator.compile_latex_to_pdf(SAMPLE_RESUME_TEX, tpl_dir, resume_data=resume, use_fmt=False)
-    assert len(cos_downloads) == 2
+    assert len(remote_downloads) == 2
 
 
 def test_fmt_compile_failure_falls_back_to_standard_compile(monkeypatch: pytest.MonkeyPatch):

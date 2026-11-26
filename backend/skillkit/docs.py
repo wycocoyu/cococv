@@ -144,9 +144,9 @@ def plain_text_fields() -> list[str]:
 
 
 def company_logo_keys() -> list[str]:
-    """Return the built-in ``companyLogo`` keys in declaration order."""
+    """Return the built-in ``companyLogo`` keys (known metadata order + all local repo logos)."""
     try:
-        from backend.company_logos import KNOWN_LOGO_META
+        from backend.company_logos import KNOWN_LOGO_META, get_all_logos_with_urls
     except Exception as exc:  # pragma: no cover - optional dependency guard
         raise SkillRenderError(f"Cannot import company logo dictionary: {exc}") from exc
 
@@ -155,15 +155,35 @@ def company_logo_keys() -> list[str]:
         key = (meta or {}).get("key")
         if isinstance(key, str) and key and key not in keys:
             keys.append(key)
+    for item in get_all_logos_with_urls():
+        key = item.get("key")
+        if isinstance(key, str) and key and key not in keys:
+            keys.append(key)
     if not keys:  # pragma: no cover - defensive
         raise SkillRenderError("Company logo dictionary is empty; refusing to render an empty key list.")
     return keys
+
+
+def school_logo_names() -> list[str]:
+    """Return all built-in ``schoolLogo`` Chinese names from local repo assets."""
+    try:
+        from backend.school_logos import get_all_school_logos_with_urls
+    except Exception as exc:  # pragma: no cover - optional dependency guard
+        raise SkillRenderError(f"Cannot import school logo dictionary: {exc}") from exc
+
+    names: list[str] = []
+    for item in get_all_school_logos_with_urls():
+        key = item.get("key")
+        if isinstance(key, str) and key and key not in names:
+            names.append(key)
+    return names
 
 
 def _blocks(notes: dict[str, str]) -> dict[str, str]:
     rich = html_rich_text_fields()
     plain = plain_text_fields()
     logos = company_logo_keys()
+    schools = school_logo_names()
     return {
         "required-count": str(len(required_top_level_fields())),
         "rich-text-count": str(len(rich)),
@@ -172,6 +192,7 @@ def _blocks(notes: dict[str, str]) -> dict[str, str]:
         "rich-text": "\n".join(f"{i}. `{field}`" for i, field in enumerate(rich, start=1)),
         "plain-text": "\n".join(f"- `{field}`" for field in plain),
         "company-logos": ", ".join(f"`{key}`" for key in logos),
+        "school-logos": ", ".join(f"`{name}`" for name in schools) if schools else "(run `cococv assets list --kind school`)",
     }
 
 

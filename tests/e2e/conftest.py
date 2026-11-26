@@ -166,6 +166,7 @@ def run_cli():
 
         custom_env = os.environ.copy()
         custom_env["PYTHONPATH"] = f"{WORKTREE_ROOT}:{BACKEND_DIR}"
+        custom_env.setdefault("COLUMNS", "200")
         if env:
             custom_env.update(env)
 

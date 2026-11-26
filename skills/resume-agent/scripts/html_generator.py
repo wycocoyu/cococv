@@ -13,8 +13,13 @@ Features:
 """
 from __future__ import annotations
 
+import base64
 import html
+import json
+import mimetypes
+import os
 import re
+from pathlib import Path
 from typing import Any
 
 # Inlined standard SVG icons
@@ -93,6 +98,162 @@ def is_valid_http_url(url: str | None) -> bool:
     return bool(re.match(r"^https?://", trimmed, re.I))
 
 
+_BUILTIN_COMPANY_KEY_FALLBACK: dict[str, str] = {
+    "bytedance": "字节跳动.png",
+    "bytedance-icon": "字节跳动（无文字）.png",
+    "tencent": "腾讯.png",
+    "tencentcloud": "腾讯云.png",
+    "alibaba": "阿里巴巴.png",
+    "meituan": "美团.png",
+    "kuaishou": "快手.png",
+    "baidu": "百度.png",
+    "jd": "京东.png",
+    "huawei": "华为.png",
+    "xiaohongshu": "小红书.png",
+    "netease": "网易.png",
+    "xiaomi": "小米.png",
+    "didi": "滴滴.png",
+    "pinduoduo": "拼多多.png",
+    "bilibili": "哔哩哔哩.png",
+    "antgroup": "蚂蚁集团.png",
+    "microsoft": "微软.png",
+    "google": "谷歌.png",
+    "apple": "苹果.png",
+    "deeplang": "深言科技.png",
+    "meshy": "Meshy.png",
+    "karis": "Karis.png",
+}
+
+
+def _find_images_root() -> Path | None:
+    candidates: list[Path] = []
+    env_dir = (os.getenv("COCOCV_ASSETS_DIR") or "").strip()
+    if env_dir:
+        candidates.append(Path(env_dir))
+    here = Path(__file__).resolve()
+    for parent in (here.parent, *here.parents[:4]):
+        candidates.append(parent / "images")
+    candidates.append(Path.cwd() / "images")
+    for cand in candidates:
+        if cand.is_dir() and ((cand / "manifest.json").is_file() or (cand / "logo").is_dir()):
+            return cand
+    return None
+
+
+def _file_to_data_uri(path: Path) -> str | None:
+    if not path.is_file():
+        return None
+    try:
+        raw = path.read_bytes()
+    except OSError:
+        return None
+    if not raw or len(raw) > 4 * 1024 * 1024:
+        return None
+    ext = path.suffix.lower()
+    mime = mimetypes.guess_type(str(path))[0]
+    if not mime:
+        mime = {
+            ".png": "image/png",
+            ".jpg": "image/jpeg",
+            ".jpeg": "image/jpeg",
+            ".webp": "image/webp",
+            ".svg": "image/svg+xml",
+        }.get(ext)
+    if not mime or not mime.startswith("image/"):
+        return None
+    return f"data:{mime};base64,{base64.b64encode(raw).decode('ascii')}"
+
+
+def _resolve_existing_local_path(raw: str, asset_base_dir: Path | None) -> Path | None:
+    candidate = Path(raw)
+    if candidate.is_absolute():
+        return candidate if candidate.is_file() else None
+    cwd_cand = Path.cwd() / candidate
+    if cwd_cand.is_file():
+        return cwd_cand
+    if asset_base_dir is not None:
+        rel_cand = asset_base_dir / candidate
+        if rel_cand.is_file():
+            return rel_cand
+    return None
+
+
+def _resolve_builtin_logo_data_uri(key: str, *, kind: str) -> str | None:
+    if not key or "/" in key or "\\" in key or ".." in key or "\x00" in key:
+        return None
+    images_root = _find_images_root()
+    if images_root is None:
+        return None
+
+    manifest_path = images_root / "manifest.json"
+    lower_key = key.lower()
+    if manifest_path.is_file():
+        try:
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            entries = manifest.get("schools" if kind == "school" else "companies") or []
+            for entry in entries:
+                ekey = str(entry.get("key") or "")
+                ename = str(entry.get("name") or "")
+                efname = str(entry.get("filename") or "")
+                if key in (ekey, ename, efname) or lower_key in (ekey.lower(), ename.lower(), efname.lower()):
+                    rel = str(entry.get("path") or "")
+                    if rel.startswith("images/"):
+                        rel = rel[len("images/"):]
+                    target = (images_root / rel).resolve()
+                    if target.is_relative_to(images_root.resolve()):
+                        uri = _file_to_data_uri(target)
+                        if uri:
+                            return uri
+        except Exception:
+            pass
+
+    if kind == "company":
+        logo_dir = images_root / "logo"
+        if logo_dir.is_dir():
+            mapped = _BUILTIN_COMPANY_KEY_FALLBACK.get(lower_key)
+            if mapped:
+                uri = _file_to_data_uri(logo_dir / mapped)
+                if uri:
+                    return uri
+            for p in logo_dir.iterdir():
+                if p.is_file() and not p.name.startswith(".") and (p.stem.lower() == lower_key or p.name.lower() == lower_key):
+                    uri = _file_to_data_uri(p)
+                    if uri:
+                        return uri
+    else:
+        school_dir = images_root / "school_logo"
+        if school_dir.is_dir():
+            for p in school_dir.rglob("*"):
+                if p.is_file() and not p.name.startswith(".") and (p.stem.lower() == lower_key or p.name.lower() == lower_key):
+                    uri = _file_to_data_uri(p)
+                    if uri:
+                        return uri
+    return None
+
+
+def _resolve_html_image_src(
+    raw_value: str | None,
+    *,
+    kind: str,
+    asset_base_dir: Path | None,
+    allow_local_paths: bool,
+) -> str:
+    if not isinstance(raw_value, str) or not raw_value.strip():
+        return ""
+    val = raw_value.strip()
+    if val.startswith("data:image/") or is_valid_http_url(val):
+        return val
+    if kind in ("company", "school"):
+        builtin_uri = _resolve_builtin_logo_data_uri(val, kind=kind)
+        if builtin_uri:
+            return builtin_uri
+    if allow_local_paths:
+        local_file = _resolve_existing_local_path(val, asset_base_dir)
+        if local_file is not None:
+            return _file_to_data_uri(local_file) or ""
+    return ""
+
+
 ASU_VARIANTS = {f"asu-{i:02d}" for i in range(1, 19)}
 
 
@@ -113,8 +274,11 @@ def generate_html_resume(
     editable: bool = False,
     theme_color: str | None = None,
     print_background: bool = True,
+    asset_base_dir: Path | None = None,
+    allow_local_paths: bool = False,
 ) -> str:
     """Generate self-contained HTML resume from ResumeData dict."""
+    del editable
     norm_tpl = _normalize_template_id(template)
     basic = resume_data.get("basic") or {}
     global_settings = resume_data.get("globalSettings") or {}
@@ -136,7 +300,12 @@ def generate_html_resume(
     location = basic.get("location") or basic.get("city") or ""
     website = basic.get("website") or ""
     github = basic.get("github") or ""
-    photo = basic.get("photo") or ""
+    photo = _resolve_html_image_src(
+        basic.get("photo") or "",
+        kind="photo",
+        asset_base_dir=asset_base_dir,
+        allow_local_paths=allow_local_paths,
+    )
 
     # Contact items
     contact_items: list[tuple[str, str, str | None]] = []
@@ -191,7 +360,15 @@ def generate_html_resume(
     for sec in section_configs:
         sec_id = sec.get("id", "")
         sec_title = sec.get("title", "")
-        sec_html = _render_section(sec_id, sec_title, resume_data, norm_tpl, primary_color)
+        sec_html = _render_section(
+            sec_id,
+            sec_title,
+            resume_data,
+            norm_tpl,
+            primary_color,
+            asset_base_dir=asset_base_dir,
+            allow_local_paths=allow_local_paths,
+        )
         if not sec_html:
             continue
         rendered_sections.append(sec_html)
@@ -317,6 +494,9 @@ def _render_section(
     resume_data: dict[str, Any],
     template_id: str,
     primary_color: str,
+    *,
+    asset_base_dir: Path | None = None,
+    allow_local_paths: bool = False,
 ) -> str:
     if sec_id in ("basic", "header"):
         return ""
@@ -349,6 +529,12 @@ def _render_section(
             date_str = f"{escape_html(start)} - {escape_html(end)}" if (start or end) else ""
             sub_parts = [p for p in (major, degree) if p]
             sub_str = " · ".join(escape_html(p) for p in sub_parts)
+            logo_src = _resolve_html_image_src(
+                edu.get("schoolLogo") or edu.get("logo") or "",
+                kind="school",
+                asset_base_dir=asset_base_dir,
+                allow_local_paths=allow_local_paths,
+            )
 
             items_html.append(
                 _render_item_bar(
@@ -357,6 +543,7 @@ def _render_section(
                     date_str=date_str,
                     description=desc,
                     template_id=template_id,
+                    logo_src=logo_src,
                 )
             )
         return _wrap_section(title, "".join(items_html), template_id)
@@ -379,6 +566,12 @@ def _render_section(
             date_str = f"{escape_html(start)} - {escape_html(end)}" if (start or end) else ""
             sub_parts = [p for p in (position, dept) if p]
             sub_str = " · ".join(escape_html(p) for p in sub_parts)
+            logo_src = _resolve_html_image_src(
+                exp.get("companyLogo") or exp.get("logo") or "",
+                kind="company",
+                asset_base_dir=asset_base_dir,
+                allow_local_paths=allow_local_paths,
+            )
 
             items_html.append(
                 _render_item_bar(
@@ -387,6 +580,7 @@ def _render_section(
                     date_str=date_str,
                     description=desc,
                     template_id=template_id,
+                    logo_src=logo_src,
                 )
             )
         return _wrap_section(title, "".join(items_html), template_id)
@@ -505,8 +699,10 @@ def _render_item_bar(
     template_id: str,
     is_title_html: bool = False,
     overview: str = "",
+    logo_src: str = "",
 ) -> str:
     escaped_title = title if is_title_html else escape_html(title)
+    logo_html = f'<img class="item-logo" src="{escape_html(logo_src)}" alt="" />' if logo_src else ""
     escaped_sub = escape_html(subtitle)
     escaped_date = escape_html(date_str)
     overview_html = f'<div class="item-overview">{escape_html(overview)}</div>' if overview else ""
@@ -517,7 +713,7 @@ def _render_item_bar(
         <div class="resume-item asu-tech-item">
           <div class="companyBar">
             <div class="companyBarLeft">
-              <span class="institutionName">{escaped_title}</span>
+              {logo_html}<span class="institutionName">{escaped_title}</span>
               {f'<span class="institutionSubtitle">{escaped_sub}</span>' if escaped_sub else ''}
             </div>
             {f'<span class="itemDate">{escaped_date}</span>' if escaped_date else ''}
@@ -531,7 +727,7 @@ def _render_item_bar(
     <div class="resume-item">
       <div class="item-header">
         <div class="item-title-group">
-          <span class="item-title">{escaped_title}</span>
+          {logo_html}<span class="item-title">{escaped_title}</span>
           {f'<span class="item-subtitle">{escaped_sub}</span>' if escaped_sub else ''}
         </div>
         {f'<span class="item-date">{escaped_date}</span>' if escaped_date else ''}
@@ -701,6 +897,16 @@ def _build_styles(template_id: str, primary_color: str, print_background: bool) 
       align-items: center;
       flex-wrap: wrap;
       gap: 6px;
+    }}
+
+    .item-logo {{
+      height: 18px;
+      width: auto;
+      max-width: 24px;
+      object-fit: contain;
+      vertical-align: middle;
+      margin-right: 4px;
+      flex-shrink: 0;
     }}
 
     .item-title {{

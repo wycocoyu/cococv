@@ -11,9 +11,11 @@ and local PDF export, or provides an explicit opt-in ``handoff`` link to Web.
 from __future__ import annotations
 
 import argparse
+import base64
 from datetime import datetime, timezone
 import html
 from html.parser import HTMLParser
+import importlib
 import importlib.util
 import json
 import os
@@ -871,6 +873,8 @@ def cmd_render(args: argparse.Namespace) -> int:
         raw_data,
         template=args.template,
         print_background=not args.no_print_background,
+        asset_base_dir=file_path.resolve().parent,
+        allow_local_paths=True,
     )
     page_paths: list[Path] = []
     if ext == ".html":
@@ -1686,6 +1690,308 @@ def build_template_gallery_html(resume_data: dict[str, Any]) -> str:
     )
 
 
+def _find_images_root_local() -> Path | None:
+    env_dir = (os.getenv("COCOCV_ASSETS_DIR") or "").strip()
+    if env_dir:
+        cand = Path(env_dir)
+        if cand.is_dir():
+            return cand
+    for base in (Path.cwd(), Path(__file__).resolve().parent, *Path(__file__).resolve().parents[:5]):
+        cand = base / "images"
+        if cand.is_dir() and ((cand / "manifest.json").is_file() or (cand / "logo").is_dir()):
+            return cand
+    return None
+
+
+def _load_local_assets_manifest() -> dict[str, Any]:
+    images_root = _find_images_root_local()
+    if images_root is None:
+        return {
+            "schema_version": 1,
+            "directories": {"company_logos": "images/logo", "school_logos": "images/school_logo"},
+            "counts": {"companies": 0, "schools": 0},
+            "companies": [],
+            "schools": [],
+        }
+    manifest_file = images_root / "manifest.json"
+    if manifest_file.is_file():
+        try:
+            data = json.loads(manifest_file.read_text(encoding="utf-8"))
+            if isinstance(data, dict):
+                return data
+        except Exception:
+            pass
+    companies = []
+    logo_dir = images_root / "logo"
+    if logo_dir.is_dir():
+        for p in sorted(logo_dir.iterdir()):
+            if p.is_file() and not p.name.startswith(".") and p.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp", ".svg"}:
+                companies.append(
+                    {
+                        "key": p.stem,
+                        "name": p.stem,
+                        "filename": p.name,
+                        "path": f"images/logo/{p.name}",
+                        "keywords": [p.stem],
+                    }
+                )
+    schools = []
+    school_dir = images_root / "school_logo"
+    if school_dir.is_dir():
+        for p in sorted(school_dir.rglob("*")):
+            if p.is_file() and not p.name.startswith(".") and p.suffix.lower() in {".png", ".jpg", ".jpeg", ".webp", ".svg"}:
+                rel = p.relative_to(school_dir)
+                grp = rel.parts[0] if len(rel.parts) > 1 else "未分组"
+                schools.append(
+                    {
+                        "key": p.stem,
+                        "name": p.stem,
+                        "group": grp,
+                        "filename": p.name,
+                        "path": f"images/school_logo/{rel}",
+                        "keywords": [p.stem, grp],
+                    }
+                )
+    return {
+        "schema_version": 1,
+        "directories": {"company_logos": "images/logo", "school_logos": "images/school_logo"},
+        "counts": {"companies": len(companies), "schools": len(schools)},
+        "companies": companies,
+        "schools": schools,
+    }
+
+
+def _asset_matches_query(entry: dict[str, Any], q_lower: str) -> bool:
+    if not q_lower:
+        return True
+    parts = [
+        str(entry.get("key") or ""),
+        str(entry.get("name") or ""),
+        str(entry.get("group") or ""),
+        *(str(k) for k in (entry.get("keywords") or [])),
+    ]
+    return any(q_lower in item.lower() for item in parts)
+
+
+def cmd_assets_list(args: argparse.Namespace) -> int:
+    kind = (args.kind or "all").strip().lower()
+    if kind not in {"all", "company", "school"}:
+        raise LocalToolError(
+            f"Invalid kind '{args.kind}': expected 'all', 'company', or 'school'.",
+            code="invalid_argument",
+            extra={"command": "assets list"},
+        )
+    manifest = _load_local_assets_manifest()
+    q = (args.query or "").strip()
+    q_lower = q.lower()
+    companies = [c for c in (manifest.get("companies") or []) if _asset_matches_query(c, q_lower)] if kind in ("all", "company") else []
+    schools = [s for s in (manifest.get("schools") or []) if _asset_matches_query(s, q_lower)] if kind in ("all", "school") else []
+    payload = {
+        "ok": True,
+        "command": "assets list",
+        "kind": kind,
+        "query": q,
+        "directories": manifest.get("directories") or {"company_logos": "images/logo", "school_logos": "images/school_logo"},
+        "companies": companies,
+        "schools": schools,
+        "counts": {"companies": len(companies), "schools": len(schools)},
+    }
+    if args.json:
+        _emit_json(payload)
+    else:
+        print(f"Companies ({len(companies)}), Schools ({len(schools)})")
+        for c in companies:
+            print(f"  [company] {c.get('key')}  {c.get('name')}  ({c.get('path')})")
+        for s in schools:
+            print(f"  [school:{s.get('group')}] {s.get('name')}  ({s.get('path')})")
+    return 0
+
+
+def _optimize_with_sips(
+    src: Path,
+    out: Path | None,
+    *,
+    kind: str,
+    max_dim: int,
+    fmt: str,
+    emit_data_uri: bool,
+) -> dict[str, Any]:
+    sips = shutil.which("sips")
+    if not sips:
+        raise LocalToolError(
+            "Pillow is not installed and macOS 'sips' is unavailable for image optimization.",
+            code="dependency_missing",
+            extra={"command": "assets optimize", "source": str(src)},
+        )
+    sips_fmt = "jpeg" if fmt == "jpeg" else "png"
+    with tempfile.TemporaryDirectory(prefix="cococv_opt_") as tmp_dir:
+        tmp_out = Path(tmp_dir) / f"out.{'jpg' if fmt == 'jpeg' else 'png'}"
+        proc = subprocess.run(
+            [sips, "-Z", str(max_dim), "-s", "format", sips_fmt, str(src), "--out", str(tmp_out)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if proc.returncode != 0 or not tmp_out.is_file():
+            raise LocalToolError(
+                f"sips failed to optimize image: {proc.stderr or proc.stdout}",
+                code="optimize_failed",
+                extra={"command": "assets optimize", "source": str(src)},
+            )
+        encoded = tmp_out.read_bytes()
+    if out is not None:
+        _atomic_write_bytes(out, encoded)
+    res: dict[str, Any] = {
+        "ok": True,
+        "command": "assets optimize",
+        "source": str(src),
+        "output": str(out) if out is not None else None,
+        "kind": kind,
+        "format": fmt,
+        "width": None,
+        "height": None,
+        "bytes": len(encoded),
+        "original_bytes": src.stat().st_size,
+    }
+    if emit_data_uri:
+        mime = "image/jpeg" if fmt == "jpeg" else "image/png"
+        res["data_uri"] = f"data:{mime};base64,{base64.b64encode(encoded).decode('ascii')}"
+    return res
+
+
+def cmd_assets_optimize(args: argparse.Namespace) -> int:
+    src = Path(args.file)
+    if not src.is_file():
+        raise LocalToolError(
+            f"Source image file not found: {src}",
+            code="file_not_found",
+            extra={"command": "assets optimize", "source": str(src)},
+        )
+    out = Path(args.output) if args.output else None
+    if out is None and not args.data_uri:
+        raise LocalToolError(
+            "Specify -o/--output or --data-uri.",
+            code="invalid_argument",
+            extra={"command": "assets optimize", "source": str(src)},
+        )
+    if out is not None and out.exists() and not args.force:
+        raise LocalToolError(
+            f"Target file already exists: {out} (use --force to overwrite)",
+            code="file_exists",
+            extra={"command": "assets optimize", "output": str(out)},
+        )
+
+    kind = (args.kind or "photo").strip().lower()
+    if kind not in {"photo", "logo"}:
+        raise LocalToolError(f"Invalid kind '{args.kind}'", code="invalid_argument", extra={"command": "assets optimize"})
+    fmt = (args.format or "auto").strip().lower()
+    if fmt not in {"auto", "png", "jpeg"}:
+        raise LocalToolError(f"Invalid format '{args.format}'", code="invalid_argument", extra={"command": "assets optimize"})
+    eff_fmt = ("jpeg" if kind == "photo" else "png") if fmt == "auto" else fmt
+    eff_max_dim = int(args.max_dim) if args.max_dim is not None else (720 if kind == "photo" else 256)
+
+    try:
+        pil_image = importlib.import_module("PIL.Image")
+        pil_image_ops = importlib.import_module("PIL.ImageOps")
+        has_pil = True
+    except ImportError:
+        pil_image = None
+        pil_image_ops = None
+        has_pil = False
+
+    if has_pil:
+        try:
+            image_opt_mod = importlib.import_module("backend.image_optimizer")
+            res = image_opt_mod.optimize_local_image(
+                src,
+                out,
+                kind=kind,
+                aspect=args.aspect,
+                max_dim=eff_max_dim,
+                output_format=eff_fmt,
+                quality=int(args.quality),
+                trim_alpha=not args.no_trim_alpha,
+                emit_data_uri=bool(args.data_uri),
+                force=bool(args.force),
+            )
+            payload = {"command": "assets optimize", **res}
+        except ImportError:
+            from io import BytesIO
+
+            with pil_image.open(src) as opened:
+                img = pil_image_ops.exif_transpose(opened)
+                img.load()
+            if kind == "logo" and not args.no_trim_alpha and img.mode in ("RGBA", "LA", "PA"):
+                rgba = img.convert("RGBA")
+                bbox = rgba.getchannel("A").getbbox()
+                if bbox:
+                    img = rgba.crop(bbox)
+            if args.aspect in {"1:1", "3:4", "4:3"}:
+                rw, rh = {"1:1": (1, 1), "3:4": (3, 4), "4:3": (4, 3)}[args.aspect]
+                w, h = img.size
+                target_ratio = rw / rh
+                if w / h > target_ratio:
+                    nw = max(1, int(round(h * target_ratio)))
+                    left = max(0, (w - nw) // 2)
+                    img = img.crop((left, 0, left + nw, h))
+                else:
+                    nh = max(1, int(round(w / target_ratio)))
+                    top = max(0, (h - nh) // 2)
+                    img = img.crop((0, top, w, top + nh))
+            if max(img.size) > eff_max_dim:
+                scale = eff_max_dim / float(max(img.size))
+                img = img.resize(
+                    (max(1, int(round(img.size[0] * scale))), max(1, int(round(img.size[1] * scale)))),
+                    pil_image.Resampling.LANCZOS,
+                )
+            buf = BytesIO()
+            if eff_fmt == "jpeg":
+                if img.mode in ("RGBA", "LA", "PA"):
+                    rgba = img.convert("RGBA")
+                    bg = pil_image.new("RGB", rgba.size, (255, 255, 255))
+                    bg.paste(rgba, mask=rgba.getchannel("A"))
+                    img = bg
+                else:
+                    img = img.convert("RGB")
+                img.save(buf, format="JPEG", quality=max(40, min(95, int(args.quality))), optimize=True)
+            else:
+                img = img.convert("RGBA") if img.mode in ("RGBA", "LA", "PA") else img.convert("RGB")
+                img.save(buf, format="PNG", optimize=True)
+            encoded = buf.getvalue()
+            if out is not None:
+                _atomic_write_bytes(out, encoded)
+            payload = {
+                "ok": True,
+                "command": "assets optimize",
+                "source": str(src),
+                "output": str(out) if out is not None else None,
+                "kind": kind,
+                "format": eff_fmt,
+                "width": img.size[0],
+                "height": img.size[1],
+                "bytes": len(encoded),
+                "original_bytes": src.stat().st_size,
+            }
+            if args.data_uri:
+                mime = "image/jpeg" if eff_fmt == "jpeg" else "image/png"
+                payload["data_uri"] = f"data:{mime};base64,{base64.b64encode(encoded).decode('ascii')}"
+    else:
+        payload = _optimize_with_sips(
+            src,
+            out,
+            kind=kind,
+            max_dim=eff_max_dim,
+            fmt=eff_fmt,
+            emit_data_uri=bool(args.data_uri),
+        )
+
+    if args.json:
+        _emit_json(payload)
+    else:
+        print(f"Optimized {src} -> {payload['output'] or '[data_uri]'} ({payload['format']}, {payload['bytes']} bytes)")
+    return 0
+
+
 def cmd_templates(args: argparse.Namespace) -> int:
     gallery_out = Path(args.gallery).expanduser() if args.gallery else None
     if gallery_out is not None:
@@ -1783,6 +2089,27 @@ def build_parser() -> argparse.ArgumentParser:
     p_hand.add_argument("--name", default=None)
     p_hand.add_argument("--ttl-minutes", type=int, default=60)
     p_hand.set_defaults(func=cmd_handoff)
+
+    p_assets = sub.add_parser("assets", help="Discover built-in logos and optimize local images.")
+    assets_sub = p_assets.add_subparsers(dest="assets_subcommand", required=True)
+
+    p_alist = assets_sub.add_parser("list", parents=[common], help="List repo-tracked company logos and school badges.")
+    p_alist.add_argument("--kind", default="all", choices=["all", "company", "school"])
+    p_alist.add_argument("--query", "-q", default="")
+    p_alist.set_defaults(func=cmd_assets_list)
+
+    p_aopt = assets_sub.add_parser("optimize", parents=[common], help="Crop, resize, and format-adapt a local photo or custom logo.")
+    p_aopt.add_argument("file")
+    p_aopt.add_argument("-o", "--output", default=None)
+    p_aopt.add_argument("--kind", default="photo", choices=["photo", "logo"])
+    p_aopt.add_argument("--aspect", default="keep", choices=["keep", "1:1", "3:4", "4:3"])
+    p_aopt.add_argument("--max-dim", type=int, default=None)
+    p_aopt.add_argument("--format", default="auto", choices=["auto", "png", "jpeg"])
+    p_aopt.add_argument("--quality", type=int, default=88)
+    p_aopt.add_argument("--no-trim-alpha", action="store_true")
+    p_aopt.add_argument("--data-uri", action="store_true")
+    p_aopt.add_argument("--force", action="store_true")
+    p_aopt.set_defaults(func=cmd_assets_optimize)
 
     return parser
 
