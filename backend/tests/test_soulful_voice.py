@@ -156,14 +156,14 @@ def test_greeting_stream_emits_public_thought_before_response(monkeypatch):
 
 
 def test_committed_resume_sample_formats_as_grounded_context():
-    sample_path = Path(__file__).parents[2] / "简历测试" / "韦宇测试.json"
+    sample_path = Path(__file__).parent / "fixtures" / "sample_resume.json"
     resume_data = json.loads(sample_path.read_text(encoding="utf-8"))
     reader = ReadCVContext()
     reader.set_resume_data(resume_data)
 
     context = reader._format_full_resume(mask_pii=True)
 
-    assert "Name: 韦宇" in context
+    assert "Name: 张三" in context
     assert "Target Position: 大模型应用开发/后端开发" in context
     assert "## Work Experience" in context
     assert "## Open Source" in context

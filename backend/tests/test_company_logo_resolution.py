@@ -9,81 +9,54 @@ import backend.company_logos as company_logos
 from backend.latex_generator import _sanitize_resume_for_available_assets
 
 
-def test_get_all_logos_prefers_cos_over_local(monkeypatch):
-    local = [{"key": "tencent", "name": "腾讯", "url": "/api/logos/file/tencent", "keywords": ["腾讯"]}]
-    cos = [{"key": "tencent", "name": "腾讯", "url": "https://cos.example.com/tencent.png", "keywords": ["腾讯"]}]
+def test_get_all_logos_always_uses_local_dir_even_in_production(tmp_path, monkeypatch):
+    logo_dir = tmp_path / "logo"
+    logo_dir.mkdir(parents=True)
+    (logo_dir / "腾讯.png").write_bytes(b"fake-tencent")
+    (logo_dir / "Meshy.png").write_bytes(b"fake-meshy")
 
     monkeypatch.setenv("LOG_MODE", "production")
-    monkeypatch.setattr(company_logos, "_scan_cos_logos", lambda: cos)
-    monkeypatch.setattr(company_logos, "_scan_local_logos", lambda: local)
+    monkeypatch.setattr(company_logos, "LOCAL_LOGO_DIR", logo_dir)
     company_logos.clear_cache()
 
     logos = company_logos.get_all_logos_with_urls()
 
-    assert logos == cos
+    keys = {item["key"] for item in logos}
+    assert keys == {"tencent", "meshy"}
+    assert all(item["url"].startswith("/api/logos/file/") for item in logos)
 
 
-def test_get_all_logos_prefers_local_in_non_production(monkeypatch):
-    local = [{"key": "tencent", "name": "腾讯", "url": "/api/logos/file/tencent", "keywords": ["腾讯"]}]
-    cos = [{"key": "tencent", "name": "腾讯", "url": "https://cos.example.com/tencent.png", "keywords": ["腾讯"]}]
+def test_get_logo_local_path_supports_key_stem_and_case_insensitive(tmp_path, monkeypatch):
+    logo_dir = tmp_path / "logo"
+    logo_dir.mkdir(parents=True)
+    (logo_dir / "字节跳动.png").write_bytes(b"fake-bytedance")
+    (logo_dir / "Meshy.png").write_bytes(b"fake-meshy")
 
-    monkeypatch.setenv("LOG_MODE", "console")
-    monkeypatch.setattr(company_logos, "_scan_cos_logos", lambda: cos)
-    monkeypatch.setattr(company_logos, "_scan_local_logos", lambda: local)
+    monkeypatch.setattr(company_logos, "LOCAL_LOGO_DIR", logo_dir)
     company_logos.clear_cache()
 
-    logos = company_logos.get_all_logos_with_urls()
-
-    assert logos == local
-
-
-def test_get_logo_cos_url_uses_company_logo_prefix():
-    company_logos.clear_cache()
-    company_logos._cos_cache = []  # type: ignore[attr-defined]
-    company_logos._cos_cache_time = 9999999999  # type: ignore[attr-defined]
-    company_logos._cos_key_to_file = {"tencent": "company_logo/腾讯.png"}
-
-    url = company_logos.get_logo_cos_url("tencent")
-
-    assert url == "https://resumecos-1327706280.cos.ap-guangzhou.myqcloud.com/company_logo/%E8%85%BE%E8%AE%AF.png"
+    assert company_logos.get_logo_local_path("bytedance") == (logo_dir / "字节跳动.png").resolve()
+    assert company_logos.get_logo_local_path("字节跳动") == (logo_dir / "字节跳动.png").resolve()
+    assert company_logos.get_logo_local_path("meshy") == (logo_dir / "Meshy.png").resolve()
+    assert company_logos.get_logo_local_path("Meshy") == (logo_dir / "Meshy.png").resolve()
+    assert company_logos.get_logo_local_path("../secret") is None
 
 
-def test_scan_cos_logos_deduplicates_root_objects_when_company_logo_exists(monkeypatch):
-    monkeypatch.setenv("COS_SECRET_ID", "x")
-    monkeypatch.setenv("COS_SECRET_KEY", "y")
-    monkeypatch.setattr(
-        company_logos,
-        "_list_cos_logo_keys",
-        lambda: ["company_logo/腾讯.png", "腾讯.png", "company_logo/字节跳动.png", "字节跳动.png"],
-    )
+def test_download_logos_copies_from_local_dir_without_network(tmp_path, monkeypatch):
+    logo_dir = tmp_path / "logo"
+    logo_dir.mkdir(parents=True)
+    (logo_dir / "腾讯.png").write_bytes(b"fake-logo")
+
+    monkeypatch.setattr(company_logos, "LOCAL_LOGO_DIR", logo_dir)
     company_logos.clear_cache()
 
-    logos = company_logos._scan_cos_logos()
+    out_dir = tmp_path / "out"
+    logo_map = company_logos.download_logos_to_dir([{"logo": "tencent"}], str(out_dir))
+    out = out_dir / "logos" / "logo_0.png"
 
-    assert len(logos) == 2
-    assert [item["key"] for item in logos] == ["tencent", "bytedance"]
-    assert all("/company_logo/" in item["url"] for item in logos)
-
-
-def test_download_logos_falls_back_to_local_when_cos_download_fails(monkeypatch):
-    with tempfile.TemporaryDirectory() as tmp:
-      local_src = Path(tmp) / "腾讯.png"
-      local_src.write_bytes(b"fake-logo")
-
-      monkeypatch.setattr(company_logos, "get_logo_cos_url", lambda key: "https://cos.example.com/tencent.png")
-      monkeypatch.setattr(company_logos, "get_logo_local_path", lambda key: local_src if key == "tencent" else None)
-
-      def _raise(*args, **kwargs):
-          raise RuntimeError("cos down")
-
-      monkeypatch.setattr(company_logos.urllib.request, "urlretrieve", _raise)
-
-      logo_map = company_logos.download_logos_to_dir([{"logo": "tencent"}], tmp)
-      out = Path(tmp) / "logos" / "logo_0.png"
-
-      assert logo_map == {0: "logo_0.png"}
-      assert out.exists()
-      assert out.read_bytes() == b"fake-logo"
+    assert logo_map == {0: "logo_0.png"}
+    assert out.exists()
+    assert out.read_bytes() == b"fake-logo"
 
 
 def test_sanitize_resume_removes_missing_company_logos():

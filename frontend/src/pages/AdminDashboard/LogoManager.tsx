@@ -13,6 +13,7 @@ type LogoItem = {
   name: string
   url: string
   group?: string
+  filename?: string
 }
 
 type SchoolGroup = {
@@ -23,7 +24,7 @@ type SchoolGroup = {
 
 const SCHOOL_GROUPS = ['985', '211', '香港', '双非'] as const
 
-/** 从 COS URL 反推对象文件名（删除接口按文件名定位） */
+/** 从本地或远程 URL 反推标识（删除接口支持文件名或 key） */
 function filenameFromUrl(url: string): string {
   const last = url.split('/').pop() || ''
   try {
@@ -143,7 +144,7 @@ export function LogoManager() {
   }
 
   const handleDelete = async (kind: 'company' | 'school', logo: LogoItem) => {
-    const filename = filenameFromUrl(logo.url)
+    const filename = logo.filename || filenameFromUrl(logo.url) || logo.key
     if (!filename) {
       toast.error('无法识别该 Logo 的文件名')
       return

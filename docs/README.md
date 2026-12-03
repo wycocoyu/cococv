@@ -15,5 +15,6 @@
 
 ### 模块级专项文档
 - **CLI 与 Agent Skill 规范**：[`../skills/resume-agent/SKILL.md`](../skills/resume-agent/SKILL.md) 与 [`../skills/resume-agent/references/schema.md`](../skills/resume-agent/references/schema.md)
+- **内置公司 Logo 与高校校徽资产包**：[`../images/manifest.json`](../images/manifest.json)（公司 Logo 位于 `images/logo/`，校徽按分组位于 `images/school_logo/`，可通过 `cococv assets list` / `cococv assets optimize` 离线检索与适配本地图片）
 - **LaTeX 简历模板说明**：[`../latex-resume-template/README.md`](../latex-resume-template/README.md)
 - **模板广场与 27 套工作台模板目录**：[`../frontend/src/data/templates.ts`](../frontend/src/data/templates.ts)（渲染总览见 [`readme/template-overview.png`](readme/template-overview.png)）

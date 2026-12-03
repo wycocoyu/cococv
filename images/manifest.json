@@ -1,0 +1,707 @@
+{
+  "schema_version": 1,
+  "directories": {
+    "company_logos": "images/logo",
+    "school_logos": "images/school_logo"
+  },
+  "counts": {
+    "companies": 28,
+    "schools": 31
+  },
+  "school_groups": [
+    {
+      "name": "985",
+      "count": 14
+    },
+    {
+      "name": "211",
+      "count": 9
+    },
+    {
+      "name": "香港",
+      "count": 2
+    },
+    {
+      "name": "双非",
+      "count": 6
+    }
+  ],
+  "companies": [
+    {
+      "key": "alibaba",
+      "name": "阿里巴巴",
+      "filename": "阿里巴巴.png",
+      "path": "images/logo/阿里巴巴.png",
+      "keywords": [
+        "阿里",
+        "alibaba",
+        "淘宝",
+        "天猫",
+        "达摩院",
+        "钉钉",
+        "阿里巴巴"
+      ]
+    },
+    {
+      "key": "antgroup",
+      "name": "蚂蚁集团",
+      "filename": "蚂蚁集团.png",
+      "path": "images/logo/蚂蚁集团.png",
+      "keywords": [
+        "蚂蚁集团",
+        "蚂蚁金服",
+        "ant",
+        "支付宝",
+        "antgroup"
+      ]
+    },
+    {
+      "key": "apple",
+      "name": "苹果",
+      "filename": "苹果.png",
+      "path": "images/logo/苹果.png",
+      "keywords": [
+        "苹果",
+        "apple"
+      ]
+    },
+    {
+      "key": "baidu",
+      "name": "百度",
+      "filename": "百度.png",
+      "path": "images/logo/百度.png",
+      "keywords": [
+        "百度",
+        "baidu"
+      ]
+    },
+    {
+      "key": "bilibili",
+      "name": "哔哩哔哩",
+      "filename": "哔哩哔哩.png",
+      "path": "images/logo/哔哩哔哩.png",
+      "keywords": [
+        "bilibili",
+        "b站",
+        "哔哩",
+        "哔哩哔哩"
+      ]
+    },
+    {
+      "key": "bytedance",
+      "name": "字节跳动",
+      "filename": "字节跳动.png",
+      "path": "images/logo/字节跳动.png",
+      "keywords": [
+        "字节",
+        "跳动",
+        "bytedance",
+        "tiktok",
+        "抖音",
+        "飞书",
+        "头条",
+        "字节跳动"
+      ]
+    },
+    {
+      "key": "bytedance-icon",
+      "name": "字节跳动（无文字）",
+      "filename": "字节跳动（无文字）.png",
+      "path": "images/logo/字节跳动（无文字）.png",
+      "keywords": [
+        "字节跳动",
+        "bytedance",
+        "无文字",
+        "字节跳动（无文字）",
+        "bytedance-icon"
+      ]
+    },
+    {
+      "key": "deeplang",
+      "name": "深言科技",
+      "filename": "深言科技.png",
+      "path": "images/logo/深言科技.png",
+      "keywords": [
+        "深言",
+        "deeplang",
+        "深言科技"
+      ]
+    },
+    {
+      "key": "didi",
+      "name": "滴滴",
+      "filename": "滴滴.png",
+      "path": "images/logo/滴滴.png",
+      "keywords": [
+        "滴滴",
+        "didi"
+      ]
+    },
+    {
+      "key": "google",
+      "name": "谷歌",
+      "filename": "谷歌.png",
+      "path": "images/logo/谷歌.png",
+      "keywords": [
+        "谷歌",
+        "google"
+      ]
+    },
+    {
+      "key": "huawei",
+      "name": "华为",
+      "filename": "华为.png",
+      "path": "images/logo/华为.png",
+      "keywords": [
+        "华为",
+        "huawei"
+      ]
+    },
+    {
+      "key": "jd",
+      "name": "京东",
+      "filename": "京东.png",
+      "path": "images/logo/京东.png",
+      "keywords": [
+        "京东",
+        "jd",
+        "jingdong"
+      ]
+    },
+    {
+      "key": "karis",
+      "name": "Karis",
+      "filename": "Karis.png",
+      "path": "images/logo/Karis.png",
+      "keywords": [
+        "karis",
+        "Karis"
+      ]
+    },
+    {
+      "key": "kuaishou",
+      "name": "快手",
+      "filename": "快手.png",
+      "path": "images/logo/快手.png",
+      "keywords": [
+        "快手",
+        "kuaishou"
+      ]
+    },
+    {
+      "key": "meituan",
+      "name": "美团",
+      "filename": "美团.png",
+      "path": "images/logo/美团.png",
+      "keywords": [
+        "美团",
+        "meituan"
+      ]
+    },
+    {
+      "key": "meshy",
+      "name": "Meshy",
+      "filename": "Meshy.png",
+      "path": "images/logo/Meshy.png",
+      "keywords": [
+        "meshy",
+        "Meshy"
+      ]
+    },
+    {
+      "key": "microsoft",
+      "name": "微软",
+      "filename": "微软.png",
+      "path": "images/logo/微软.png",
+      "keywords": [
+        "微软",
+        "microsoft",
+        "msft"
+      ]
+    },
+    {
+      "key": "netease",
+      "name": "网易",
+      "filename": "网易.png",
+      "path": "images/logo/网易.png",
+      "keywords": [
+        "网易",
+        "netease"
+      ]
+    },
+    {
+      "key": "pinduoduo",
+      "name": "拼多多",
+      "filename": "拼多多.png",
+      "path": "images/logo/拼多多.png",
+      "keywords": [
+        "拼多多",
+        "pinduoduo",
+        "pdd"
+      ]
+    },
+    {
+      "key": "tencent",
+      "name": "腾讯",
+      "filename": "腾讯.png",
+      "path": "images/logo/腾讯.png",
+      "keywords": [
+        "腾讯",
+        "tencent",
+        "微信",
+        "wechat",
+        "qq"
+      ]
+    },
+    {
+      "key": "xiaohongshu",
+      "name": "小红书",
+      "filename": "小红书.png",
+      "path": "images/logo/小红书.png",
+      "keywords": [
+        "小红书",
+        "xiaohongshu",
+        "red"
+      ]
+    },
+    {
+      "key": "xiaomi",
+      "name": "小米",
+      "filename": "小米.png",
+      "path": "images/logo/小米.png",
+      "keywords": [
+        "小米",
+        "xiaomi",
+        "mi"
+      ]
+    },
+    {
+      "key": "云鲸",
+      "name": "云鲸",
+      "filename": "云鲸.png",
+      "path": "images/logo/云鲸.png",
+      "keywords": [
+        "云鲸"
+      ]
+    },
+    {
+      "key": "同花顺",
+      "name": "同花顺",
+      "filename": "同花顺.png",
+      "path": "images/logo/同花顺.png",
+      "keywords": [
+        "同花顺"
+      ]
+    },
+    {
+      "key": "宁波银行",
+      "name": "宁波银行",
+      "filename": "宁波银行.png",
+      "path": "images/logo/宁波银行.png",
+      "keywords": [
+        "宁波银行"
+      ]
+    },
+    {
+      "key": "影石",
+      "name": "影石",
+      "filename": "影石.png",
+      "path": "images/logo/影石.png",
+      "keywords": [
+        "影石"
+      ]
+    },
+    {
+      "key": "智谱",
+      "name": "智谱",
+      "filename": "智谱.png",
+      "path": "images/logo/智谱.png",
+      "keywords": [
+        "智谱"
+      ]
+    },
+    {
+      "key": "科大讯飞",
+      "name": "科大讯飞",
+      "filename": "科大讯飞.png",
+      "path": "images/logo/科大讯飞.png",
+      "keywords": [
+        "科大讯飞"
+      ]
+    }
+  ],
+  "schools": [
+    {
+      "key": "北京交通大学",
+      "name": "北京交通大学",
+      "group": "211",
+      "filename": "北京交通大学.png",
+      "path": "images/school_logo/211/北京交通大学.png",
+      "keywords": [
+        "北京交通大学",
+        "北京交通",
+        "北京交通大学"
+      ]
+    },
+    {
+      "key": "北京林业大学",
+      "name": "北京林业大学",
+      "group": "211",
+      "filename": "北京林业大学.png",
+      "path": "images/school_logo/211/北京林业大学.png",
+      "keywords": [
+        "北京林业大学",
+        "北京林业",
+        "北京林业大学"
+      ]
+    },
+    {
+      "key": "北京邮电大学",
+      "name": "北京邮电大学",
+      "group": "211",
+      "filename": "北京邮电大学.png",
+      "path": "images/school_logo/211/北京邮电大学.png",
+      "keywords": [
+        "北京邮电大学",
+        "北京邮电",
+        "北京邮电大学"
+      ]
+    },
+    {
+      "key": "华中农业大学",
+      "name": "华中农业大学",
+      "group": "211",
+      "filename": "华中农业大学.png",
+      "path": "images/school_logo/211/华中农业大学.png",
+      "keywords": [
+        "华中农业大学",
+        "华中农业",
+        "华中农业大学"
+      ]
+    },
+    {
+      "key": "南京航天航空大学",
+      "name": "南京航天航空大学",
+      "group": "211",
+      "filename": "南京航天航空大学.png",
+      "path": "images/school_logo/211/南京航天航空大学.png",
+      "keywords": [
+        "南京航天航空大学",
+        "南京航天航空",
+        "南京航天航空大学"
+      ]
+    },
+    {
+      "key": "合肥工业大学",
+      "name": "合肥工业大学",
+      "group": "211",
+      "filename": "合肥工业大学.png",
+      "path": "images/school_logo/211/合肥工业大学.png",
+      "keywords": [
+        "合肥工业大学",
+        "合肥工业",
+        "合肥工业大学"
+      ]
+    },
+    {
+      "key": "太原理工大学",
+      "name": "太原理工大学",
+      "group": "211",
+      "filename": "太原理工大学.png",
+      "path": "images/school_logo/211/太原理工大学.png",
+      "keywords": [
+        "太原理工大学",
+        "太原理工",
+        "太原理工大学"
+      ]
+    },
+    {
+      "key": "西北大学",
+      "name": "西北大学",
+      "group": "211",
+      "filename": "西北大学.jpeg",
+      "path": "images/school_logo/211/西北大学.jpeg",
+      "keywords": [
+        "西北大学",
+        "西北",
+        "西北大学"
+      ]
+    },
+    {
+      "key": "西藏大学",
+      "name": "西藏大学",
+      "group": "211",
+      "filename": "西藏大学.png",
+      "path": "images/school_logo/211/西藏大学.png",
+      "keywords": [
+        "西藏大学",
+        "西藏",
+        "西藏大学"
+      ]
+    },
+    {
+      "key": "东北大学",
+      "name": "东北大学",
+      "group": "985",
+      "filename": "东北大学.png",
+      "path": "images/school_logo/985/东北大学.png",
+      "keywords": [
+        "东北大学",
+        "东北",
+        "东北大学"
+      ]
+    },
+    {
+      "key": "中央民族大学",
+      "name": "中央民族大学",
+      "group": "985",
+      "filename": "中央民族大学.png",
+      "path": "images/school_logo/985/中央民族大学.png",
+      "keywords": [
+        "中央民族大学",
+        "中央民族",
+        "中央民族大学"
+      ]
+    },
+    {
+      "key": "中山大学",
+      "name": "中山大学",
+      "group": "985",
+      "filename": "中山大学.png",
+      "path": "images/school_logo/985/中山大学.png",
+      "keywords": [
+        "中山大学",
+        "中山",
+        "中山大学"
+      ]
+    },
+    {
+      "key": "兰州大学",
+      "name": "兰州大学",
+      "group": "985",
+      "filename": "兰州大学.png",
+      "path": "images/school_logo/985/兰州大学.png",
+      "keywords": [
+        "兰州大学",
+        "兰州",
+        "兰州大学"
+      ]
+    },
+    {
+      "key": "北京化工大学",
+      "name": "北京化工大学",
+      "group": "985",
+      "filename": "北京化工大学.jpeg",
+      "path": "images/school_logo/985/北京化工大学.jpeg",
+      "keywords": [
+        "北京化工大学",
+        "北京化工",
+        "北京化工大学"
+      ]
+    },
+    {
+      "key": "北京大学",
+      "name": "北京大学",
+      "group": "985",
+      "filename": "北京大学.png",
+      "path": "images/school_logo/985/北京大学.png",
+      "keywords": [
+        "北京大学",
+        "北京",
+        "北京大学"
+      ]
+    },
+    {
+      "key": "北京航天航空大学",
+      "name": "北京航天航空大学",
+      "group": "985",
+      "filename": "北京航天航空大学.png",
+      "path": "images/school_logo/985/北京航天航空大学.png",
+      "keywords": [
+        "北京航天航空大学",
+        "北京航天航空",
+        "北京航天航空大学"
+      ]
+    },
+    {
+      "key": "华南理工大学",
+      "name": "华南理工大学",
+      "group": "985",
+      "filename": "华南理工大学.jpeg",
+      "path": "images/school_logo/985/华南理工大学.jpeg",
+      "keywords": [
+        "华南理工大学",
+        "华南理工",
+        "华南理工大学"
+      ]
+    },
+    {
+      "key": "吉林大学",
+      "name": "吉林大学",
+      "group": "985",
+      "filename": "吉林大学.png",
+      "path": "images/school_logo/985/吉林大学.png",
+      "keywords": [
+        "吉林大学",
+        "吉林",
+        "吉林大学"
+      ]
+    },
+    {
+      "key": "哈尔滨工业大学",
+      "name": "哈尔滨工业大学",
+      "group": "985",
+      "filename": "哈尔滨工业大学.png",
+      "path": "images/school_logo/985/哈尔滨工业大学.png",
+      "keywords": [
+        "哈尔滨工业大学",
+        "哈尔滨工业",
+        "哈尔滨工业大学"
+      ]
+    },
+    {
+      "key": "四川大学",
+      "name": "四川大学",
+      "group": "985",
+      "filename": "四川大学.jpeg",
+      "path": "images/school_logo/985/四川大学.jpeg",
+      "keywords": [
+        "四川大学",
+        "四川",
+        "四川大学"
+      ]
+    },
+    {
+      "key": "清华大学",
+      "name": "清华大学",
+      "group": "985",
+      "filename": "清华大学.png",
+      "path": "images/school_logo/985/清华大学.png",
+      "keywords": [
+        "清华大学",
+        "清华",
+        "清华大学"
+      ]
+    },
+    {
+      "key": "电子科技大学",
+      "name": "电子科技大学",
+      "group": "985",
+      "filename": "电子科技大学.png",
+      "path": "images/school_logo/985/电子科技大学.png",
+      "keywords": [
+        "电子科技大学",
+        "电子科技",
+        "电子科技大学"
+      ]
+    },
+    {
+      "key": "重庆大学",
+      "name": "重庆大学",
+      "group": "985",
+      "filename": "重庆大学.png",
+      "path": "images/school_logo/985/重庆大学.png",
+      "keywords": [
+        "重庆大学",
+        "重庆",
+        "重庆大学"
+      ]
+    },
+    {
+      "key": "南京邮电大学",
+      "name": "南京邮电大学",
+      "group": "双非",
+      "filename": "南京邮电大学.png",
+      "path": "images/school_logo/双非/南京邮电大学.png",
+      "keywords": [
+        "南京邮电大学",
+        "南京邮电",
+        "南京邮电大学"
+      ]
+    },
+    {
+      "key": "广东工业大学",
+      "name": "广东工业大学",
+      "group": "双非",
+      "filename": "广东工业大学.png",
+      "path": "images/school_logo/双非/广东工业大学.png",
+      "keywords": [
+        "广东工业大学",
+        "广东工业",
+        "广东工业大学"
+      ]
+    },
+    {
+      "key": "广东药科大学",
+      "name": "广东药科大学",
+      "group": "双非",
+      "filename": "广东药科大学.png",
+      "path": "images/school_logo/双非/广东药科大学.png",
+      "keywords": [
+        "广东药科大学",
+        "广东药科",
+        "广东药科大学"
+      ]
+    },
+    {
+      "key": "杭州电子科技大学",
+      "name": "杭州电子科技大学",
+      "group": "双非",
+      "filename": "杭州电子科技大学.png",
+      "path": "images/school_logo/双非/杭州电子科技大学.png",
+      "keywords": [
+        "杭州电子科技大学",
+        "杭州电子科技",
+        "杭州电子科技大学"
+      ]
+    },
+    {
+      "key": "深圳大学",
+      "name": "深圳大学",
+      "group": "双非",
+      "filename": "深圳大学.png",
+      "path": "images/school_logo/双非/深圳大学.png",
+      "keywords": [
+        "深圳大学",
+        "深圳",
+        "深圳大学"
+      ]
+    },
+    {
+      "key": "重庆邮电大学",
+      "name": "重庆邮电大学",
+      "group": "双非",
+      "filename": "重庆邮电大学.jpeg",
+      "path": "images/school_logo/双非/重庆邮电大学.jpeg",
+      "keywords": [
+        "重庆邮电大学",
+        "重庆邮电",
+        "重庆邮电大学"
+      ]
+    },
+    {
+      "key": "香港中文大学",
+      "name": "香港中文大学",
+      "group": "香港",
+      "filename": "香港中文大学.png",
+      "path": "images/school_logo/香港/香港中文大学.png",
+      "keywords": [
+        "香港中文大学",
+        "香港中文",
+        "香港中文大学"
+      ]
+    },
+    {
+      "key": "香港科技大学",
+      "name": "香港科技大学",
+      "group": "香港",
+      "filename": "香港科技大学.png",
+      "path": "images/school_logo/香港/香港科技大学.png",
+      "keywords": [
+        "香港科技大学",
+        "香港科技",
+        "香港科技大学"
+      ]
+    }
+  ]
+}

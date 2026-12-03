@@ -21,11 +21,38 @@
   <img src="https://img.shields.io/badge/LaTeX-008080?logo=latex&logoColor=white" alt="LaTeX" />
 </p>
 
-<img src="docs/readme/home.png" alt="CocoCV 首页" width="95%" />
-
 </div>
 
 ---
+
+## 🏆 强推 · LaTeX 高清模板实拍与示例简历
+
+> 服务端 **XeLaTeX + CTeX** 引擎原生编译一页纸直出：自动嵌入 **学校 / 大厂 Logo**、顶部与项目 **GitHub 图标（`\faGithub`）**、可点击开源仓库与 **PR 链接**，并内置中文字体 `/ToUnicode` CMap，导出 PDF 可直接复制检索、100% 兼容 ATS 解析。
+
+<table>
+<tr>
+<td width="33.3%" align="center" valign="top">
+  <b>1. 后端开发实习生（校招示例）</b><br/>
+  <sub>清华大学 · 字节跳动 & 腾讯实习 · TinyKV · <code>oceanbase/powercontext</code> PR</sub><br/><br/>
+  <a href="docs/readme/latex-example-backend.png"><img src="docs/readme/latex-example-backend.png" alt="后端开发实习生 LaTeX 示例简历" /></a><br/>
+  <sub><a href="docs/readme/examples/backend-intern.json">示例 JSON</a> · <a href="https://cococv.cn">在线套用</a></sub>
+</td>
+<td width="33.3%" align="center" valign="top">
+  <b>2. AI Agent / 全栈工程师（示例）</b><br/>
+  <sub>北京大学 · 阿里巴巴 & 小红书 · CocoCV · <code>powercontext</code> / <code>pi-web</code> PR</sub><br/><br/>
+  <a href="docs/readme/latex-example-ai-agent.png"><img src="docs/readme/latex-example-ai-agent.png" alt="AI Agent 全栈工程师 LaTeX 示例简历" /></a><br/>
+  <sub><a href="docs/readme/examples/ai-agent-fullstack.json">示例 JSON</a> · <a href="https://cococv.cn">在线套用</a></sub>
+</td>
+<td width="33.3%" align="center" valign="top">
+  <b>3. 前端 / 跨端开发实习生（示例）</b><br/>
+  <sub>哈尔滨工业大学 · 美团 & 蚂蚁集团 · 协同白板 · <code>agy-context-dashboard</code> PR</sub><br/><br/>
+  <a href="docs/readme/latex-example-frontend.png"><img src="docs/readme/latex-example-frontend.png" alt="前端开发实习生 LaTeX 示例简历" /></a><br/>
+  <sub><a href="docs/readme/examples/frontend-intern.json">示例 JSON</a> · <a href="https://cococv.cn">在线套用</a></sub>
+</td>
+</tr>
+</table>
+
+> 💡 **亮点说明**：三份脱敏示例均由 CocoCV LaTeX 引擎一页纸直出——**实习/工作经历**自带公司 Logo，**项目与开源板块**自动挂载 GitHub 图标、仓库 URL 与可点击 `PR #xxxx` 链接，在 [**cococv.cn**](https://cococv.cn) 可直接可视化勾选调整。
 
 ## 📖 项目简介
 
@@ -64,10 +91,10 @@
   <sub>支持 PDF/图片解析导入、AI 引导式问答创建、或直接以经典 LaTeX 模板起步</sub><br/><br/>
   <img src="docs/readme/create-new.png" alt="新建简历向导" />
 </td>
-<td width="50%" valign="middle" align="center">
-  <b>🌐 在线即刻体验</b><br/><br/>
-  👉 <a href="https://cococv.cn"><b>访问 cococv.cn 体验完整功能</b></a><br/><br/>
-  <sub>支持深色模式与多套清新界面皮肤一键切换</sub>
+<td width="50%">
+  <b>4. 平台首页与一键在线体验</b><br/>
+  <sub>支持深色模式与多套清新界面皮肤一键切换，访问 <a href="https://cococv.cn">cococv.cn</a> 即刻体验</sub><br/><br/>
+  <img src="docs/readme/home.png" alt="CocoCV 首页" />
 </td>
 </tr>
 </table>

@@ -24,7 +24,7 @@ const DIAGNOSIS: ResumeDiagnosisStructuredData = {
   type: "resume_diagnosis",
   status: "success",
   tool: "cv_analyzer_agent",
-  resume: { id: "r1", name: "韦宇", updated_at: "", language: "中文" },
+  resume: { id: "r1", name: "张三", updated_at: "", language: "中文" },
   summary: {
     overall_score: 79,
     screening_score: 65,

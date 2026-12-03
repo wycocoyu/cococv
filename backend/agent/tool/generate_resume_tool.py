@@ -1,5 +1,9 @@
 import json
+from typing import Any, Optional
 import uuid
+
+from pydantic import Field
+
 from backend.agent.tool.base import BaseTool, ToolResult
 from backend.core.logger import get_logger
 
@@ -48,6 +52,7 @@ class GenerateResumeTool(BaseTool):
         },
         "required": ["job_description"],
     }
+    llm: Optional[Any] = Field(default=None, exclude=True)
 
     async def execute(self, job_description: str, user_background: str = "") -> ToolResult:
         from backend.agent.llm import LLM
@@ -58,7 +63,7 @@ class GenerateResumeTool(BaseTool):
             user_background=user_background or "未提供",
         )
         try:
-            llm = LLM()
+            llm = self.llm or LLM()
             response = await llm.ask(
                 messages=[Message(role=Role.USER, content=prompt)],
             )
@@ -90,5 +95,11 @@ class GenerateResumeTool(BaseTool):
             logger.error(f"[GenerateResumeTool] JSON 解析失败: {e}")
             return ToolResult(output="生成失败，LLM 返回格式有误", error=str(e))
         except Exception as e:
-            logger.error(f"[GenerateResumeTool] 生成异常: {e}")
-            return ToolResult(output=f"生成失败: {e}", error=str(e))
+            from backend.services.ai_guard import redact_secrets
+
+            llm_obj = self.llm
+            llm_key = getattr(llm_obj, "api_key", None)
+            extra = (str(llm_key),) if isinstance(llm_key, str) and llm_key else ()
+            safe_err = redact_secrets(str(e), extra)
+            logger.error(f"[GenerateResumeTool] 生成异常: {safe_err}")
+            return ToolResult(output=f"生成失败: {safe_err}", error=safe_err)

@@ -4,11 +4,21 @@
  */
 import React from 'react'
 import { Mail, Phone, MapPin, Github, Globe } from 'lucide-react'
-import type { BuilderResumeData, Project, Experience, Education, CustomSectionItem } from '../types'
+import type { BuilderResumeData, CustomSectionItem, SectionMeta } from '../types'
 import { getSortedSections, formatDateRange } from '../types'
+import type { SectionStyleOverride } from '../../Workspace/v2/types'
+import {
+  getBuilderStyleContext,
+  getCustomSectionConfig,
+  lookupSectionStyle,
+  type StyledCustomSectionItem,
+  type StyledEducation,
+  type StyledExperience,
+  type StyledProject,
+} from '../adapter'
+import { buildAsuContainerCssVars, resolveSectionStyleVars, type AsuVariantId } from '../settings'
 import { SafeHtml, InlineBold } from './SafeHtml'
 import { TemplateLogo } from './TemplateLogo'
-import type { AsuVariantId } from '../settings'
 import styles from './styles/asuVariants.module.css'
 
 interface VariantConfig {
@@ -94,6 +104,33 @@ export const ResumeAsuVariant: React.FC<ResumeAsuVariantProps> = ({
   const internshipItems = internships !== undefined ? internships : workExperience
   const config = ASU_VARIANTS_CONFIG[variantId] || ASU_VARIANTS_CONFIG['asu-01']
   const sortedSections = getSortedSections(data)
+  const styleContext = getBuilderStyleContext(data)
+  const containerStyle = buildAsuContainerCssVars(styleContext)
+
+  const getSectionStyleClass = (override?: SectionStyleOverride) => {
+    switch (override?.style) {
+      case 'card':
+        return styles.sectionStyleCard
+      case 'minimal':
+        return styles.sectionStyleMinimal
+      case 'compact':
+        return styles.sectionStyleCompact
+      case 'timeline':
+        return styles.sectionStyleTimeline
+      default:
+        return ''
+    }
+  }
+
+  const getSectionProps = (sec: SectionMeta, override?: SectionStyleOverride) => {
+    const modClass = getSectionStyleClass(override)
+    return {
+      className: modClass ? `${styles.sectionBlock} ${modClass}` : styles.sectionBlock,
+      style: resolveSectionStyleVars(override),
+      'data-section-id': sec.id,
+      ...(override?.style ? { 'data-section-style': override.style } : {}),
+    }
+  }
 
   const renderSectionTitle = (title: string, secKey: string, idx: number) => {
     const numPrefix = config.hasModernIndex ? (
@@ -131,14 +168,24 @@ export const ResumeAsuVariant: React.FC<ResumeAsuVariantProps> = ({
     )
   }
 
-  const renderWorkExperience = (items?: Experience[], title = '实习经历', idx = 0) => {
+  const renderWorkExperience = (
+    sec: SectionMeta,
+    items?: StyledExperience[],
+    title = '实习经历',
+    idx = 0,
+    override?: SectionStyleOverride,
+  ) => {
     if (!items || items.length === 0) return null
     return (
-      <div className={styles.sectionBlock}>
+      <div {...getSectionProps(sec, override)}>
         {renderSectionTitle(title, 'workExperience', idx)}
-        <div className={config.hasTimeline ? styles.timelineContainer : undefined}>
+        <div className={config.hasTimeline ? styles.timelineContainer : styles.sectionEntries}>
           {items.map((exp) => {
             const dateStr = formatDateRange(exp.years)
+            const nameFontSize =
+              exp.companyNameFontSize ??
+              override?.itemTitleFontSize ??
+              styleContext?.companyNameFontSize
             return (
               <div key={exp.id} data-no-break="true" className={styles.entryItem}>
                 <div className={dateStr ? styles.entryHead : `${styles.entryHead} ${styles.entryHeadNoDate}`}>
@@ -148,10 +195,15 @@ export const ResumeAsuVariant: React.FC<ResumeAsuVariantProps> = ({
                       <TemplateLogo
                         src={exp.companyLogoUrl}
                         alt={exp.company || 'Company'}
-                        size={20}
+                        size={exp.companyLogoSize || 20}
                       />
                     )}
-                    <InlineBold text={exp.company || ''} />
+                    <span
+                      data-item-title="company"
+                      style={nameFontSize ? { fontSize: `${nameFontSize}px` } : undefined}
+                    >
+                      <InlineBold text={exp.company || ''} />
+                    </span>
                   </span>
                   {exp.title && <span className={styles.entryRole}>{exp.title}</span>}
                 </div>
@@ -164,63 +216,103 @@ export const ResumeAsuVariant: React.FC<ResumeAsuVariantProps> = ({
     )
   }
 
-  const renderEducation = (items?: Education[], title = '教育背景', idx = 0) => {
+  const renderEducation = (
+    sec: SectionMeta,
+    items?: StyledEducation[],
+    title = '教育背景',
+    idx = 0,
+    override?: SectionStyleOverride,
+  ) => {
     if (!items || items.length === 0) return null
     return (
-      <div className={styles.sectionBlock}>
+      <div {...getSectionProps(sec, override)}>
         {renderSectionTitle(title, 'education', idx)}
-        {items.map((edu) => {
-          const dateStr = formatDateRange(edu.years)
-          return (
-            <div key={edu.id} data-no-break="true" className={styles.entryItem}>
-              <div className={dateStr ? styles.entryHead : `${styles.entryHead} ${styles.entryHeadNoDate}`}>
-                {dateStr && <span className={styles.entryDate}>{dateStr}</span>}
-                <span className={styles.entryOrg}>
-                  {edu.schoolLogoUrl && (
-                    <TemplateLogo
-                      src={edu.schoolLogoUrl}
-                      alt={edu.institution || 'School'}
-                      size={20}
-                    />
-                  )}
-                  <InlineBold text={edu.institution || ''} />
-                </span>
-                {edu.degree && <span className={styles.entryRole}>{edu.degree}</span>}
+        <div className={styles.sectionEntries}>
+          {items.map((edu) => {
+            const dateStr = formatDateRange(edu.years)
+            const schoolFontSize =
+              edu.schoolNameFontSize ??
+              override?.itemTitleFontSize ??
+              styleContext?.schoolNameFontSize
+            return (
+              <div key={edu.id} data-no-break="true" className={styles.entryItem}>
+                <div className={dateStr ? styles.entryHead : `${styles.entryHead} ${styles.entryHeadNoDate}`}>
+                  {dateStr && <span className={styles.entryDate}>{dateStr}</span>}
+                  <span className={styles.entryOrg}>
+                    {edu.schoolLogoUrl && (
+                      <TemplateLogo
+                        src={edu.schoolLogoUrl}
+                        alt={edu.institution || 'School'}
+                        size={edu.schoolLogoSize || 20}
+                      />
+                    )}
+                    <span
+                      data-item-title="school"
+                      style={schoolFontSize ? { fontSize: `${schoolFontSize}px` } : undefined}
+                    >
+                      <InlineBold text={edu.institution || ''} />
+                    </span>
+                  </span>
+                  {edu.degree && <span className={styles.entryRole}>{edu.degree}</span>}
+                </div>
+                {renderBullets(edu.description)}
               </div>
-              {renderBullets(edu.description)}
-            </div>
-          )
-        })}
+            )
+          })}
+        </div>
       </div>
     )
   }
 
-  const renderProjects = (items?: Project[], title = '项目经历', secKey = 'personalProjects', idx = 0) => {
+  const renderProjects = (
+    sec: SectionMeta,
+    items?: StyledProject[],
+    title = '项目经历',
+    secKey = 'personalProjects',
+    idx = 0,
+    override?: SectionStyleOverride,
+  ) => {
     if (!items || items.length === 0) return null
     return (
-      <div className={styles.sectionBlock}>
+      <div {...getSectionProps(sec, override)}>
         {renderSectionTitle(title, secKey, idx)}
-        <div className={config.hasTimeline ? styles.timelineContainer : undefined}>
+        <div className={config.hasTimeline ? styles.timelineContainer : styles.sectionEntries}>
           {items.map((proj) => {
             const roleText = proj.role?.trim() || ''
             const shortRoleText = isShortRole(roleText) ? roleText : ''
             const longRoleText = roleText && !shortRoleText ? roleText : ''
             const dateStr = formatDateRange(proj.years)
+            const nameFontSize =
+              proj.projectNameFontSize ??
+              override?.itemTitleFontSize ??
+              styleContext?.projectNameFontSize
+            const linkFontSize =
+              proj.projectLinkFontSize ?? styleContext?.projectLinkFontSize
 
             return (
               <div key={proj.id} data-no-break="true" className={styles.entryItem}>
                 <div className={dateStr ? styles.entryHead : `${styles.entryHead} ${styles.entryHeadNoDate}`}>
                   {dateStr && <span className={styles.entryDate}>{dateStr}</span>}
                   <span className={styles.entryOrg}>
-                    {proj.name}
+                    <span
+                      data-item-title="project"
+                      style={nameFontSize ? { fontSize: `${nameFontSize}px` } : undefined}
+                    >
+                      {proj.name}
+                    </span>
                     {(proj.github || proj.website) && (
                       <a
                         href={(proj.github || proj.website)!.startsWith('http') ? (proj.github || proj.website)! : `https://${proj.github || proj.website}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-current opacity-70 hover:opacity-100"
+                        className="opacity-80 hover:opacity-100"
+                        data-item-link="project"
+                        style={{
+                          color: 'var(--section-accent, var(--blue))',
+                          ...(linkFontSize ? { fontSize: `${linkFontSize}px` } : {}),
+                        }}
                       >
-                        <Github size={12} />
+                        <Github size={linkFontSize ? Math.max(10, Math.round(linkFontSize)) : 12} />
                       </a>
                     )}
                   </span>
@@ -236,31 +328,49 @@ export const ResumeAsuVariant: React.FC<ResumeAsuVariantProps> = ({
     )
   }
 
-  const renderSkills = (items?: string[], title = '专业技能', idx = 0) => {
+  const renderSkills = (
+    sec: SectionMeta,
+    items?: string[],
+    title = '专业技能',
+    idx = 0,
+    override?: SectionStyleOverride,
+  ) => {
     if (!items || items.length === 0) return null
     return (
-      <div className={styles.sectionBlock}>
+      <div {...getSectionProps(sec, override)}>
         {renderSectionTitle(title, 'skills', idx)}
         {renderBullets(items)}
       </div>
     )
   }
 
-  const renderAwards = (items?: string[], title = '荣誉奖项', idx = 0) => {
+  const renderAwards = (
+    sec: SectionMeta,
+    items?: string[],
+    title = '荣誉奖项',
+    idx = 0,
+    override?: SectionStyleOverride,
+  ) => {
     if (!items || items.length === 0) return null
     return (
-      <div className={styles.sectionBlock}>
+      <div {...getSectionProps(sec, override)}>
         {renderSectionTitle(title, 'awards', idx)}
         {renderBullets(items)}
       </div>
     )
   }
 
-  const renderSummary = (items?: string[], title = '自我评价', idx = 0) => {
+  const renderSummary = (
+    sec: SectionMeta,
+    items?: string[],
+    title = '自我评价',
+    idx = 0,
+    override?: SectionStyleOverride,
+  ) => {
     const valid = (items || []).filter((s): s is string => typeof s === 'string' && s.trim().length > 0)
     if (valid.length === 0) return null
     return (
-      <div className={styles.sectionBlock}>
+      <div {...getSectionProps(sec, override)}>
         {renderSectionTitle(title, 'summary', idx)}
         {valid.length === 1 ? (
           <p className={styles.sectionCopy}>
@@ -273,26 +383,104 @@ export const ResumeAsuVariant: React.FC<ResumeAsuVariantProps> = ({
     )
   }
 
-  const renderCustomSection = (items?: CustomSectionItem[], title = '其他经历', secKey = 'custom', idx = 0) => {
+  const renderCustomSection = (
+    sec: SectionMeta,
+    items?: CustomSectionItem[],
+    title = '其他经历',
+    secKey = 'custom',
+    idx = 0,
+    override?: SectionStyleOverride,
+  ) => {
     if (!items || items.length === 0) return null
+    const customConfig = getCustomSectionConfig(data, sec.key) || getCustomSectionConfig(data, sec.id)
+    const layout = customConfig?.layout || 'structured'
+    const styledItems = items as StyledCustomSectionItem[]
+
     return (
-      <div className={styles.sectionBlock}>
+      <div {...getSectionProps(sec, override)} data-custom-layout={layout}>
         {renderSectionTitle(title, secKey, idx)}
-        {items.map((item) => {
-          const dateStr = formatDateRange(item.years)
-          return (
-            <div key={item.id} data-no-break="true" className={styles.entryItem}>
-              <div className={dateStr ? styles.entryHead : `${styles.entryHead} ${styles.entryHeadNoDate}`}>
-                {dateStr && <span className={styles.entryDate}>{dateStr}</span>}
-                <span className={styles.entryOrg}>
-                  <InlineBold text={item.title || ''} />
-                </span>
-                {item.subtitle && <span className={styles.entryRole}>{item.subtitle}</span>}
-              </div>
-              {renderBullets(item.description)}
+        <div className={styles.sectionEntries}>
+          {layout === 'keyValue' ? (
+            <div className={styles.keyValueGrid}>
+              {styledItems.map((item) => (
+                <div key={item.id} data-no-break="true" className={styles.entryItem}>
+                  {(item.title || item.subtitle || item.years) && (
+                    <div className={styles.keyValueRow}>
+                      {item.title && <span className={styles.keyValueLabel}>{item.title}：</span>}
+                      <span className={styles.keyValueValue}>
+                        {item.subtitle || ''}
+                        {item.years ? ` (${formatDateRange(item.years)})` : ''}
+                      </span>
+                    </div>
+                  )}
+                  {Array.isArray(item.extraFields) &&
+                    item.extraFields.map((ef) => (
+                      <div key={ef.id} className={styles.keyValueRow}>
+                        <span className={styles.keyValueLabel}>{ef.label}：</span>
+                        <span className={styles.keyValueValue}>{ef.value}</span>
+                      </div>
+                    ))}
+                  {renderBullets(item.description)}
+                </div>
+              ))}
             </div>
-          )
-        })}
+          ) : layout === 'text' ? (
+            styledItems.map((item) => {
+              const bullets = (item.description || []).filter((b) => typeof b === 'string' && b.trim())
+              if (bullets.length === 0 && !item.title) return null
+              return (
+                <div key={item.id} data-no-break="true" className={styles.entryItem}>
+                  {item.title && item.title.trim() !== title.trim() && (
+                    <div className={styles.entryOrg}>
+                      <InlineBold text={item.title} />
+                    </div>
+                  )}
+                  {bullets.map((line, bIdx) => (
+                    <p key={bIdx} className={styles.sectionCopy}>
+                      <SafeHtml html={line.trim()} />
+                    </p>
+                  ))}
+                </div>
+              )
+            })
+          ) : layout === 'bullets' ? (
+            styledItems.map((item) => (
+              <div key={item.id} data-no-break="true" className={styles.entryItem}>
+                {item.title && item.title.trim() !== title.trim() && (
+                  <div className={styles.entryOrg}>
+                    <InlineBold text={item.title} />
+                    {item.subtitle ? ` · ${item.subtitle}` : ''}
+                  </div>
+                )}
+                {renderBullets(item.description)}
+              </div>
+            ))
+          ) : (
+            styledItems.map((item) => {
+              const dateStr = formatDateRange(item.years)
+              const rawTitle = (item.title || '').trim()
+              const effectiveTitle = rawTitle && rawTitle !== title.trim() ? rawTitle : ''
+              const hasHeader = Boolean(effectiveTitle || item.subtitle || dateStr)
+              return (
+                <div key={item.id} data-no-break="true" className={styles.entryItem}>
+                  {hasHeader && (
+                    <div className={dateStr ? styles.entryHead : `${styles.entryHead} ${styles.entryHeadNoDate}`}>
+                      {dateStr && <span className={styles.entryDate}>{dateStr}</span>}
+                      <span
+                        className={styles.entryOrg}
+                        style={override?.itemTitleFontSize ? { fontSize: `${override.itemTitleFontSize}px` } : undefined}
+                      >
+                        <InlineBold text={effectiveTitle} />
+                      </span>
+                      {item.subtitle && <span className={styles.entryRole}>{item.subtitle}</span>}
+                    </div>
+                  )}
+                  {renderBullets(item.description)}
+                </div>
+              )
+            })
+          )}
+        </div>
       </div>
     )
   }
@@ -348,22 +536,64 @@ export const ResumeAsuVariant: React.FC<ResumeAsuVariantProps> = ({
     ...(config.classNames || []),
   ].join(' ')
 
+  const rootStyleProps = {
+    style: containerStyle,
+    ...(styleContext?.themeColor ? { 'data-theme-color': styleContext.themeColor } : {}),
+  }
+
+  const renderSectionByMeta = (sec: SectionMeta, idx: number): React.ReactNode => {
+    const override = lookupSectionStyle(styleContext?.sectionStyles, sec.id, sec.key)
+    switch (sec.key) {
+      case 'personalInfo':
+        return null
+      case 'education':
+        return renderEducation(sec, education as StyledEducation[], normalizeSectionTitle(sec.displayName, '教育背景'), idx, override)
+      case 'fullTimeExperience':
+        return renderWorkExperience(sec, fullTimeExperience as StyledExperience[], normalizeSectionTitle(sec.displayName, '工作经历'), idx, override)
+      case 'workExperience':
+        return renderWorkExperience(sec, internshipItems as StyledExperience[], normalizeSectionTitle(sec.displayName, '实习经历'), idx, override)
+      case 'personalProjects':
+        return renderProjects(sec, personalProjects as StyledProject[], normalizeSectionTitle(sec.displayName, '项目经历'), 'personalProjects', idx, override)
+      case 'openSource':
+        return renderProjects(sec, openSource as StyledProject[], normalizeSectionTitle(sec.displayName, '开源经历'), 'openSource', idx, override)
+      case 'skills':
+        return renderSkills(sec, skills, normalizeSectionTitle(sec.displayName, '专业技能'), idx, override)
+      case 'awards':
+        return renderAwards(sec, awards, normalizeSectionTitle(sec.displayName, '荣誉奖项'), idx, override)
+      case 'summary':
+        return renderSummary(sec, summary, normalizeSectionTitle(sec.displayName, '自我评价'), idx, override)
+      default: {
+        const custom = customSections?.[sec.key]
+        if (custom?.items?.length) {
+          return renderCustomSection(sec, custom.items, normalizeSectionTitle(sec.displayName, sec.key), sec.key, idx, override)
+        }
+        return null
+      }
+    }
+  }
+
+  const renderSectionList = (sections: SectionMeta[]) =>
+    sections.reduce<React.ReactNode[]>((acc, sec) => {
+      const node = renderSectionByMeta(sec, acc.length)
+      if (node) {
+        acc.push(<React.Fragment key={sec.id}>{node}</React.Fragment>)
+      }
+      return acc
+    }, [])
+
   if (config.layout === 'sidebar') {
+    const sidebarKeys = new Set(['education', 'skills', 'awards'])
+    const sidebarSections = sortedSections.filter((s) => sidebarKeys.has(s.key))
+    const mainSections = sortedSections.filter((s) => s.key !== 'personalInfo' && !sidebarKeys.has(s.key))
     return (
-      <div className={containerClasses}>
+      <div className={containerClasses} {...rootStyleProps}>
         <div className={styles.layoutSidebar}>
           <div className={styles.sidebar}>
             {headerElement}
-            {renderEducation(education, '教育背景', 0)}
-            {renderSkills(skills, '专业技能', 1)}
-            {renderAwards(awards, '荣誉奖项', 2)}
+            {renderSectionList(sidebarSections)}
           </div>
           <div className={styles.sidebarContent}>
-            {fullTimeExperience?.length ? renderWorkExperience(fullTimeExperience, '工作经历', 0) : null}
-            {renderWorkExperience(internshipItems, '实习经历', 0)}
-            {renderProjects(personalProjects, '项目经历', 'personalProjects', 1)}
-            {renderProjects(openSource, '开源经历', 'openSource', 2)}
-            {renderSummary(summary, '自我评价', 3)}
+            {renderSectionList(mainSections)}
           </div>
         </div>
       </div>
@@ -371,74 +601,33 @@ export const ResumeAsuVariant: React.FC<ResumeAsuVariantProps> = ({
   }
 
   if (config.layout === 'two-column') {
+    const leftKeys = new Set(['fullTimeExperience', 'workExperience', 'personalProjects'])
+    const leftSections = sortedSections.filter(
+      (s) => leftKeys.has(s.key) || (!s.isDefault && s.key !== 'personalInfo'),
+    )
+    const rightSections = sortedSections.filter(
+      (s) => s.key !== 'personalInfo' && !leftKeys.has(s.key) && s.isDefault,
+    )
     return (
-      <div className={containerClasses}>
+      <div className={containerClasses} {...rootStyleProps}>
         {headerElement}
         <div className={styles.layoutTwoColumn}>
           <div className={styles.colLeft}>
-            {fullTimeExperience?.length ? renderWorkExperience(fullTimeExperience, '工作经历', 0) : null}
-            {renderWorkExperience(internshipItems, '实习经历', 0)}
-            {renderProjects(personalProjects, '项目经历', 'personalProjects', 1)}
+            {renderSectionList(leftSections)}
           </div>
           <div className={styles.colRight}>
-            {renderEducation(education, '教育背景', 0)}
-            {renderSkills(skills, '专业技能', 1)}
-            {renderProjects(openSource, '开源经历', 'openSource', 2)}
-            {renderAwards(awards, '荣誉奖项', 3)}
-            {renderSummary(summary, '自我评价', 4)}
+            {renderSectionList(rightSections)}
           </div>
         </div>
       </div>
     )
   }
 
-  const renderedSections = sortedSections.reduce<React.ReactNode[]>((acc, sec) => {
-    const idx = acc.length
-    let node: React.ReactNode = null
-    switch (sec.key) {
-      case 'education':
-        node = renderEducation(education, normalizeSectionTitle(sec.displayName, '教育背景'), idx)
-        break
-      case 'fullTimeExperience':
-        node = renderWorkExperience(fullTimeExperience, normalizeSectionTitle(sec.displayName, '工作经历'), idx)
-        break
-      case 'workExperience':
-        node = renderWorkExperience(internshipItems, normalizeSectionTitle(sec.displayName, '实习经历'), idx)
-        break
-      case 'personalProjects':
-        node = renderProjects(personalProjects, normalizeSectionTitle(sec.displayName, '项目经历'), 'personalProjects', idx)
-        break
-      case 'openSource':
-        node = renderProjects(openSource, normalizeSectionTitle(sec.displayName, '开源经历'), 'openSource', idx)
-        break
-      case 'skills':
-        node = renderSkills(skills, normalizeSectionTitle(sec.displayName, '专业技能'), idx)
-        break
-      case 'awards':
-        node = renderAwards(awards, normalizeSectionTitle(sec.displayName, '荣誉奖项'), idx)
-        break
-      case 'summary':
-        node = renderSummary(summary, normalizeSectionTitle(sec.displayName, '自我评价'), idx)
-        break
-      default: {
-        const custom = customSections?.[sec.key]
-        if (custom?.items?.length) {
-          node = renderCustomSection(custom.items, normalizeSectionTitle(sec.displayName, sec.key), sec.key, idx)
-        }
-        break
-      }
-    }
-    if (node) {
-      acc.push(<React.Fragment key={sec.id}>{node}</React.Fragment>)
-    }
-    return acc
-  }, [])
-
   return (
-    <div className={containerClasses}>
+    <div className={containerClasses} {...rootStyleProps}>
       {headerElement}
       <div className={styles.layoutSingleColumn}>
-        {renderedSections}
+        {renderSectionList(sortedSections)}
       </div>
     </div>
   )

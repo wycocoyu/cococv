@@ -39,7 +39,7 @@ export default function Privacy() {
           items={[
             'AI 模型服务商（如 DeepSeek、智谱、豆包）：用于简历内容的生成与分析；',
             '认证服务（BetterAuth、Google 登录）：用于账户登录与会话管理；',
-            '云存储（腾讯云 COS）：用于存储头像、照片与简历相关文件。',
+            '本地与服务端存储（浏览器 IndexedDB / localStorage 及本地持久化目录）：用于保存您的简历草稿、照片与导出文件。',
           ]}
         />
         <p>我们仅向上述服务传输实现对应功能所必需的数据，并要求其在约定范围内处理。</p>

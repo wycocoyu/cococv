@@ -146,11 +146,11 @@ const STEPS = [
   }
 ] as const
 
-// FAQ：解释费用、格式、隐私、可靠性与退款，承接页脚法务页
+// FAQ：解释免费开放、格式、隐私与可靠性，承接页脚法务页
 const FAQ_ITEMS: { q: string; a: ReactNode }[] = [
   {
     q: '这个产品收费吗？',
-    a: '基础功能可直接体验、含一定 AI 生成额度；额度用尽后可按需购买一次性积分包，具体价格见定价页。'
+    a: '核心简历编辑、全部模板与 PDF 导出功能均免费使用，且不限制导出次数；AI 对话助手支持站内直接体验，也支持配置自有 API Key。'
   },
   {
     q: '支持导入哪些简历格式？',
@@ -175,18 +175,6 @@ const FAQ_ITEMS: { q: string; a: ReactNode }[] = [
         AI 生成的文本与建议仅供参考，可能存在不准确之处，请在采用前自行核对，详见{' '}
         <Link to="/terms" className="text-blue-600 dark:text-blue-400 hover:underline">
           服务条款
-        </Link>
-        。
-      </>
-    )
-  },
-  {
-    q: '未来会收费吗？能退款吗？',
-    a: (
-      <>
-        付费积分包的计费与退款规则以定价页说明与《退款政策》为准，可先参阅{' '}
-        <Link to="/refund" className="text-blue-600 dark:text-blue-400 hover:underline">
-          退款政策
         </Link>
         。
       </>
@@ -460,7 +448,7 @@ export default function LandingPage() {
                       </div>
                       <div className="p-4">
                         <img
-                          src="https://resumecos-1327706280.cos.ap-guangzhou.myqcloud.com/contact-qr.jpg"
+                          src="/contact-wechat-qr.jpg"
                           alt="微信二维码"
                           className="w-full object-cover"
                         />
@@ -916,12 +904,6 @@ export default function LandingPage() {
               className="text-sm font-mono fresh:font-sans text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white transition-colors"
             >
               隐私政策
-            </Link>
-            <Link
-              to="/refund"
-              className="text-sm font-mono fresh:font-sans text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white transition-colors"
-            >
-              退款政策
             </Link>
             <a
               href={REPO_URL}

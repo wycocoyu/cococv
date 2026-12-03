@@ -9,6 +9,8 @@ import { stripHtmlTags } from '../utils/textUtils'
 import { useLocation, useParams } from 'react-router-dom'
 import { useResumeContext } from '@/contexts/ResumeContext'
 import { applyRequestedTemplate } from '@/data/templates'
+import { syncGlobalSettingsWithBuilder } from '../../../Builder/adapter'
+import { createCustomizableBaseSettings } from '../../../Builder/settings'
 import type {
   ResumeData,
   MenuSection,
@@ -19,7 +21,10 @@ import type {
   OpenSource,
   Award,
   CustomItem,
+  CustomSectionConfig,
+  CustomSectionLayout,
   GlobalSettings,
+  SectionStyleOverride,
 } from '../types'
 
 /** 在简历数据上对某字段做一次确定性 original→suggested 替换，返回新数据（纯函数，供单条/批量复用） */
@@ -52,6 +57,9 @@ const normalizeCustomItem = (item: Partial<CustomItem>): CustomItem => ({
   dateRange: item.dateRange || '',
   description: item.description || '',  // 富文本 HTML，保留
   visible: item.visible !== false,
+  ...(Array.isArray(item.extraFields) && item.extraFields.length > 0
+    ? { extraFields: item.extraFields }
+    : {}),
 })
 
 const createEmptyCustomItem = (): CustomItem => ({
@@ -176,7 +184,9 @@ export function useResumeData() {
             : (typeof data.summary === 'string' ? `<p>${data.summary}</p>` : prev.selfEvaluation),
           skillContent: data.skillContent || prev.skillContent,  // 加载技能内容
           menuSections: nextMenuSections || prev.menuSections,  // 加载菜单配置
-          globalSettings: data.globalSettings ? { ...prev.globalSettings, ...data.globalSettings } : prev.globalSettings,  // 加载全局设置
+          globalSettings: data.globalSettings
+            ? syncGlobalSettingsWithBuilder({ ...prev.globalSettings, ...data.globalSettings })
+            : prev.globalSettings,  // 加载并同步全局设置（兼容本地 skill 上传的样式字段）
           customData: data.customData !== undefined
             ? normalizeCustomData(data.customData)
             : prev.customData,  // 加载自定义数据
@@ -375,14 +385,61 @@ export function useResumeData() {
         },
         {}
       )
-      return { ...prev, menuSections: sections, customData: cleanedCustomData }
+      const prevConfigs = prev.globalSettings?.customSectionConfigs
+      const cleanedConfigs = prevConfigs
+        ? Object.entries(prevConfigs).reduce<Record<string, CustomSectionConfig>>(
+            (acc, [sectionId, cfg]) => {
+              if (sectionIds.has(sectionId)) acc[sectionId] = cfg
+              return acc
+            },
+            {},
+          )
+        : undefined
+      const prevStyles = prev.globalSettings?.sectionStyles
+      const cleanedStyles = prevStyles
+        ? Object.entries(prevStyles).reduce<Record<string, SectionStyleOverride>>(
+            (acc, [sectionId, style]) => {
+              if (!sectionId.startsWith('custom_') || sectionIds.has(sectionId)) {
+                acc[sectionId] = style
+              }
+              return acc
+            },
+            {},
+          )
+        : undefined
+
+      return {
+        ...prev,
+        menuSections: sections,
+        customData: cleanedCustomData,
+        ...(cleanedConfigs || cleanedStyles
+          ? {
+              globalSettings: {
+                ...prev.globalSettings,
+                ...(cleanedConfigs ? { customSectionConfigs: cleanedConfigs } : {}),
+                ...(cleanedStyles ? { sectionStyles: cleanedStyles } : {}),
+              },
+            }
+          : {}),
+      }
     })
-  }, [])
+  }, [setResumeData])
+
+  const renameSection = useCallback((id: string, title: string) => {
+    const trimmed = title.trim()
+    if (!trimmed) return
+    setResumeData((prev) => ({
+      ...prev,
+      menuSections: prev.menuSections.map((s) =>
+        s.id === id ? { ...s, title: trimmed } : s,
+      ),
+    }))
+  }, [setResumeData])
 
   const reorderSections = useCallback((sections: MenuSection[]) => {
     const updatedSections = sections.map((s, index) => ({ ...s, order: index }))
     setResumeData((prev) => ({ ...prev, menuSections: updatedSections }))
-  }, [])
+  }, [setResumeData])
 
   const toggleSectionVisibility = useCallback((id: string) => {
     setResumeData((prev) => ({
@@ -391,7 +448,7 @@ export function useResumeData() {
         s.id === id ? { ...s, enabled: !s.enabled } : s
       ),
     }))
-  }, [])
+  }, [setResumeData])
 
   // ============ 全局设置 ============
   const updateGlobalSettings = useCallback((settings: Partial<GlobalSettings>) => {
@@ -399,24 +456,98 @@ export function useResumeData() {
       ...prev,
       globalSettings: { ...prev.globalSettings, ...settings },
     }))
-  }, [])
+  }, [setResumeData])
 
-  // ============ 自定义模块 ============
-  const addCustomSection = useCallback(() => {
-    const customId = `custom_${Date.now()}`
-    const newSection: MenuSection = {
-      id: customId,
-      title: '自定义模块',
-      icon: '📝',
-      enabled: true,
-      order: resumeData.menuSections.length,
-    }
+  const updateSectionStyle = useCallback(
+    (sectionId: string, override: SectionStyleOverride | null) => {
+      setResumeData((prev) => {
+        const nextStyles = { ...(prev.globalSettings?.sectionStyles || {}) }
+        if (override === null) {
+          delete nextStyles[sectionId]
+        } else {
+          nextStyles[sectionId] = { ...(nextStyles[sectionId] || {}), ...override }
+        }
+        return {
+          ...prev,
+          globalSettings: {
+            ...prev.globalSettings,
+            sectionStyles: nextStyles,
+          },
+        }
+      })
+    },
+    [setResumeData],
+  )
+
+  const updateCustomSectionConfig = useCallback(
+    (sectionId: string, config: CustomSectionConfig) => {
+      setResumeData((prev) => ({
+        ...prev,
+        globalSettings: {
+          ...prev.globalSettings,
+          customSectionConfigs: {
+            ...(prev.globalSettings?.customSectionConfigs || {}),
+            [sectionId]: config,
+          },
+        },
+      }))
+    },
+    [setResumeData],
+  )
+
+  const applyCustomizableBaseTemplate = useCallback(() => {
     setResumeData((prev) => ({
       ...prev,
-      menuSections: [...prev.menuSections, newSection],
-      customData: { ...prev.customData, [customId]: [createEmptyCustomItem()] },
+      templateType: 'html',
+      globalSettings: {
+        ...prev.globalSettings,
+        themeColor: '#151515',
+        builderSettings: createCustomizableBaseSettings(
+          prev.globalSettings?.builderSettings,
+        ) as unknown as Record<string, unknown>,
+      },
     }))
-  }, [resumeData.menuSections.length])
+  }, [setResumeData])
+
+  // ============ 自定义模块 ============
+  const addCustomSection = useCallback(
+    (options?: { title?: string; icon?: string; layout?: CustomSectionLayout }) => {
+      const opts =
+        options && typeof options === 'object' && !('nativeEvent' in options)
+          ? options
+          : undefined
+      const customId = `custom_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`
+      setResumeData((prev) => {
+        const newSection: MenuSection = {
+          id: customId,
+          title: opts?.title?.trim() || '自定义模块',
+          icon: opts?.icon || '📝',
+          enabled: true,
+          order: prev.menuSections.length,
+        }
+        const nextConfigs = opts?.layout
+          ? {
+              ...(prev.globalSettings?.customSectionConfigs || {}),
+              [customId]: { layout: opts.layout },
+            }
+          : prev.globalSettings?.customSectionConfigs
+        return {
+          ...prev,
+          menuSections: [...prev.menuSections, newSection],
+          customData: { ...prev.customData, [customId]: [createEmptyCustomItem()] },
+          ...(nextConfigs
+            ? {
+                globalSettings: {
+                  ...prev.globalSettings,
+                  customSectionConfigs: nextConfigs,
+                },
+              }
+            : {}),
+        }
+      })
+    },
+    [setResumeData],
+  )
 
   const addCustomItem = useCallback((sectionId: string) => {
     setResumeData((prev) => {
@@ -509,10 +640,14 @@ export function useResumeData() {
     applyTextReplacements,
     // 菜单
     updateMenuSections,
+    renameSection,
     reorderSections,
     toggleSectionVisibility,
     // 设置
     updateGlobalSettings,
+    updateSectionStyle,
+    updateCustomSectionConfig,
+    applyCustomizableBaseTemplate,
     addCustomSection,
     addCustomItem,
     updateCustomItem,

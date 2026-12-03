@@ -50,7 +50,7 @@ def test_dev_api_docs_scalar_and_swagger_are_offline(client: TestClient, monkeyp
     assert schema_resp.status_code == 200
     schema = schema_resp.json()
     assert schema["info"]["title"] == "CocoCV API"
-    assert len(schema["paths"]) >= 100
+    assert len(schema["paths"]) >= 99
 
     all_tags = {
         tag

@@ -330,13 +330,17 @@ class AgentErrorEvent(StreamEvent):
         error_message: str,
         error_type: str | None = None,
         session_id: str | None = None,
+        error_code: str | None = None,
     ):
+        data: dict[str, Any] = {
+            "error_message": error_message,
+            "error_type": error_type,
+        }
+        if error_code:
+            data["error_code"] = error_code
         super().__init__(
             event_type=EventType.AGENT_ERROR,
-            data={
-                "error_message": error_message,
-                "error_type": error_type,
-            },
+            data=data,
             session_id=session_id,
         )
 

@@ -118,7 +118,7 @@ async def get_resume_data():
         return {"data": stored_data, "source": "memory"}
 
     # Fallback: 从 md 文件解析
-    resume_path = Path("app/docs/韦宇_简历.md")
+    resume_path = Path("app/docs/sample_resume.md")
     if not resume_path.exists():
         return {"data": {}, "source": "none"}
 

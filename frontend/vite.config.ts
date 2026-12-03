@@ -162,6 +162,65 @@ export default defineConfig(({ mode }) => {
   },
   worker: {
     format: 'es'
+  },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks(id: string) {
+          const normalized = id.replace(/\\/g, '/')
+          const marker = '/node_modules/'
+          const idx = normalized.lastIndexOf(marker)
+          if (idx === -1) return
+
+          const rest = normalized.slice(idx + marker.length)
+          const pkg = rest.startsWith('@')
+            ? rest.split('/').slice(0, 2).join('/')
+            : rest.split('/')[0]
+
+          if (!pkg) return
+
+          if (pkg === 'react' || pkg === 'react-dom' || pkg === 'scheduler' || pkg === 'react-router' || pkg === 'react-router-dom') {
+            return 'vendor-react'
+          }
+          if (pkg === 'lucide-react') {
+            return 'vendor-icons'
+          }
+          if (pkg === 'mermaid' && !normalized.includes('/mermaid/dist/chunks/')) {
+            return 'vendor-mermaid'
+          }
+          if (pkg === 'cytoscape') {
+            return 'vendor-cytoscape'
+          }
+          if (pkg === 'katex') {
+            return 'vendor-katex'
+          }
+          if (pkg === 'pdf-lib' || pkg.startsWith('@pdf-lib/')) {
+            return 'vendor-pdf-lib'
+          }
+          if (pkg === 'pdfjs-dist') {
+            return 'vendor-pdfjs'
+          }
+          if (pkg === 'react-syntax-highlighter' || pkg === 'highlight.js' || pkg === 'lowlight') {
+            return 'vendor-syntax'
+          }
+          if (pkg === 'refractor' || pkg === 'prismjs') {
+            return 'vendor-prism'
+          }
+          if (pkg === 'jspdf') {
+            return 'vendor-jspdf'
+          }
+          if (pkg === 'html2pdf.js' || pkg === 'html2canvas') {
+            return 'vendor-html2canvas'
+          }
+          if (pkg.startsWith('@tiptap/') || pkg.startsWith('prosemirror-')) {
+            return 'vendor-editor'
+          }
+          if (pkg === 'framer-motion' || pkg === 'motion' || pkg === 'motion-dom' || pkg === 'motion-utils') {
+            return 'vendor-motion'
+          }
+        }
+      }
+    }
   }
   }
 })

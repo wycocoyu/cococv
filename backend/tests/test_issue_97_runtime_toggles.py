@@ -44,6 +44,7 @@ def _isolated_runtime_and_guard(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
         "ADMIN_SWITCH_TOKEN",
         "ANON_AI_IMPORT_HOURLY_LIMIT",
         "ANON_AI_REWRITE_HOURLY_LIMIT",
+        "ANON_AI_AGENT_HOURLY_LIMIT",
         "AI_QUOTA_COOLDOWN_SECONDS",
         "FORCE_ANON_RATE_LIMIT_IN_TESTS",
         "LOG_MODE",
@@ -118,12 +119,13 @@ def test_runtime_features_defaults_and_env_mtime_hot_reload(
 
     assert runtime_features.get_runtime_features(env_path=env_file) == {
         "auth_enabled": False,
-        "agent_enabled": False,
+        "agent_enabled": True,
         "editor_ai_enabled": True,
     }
     assert runtime_features.get_admin_switch_token(env_path=env_file) == ""
     assert runtime_features.get_anon_ai_import_hourly_limit(env_path=env_file) == 10
     assert runtime_features.get_anon_ai_rewrite_hourly_limit(env_path=env_file) == 30
+    assert runtime_features.get_anon_ai_agent_hourly_limit(env_path=env_file) == 20
     assert runtime_features.get_ai_quota_cooldown_seconds(env_path=env_file) == 600
 
     # 写入 .env 文件后应按 mtime_ns 自动热同步
@@ -185,7 +187,7 @@ def test_features_get_and_admin_put_access_control_and_persistence(
     assert get_res.status_code == 200
     assert get_res.json() == {
         "auth_enabled": False,
-        "agent_enabled": False,
+        "agent_enabled": True,
         "editor_ai_enabled": True,
     }
 
@@ -278,10 +280,14 @@ def test_features_get_and_admin_put_access_control_and_persistence(
 # ---------------------------------------------------------------------------
 
 
-def test_agent_endpoints_blocked_by_default_and_hot_toggleable(isolated_db, monkeypatch):
+def test_agent_endpoints_enabled_by_default_and_hot_toggleable(isolated_db, monkeypatch):
     client = TestClient(app)
 
-    # 默认 AGENT_ENABLED 未设置 -> 503 AGENT_DISABLED
+    # 默认 AGENT_ENABLED 未设置 -> Issue #103 默认开启（直接放行）
+    assert client.get("/api/agent/resume/list").status_code == 200
+
+    # 显式 AGENT_ENABLED=false -> 503 AGENT_DISABLED
+    monkeypatch.setenv("AGENT_ENABLED", "false")
     for method, path in (
         ("GET", "/api/agent"),
         ("GET", "/api/agent/resume/list"),
@@ -293,10 +299,6 @@ def test_agent_endpoints_blocked_by_default_and_hot_toggleable(isolated_db, monk
         assert body["code"] == "AGENT_DISABLED"
         assert isinstance(body["detail"], str) and body["detail"]
         assert body["message"] == body["detail"]
-
-    # 显式 AGENT_ENABLED=false -> 503
-    monkeypatch.setenv("AGENT_ENABLED", "false")
-    assert client.get("/api/agent/resume/list").status_code == 503
 
     # OPTIONS 预检不拦截
     opt_resp = client.options(
@@ -408,22 +410,7 @@ def test_anonymous_score_and_pdf_quota_compatibility(
         == 401
     )
 
-    # 已登录用户恢复正常配额计数
-    ent_db = isolated_db()
-    try:
-        ent_db.add(
-            models.BetterAuthEntitlement(
-                better_auth_user_id="u_quota_1",
-                email="q@test.com",
-                name="Q",
-                role="user",
-                pdf_download_count=0,
-            )
-        )
-        ent_db.commit()
-    finally:
-        ent_db.close()
-
+    # 取消下载次数限制后，已登录用户同样保持无限下载配额
     _override_optional_user(
         AppUser(
             id="u_quota_1",
@@ -435,8 +422,9 @@ def test_anonymous_score_and_pdf_quota_compatibility(
     )
     auth_q = client.get("/api/pdf/quota")
     assert auth_q.status_code == 200
-    assert auth_q.json()["unlimited"] is False
-    assert auth_q.json()["limit"] == 10
+    assert auth_q.json()["unlimited"] is True
+    assert auth_q.json()["limit"] is None
+    assert auth_q.json()["remaining"] is None
     assert auth_q.json()["used"] == 0
 
 
@@ -842,15 +830,20 @@ def test_agent_middleware_blocks_proxy_mode_and_compile_latex_uses_transient_dat
         return {"proxied": path}
 
     proxy_client = TestClient(proxy_app)
+    r_default_ok = proxy_client.get("/api/agent/history/sessions/list")
+    assert r_default_ok.status_code == 200
+    assert upstream_called == 1
+
+    monkeypatch.setenv("AGENT_ENABLED", "false")
     r_blocked = proxy_client.get("/api/agent/history/sessions/list")
     assert r_blocked.status_code == 503
     assert r_blocked.json()["code"] == "AGENT_DISABLED"
-    assert upstream_called == 0
+    assert upstream_called == 1
 
     monkeypatch.setenv("AGENT_ENABLED", "true")
     r_ok = proxy_client.get("/api/agent/history/sessions/list")
     assert r_ok.status_code == 200
-    assert upstream_called == 1
+    assert upstream_called == 2
 
     # 2. 验证 compile_latex_to_pdf 对 data:image/... 写入 temp_dir/logos 后自动清理且不入全局缓存
     template_dir = Path(__file__).resolve().parents[2] / "latex-resume-template"

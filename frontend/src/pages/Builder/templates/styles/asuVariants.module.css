@@ -6,13 +6,16 @@
   margin: 0;
   padding: 0;
   text-align: left;
-  --blue: #2c5b95;
-  --ink: #20252b;
+  --blue: var(--asu-accent-override, #2c5b95);
+  --ink: var(--asu-text-override, #20252b);
   --muted: #5e6773;
-  --rule: #315f98;
-  font-family: "Times New Roman", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
-  font-size: 9.8pt;
-  line-height: 1.38;
+  --rule: var(--asu-accent-override, #315f98);
+  --asu-body-font: var(--asu-body-font-override, "Times New Roman", "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif);
+  --asu-heading-font: var(--asu-heading-font-override, "Microsoft YaHei", "PingFang SC", sans-serif);
+  --asu-line-height: var(--asu-line-height-override, 1.38);
+  font-family: var(--asu-body-font);
+  font-size: var(--asu-font-size-override, 9.8pt);
+  line-height: var(--asu-line-height);
   color: var(--ink);
   background-color: #ffffff;
   -webkit-print-color-adjust: exact;
@@ -40,12 +43,12 @@
 
 .candidateName {
   margin: 0 0 3px 0;
-  font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+  font-family: var(--asu-heading-font);
   font-size: 22pt;
   line-height: 1.12;
   letter-spacing: 0.04em;
   font-weight: 700;
-  color: #121417;
+  color: var(--asu-text-override, #121417);
 }
 
 .candidateTitle {
@@ -137,10 +140,10 @@
 }
 
 .sidebar .sectionTitle {
-  font-size: 11.5pt;
+  font-size: var(--section-title-size, 11.5pt);
   border-bottom: 0;
   margin-bottom: 4px;
-  color: #283d56;
+  color: var(--section-accent, var(--asu-accent-override, #283d56));
 }
 
 .sidebar .entryHead {
@@ -150,7 +153,7 @@
 
 .sidebar .entryRole {
   text-align: left;
-  color: #334b68;
+  color: var(--section-accent, var(--asu-accent-override, #334b68));
 }
 
 .sidebarContent {
@@ -179,7 +182,7 @@
 }
 
 .layoutTwoColumn .sectionTitle {
-  font-size: 12.5pt;
+  font-size: var(--section-title-size, 12.5pt);
 }
 
 .layoutTwoColumn .entryHead {
@@ -194,12 +197,13 @@
 .layoutTwoColumn .entryRole {
   grid-column: 1 / -1;
   text-align: left;
-  color: var(--blue);
+  color: var(--section-accent, var(--blue));
 }
 
 /* 章节标题 */
 .sectionBlock {
-  margin-top: 10px;
+  margin-top: var(--section-margin-top, var(--asu-section-gap-override, 10px));
+  font-family: var(--section-font, inherit);
 }
 
 .sectionTitle {
@@ -208,12 +212,12 @@
   gap: 8px;
   margin: 0 0 6px 0;
   padding: 0 0 4px 0;
-  color: var(--blue);
-  font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
-  font-size: 13.5pt;
+  color: var(--section-accent, var(--blue));
+  font-family: var(--section-font, var(--asu-heading-font));
+  font-size: var(--section-title-size, 13.5pt);
   font-weight: 700;
   line-height: 1.18;
-  border-bottom: 2px solid var(--rule);
+  border-bottom: 2px solid var(--section-rule, var(--rule));
   break-after: avoid;
 }
 
@@ -241,7 +245,7 @@
 
 /* 三列对齐条目头：[时间 | 组织/项目 | 角色] */
 .entryItem {
-  margin: 0 0 8px 0;
+  margin: 0 0 calc(8px + var(--section-item-gap, 0px)) 0;
   break-inside: avoid;
   page-break-inside: avoid;
 }
@@ -265,7 +269,7 @@
 
 .entryDate {
   color: #4f5965;
-  font-size: 8.8pt;
+  font-size: 0.898em;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -275,23 +279,23 @@
   align-items: center;
   gap: 6px;
   min-width: 0;
-  font-size: 10pt;
+  font-size: var(--section-item-title-size, 1.02em);
   font-weight: 700;
-  color: #1d2630;
+  color: var(--section-text, var(--ink));
 }
 
 .entryRole {
   text-align: right;
-  font-size: 9.2pt;
+  font-size: 0.939em;
   font-weight: 600;
   color: #293846;
 }
 
 .entryOverview {
   margin: 2px 0 3px;
-  font-size: 9.2pt;
-  line-height: 1.36;
-  color: #293846;
+  font-size: var(--section-body-size, 0.939em);
+  line-height: var(--asu-line-height);
+  color: var(--section-text, #293846);
 }
 
 .bulletList {
@@ -302,9 +306,9 @@
 
 .bulletItem {
   margin: 2px 0;
-  font-size: 9.4pt;
-  line-height: 1.36;
-  color: #20252b;
+  font-size: var(--section-body-size, 0.959em);
+  line-height: var(--asu-line-height);
+  color: var(--section-text, var(--ink));
 }
 
 .bulletItem.nested {
@@ -314,8 +318,9 @@
 
 .sectionCopy {
   margin: 4px 0;
-  font-size: 9.4pt;
-  line-height: 1.38;
+  font-size: var(--section-body-size, 0.959em);
+  line-height: var(--asu-line-height);
+  color: var(--section-text, var(--ink));
 }
 
 /* 01: 经典蓝线 */
@@ -339,7 +344,7 @@
 .variantBand .sectionMain {
   min-width: 96px;
   padding: 4px 10px;
-  background: var(--blue);
+  background: var(--section-accent, var(--blue));
   color: #ffffff;
 }
 
@@ -368,7 +373,7 @@
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: var(--blue);
+  background: var(--section-accent, var(--blue));
   box-shadow: 0 0 0 3px #e7edf3;
 }
 
@@ -379,14 +384,14 @@
 .variantTimeline .entryRole {
   grid-column: 2;
   text-align: left;
-  color: var(--blue);
+  color: var(--section-accent, var(--blue));
 }
 
 /* 04: 深蓝通栏顶幅 */
 .variantTopBanner .topBanner {
-  background: #243b5a;
+  background: var(--asu-accent-override, #243b5a);
   color: #ffffff;
-  border-bottom: 6px solid #8db4dc;
+  border-bottom: 6px solid var(--asu-accent-light, #8db4dc);
   padding: 14px 16px;
   margin-bottom: 12px;
 }
@@ -407,36 +412,36 @@
 
 /* 05, 11: 灰调稳重 */
 .variantGray .headerBlock {
-  border-bottom: 1px solid #7a858f;
+  border-bottom: 1px solid var(--asu-accent-override, #7a858f);
 }
 
 .variantGray .sectionTitle {
-  color: #303841;
-  border-color: #818a94;
+  color: var(--section-accent, var(--asu-accent-override, #303841));
+  border-color: var(--section-rule, var(--asu-accent-override, #818a94));
 }
 
 /* 06, 09, 13, 17: 纯黑硬核（标题前小方块） */
 .variantBlack {
-  --blue: #14171a;
-  --rule: #14171a;
+  --blue: var(--asu-accent-override, #14171a);
+  --rule: var(--asu-accent-override, #14171a);
 }
 
 .variantBlack .sectionTitle {
-  color: #14171a;
-  border-bottom: 2.5px solid #14171a;
+  color: var(--section-accent, var(--blue));
+  border-bottom: 2.5px solid var(--section-rule, var(--rule));
 }
 
 .variantBlack .sectionTitle::before {
   content: "";
   width: 6px;
   height: 15px;
-  background: #14171a;
+  background: var(--section-accent, var(--blue));
   display: inline-block;
   flex-shrink: 0;
 }
 
 .variantBlack .sidebar {
-  border-top-color: #14171a;
+  border-top-color: var(--blue);
 }
 
 /* 07: 右侧蓝轨 + 左侧标题竖条 */
@@ -450,9 +455,9 @@
 }
 
 .variantRightRail .sectionTitle {
-  border-left: 8px solid var(--blue);
+  border-left: 8px solid var(--section-accent, var(--blue));
   padding-left: 9px;
-  border-bottom: 1px solid #9eabb8;
+  border-bottom: 1px solid var(--section-rule, #9eabb8);
 }
 
 /* 09: 卡片分区 */
@@ -481,7 +486,7 @@
 
 /* 10: 丝带双色标签 */
 .variantRibbon .candidateName {
-  color: #2c5b95;
+  color: var(--asu-accent-override, #2c5b95);
 }
 
 .variantRibbon .sectionTitle {
@@ -494,7 +499,7 @@
 .variantRibbon .sectionMain {
   min-width: 112px;
   padding: 4px 12px;
-  background: #315f98;
+  background: var(--section-accent, var(--asu-accent-override, #315f98));
   color: #ffffff;
   clip-path: polygon(0 0, 100% 0, 94% 100%, 0 100%);
 }
@@ -506,16 +511,16 @@
 /* 11, 17: 衬线与分割头 */
 .variantSerif .candidateName,
 .variantSerif .sectionTitle {
-  font-family: Georgia, "Times New Roman", "Songti SC", "Microsoft YaHei", serif;
+  font-family: var(--section-font, var(--asu-heading-font-override, Georgia, "Times New Roman", "Songti SC", "Microsoft YaHei", serif));
 }
 
 .variantSerif .sectionTitle {
-  color: #33414e;
-  border-bottom: 1px solid #33414e;
+  color: var(--section-accent, var(--asu-accent-override, #33414e));
+  border-bottom: 1px solid var(--section-rule, var(--asu-accent-override, #33414e));
 }
 
 .variantSplit .headerBlock {
-  border-bottom: 1px solid #263746;
+  border-bottom: 1px solid var(--asu-accent-override, #263746);
 }
 
 /* 12: 居中作品集（两侧横线扩展标题） */
@@ -546,7 +551,7 @@
   content: "";
   height: 1px;
   flex: 1;
-  background: #9daab6;
+  background: var(--section-rule, var(--asu-accent-override, #9daab6));
 }
 
 /* 03/10 英文 / 虚线分隔 */
@@ -557,12 +562,12 @@
 
 /* 15, 18: 现代序号主题色 */
 .variantModern .headerBlock {
-  border-bottom: 8px solid #e8eef4;
+  border-bottom: 8px solid var(--asu-accent-light, #e8eef4);
 }
 
 .variantModern .sectionTitle {
-  color: #1e6792;
-  border-bottom: 1px solid #77a8c2;
+  color: var(--section-accent, var(--asu-accent-override, #1e6792));
+  border-bottom: 1px solid var(--section-rule, var(--asu-accent-override, #77a8c2));
 }
 
 .variantBand.variantModern .sectionTitle {
@@ -575,12 +580,66 @@
 
 /* 17: 学术双页顶部粗线 */
 .variantAcademic {
-  border-top: 10px solid #17191b;
+  border-top: 10px solid var(--asu-accent-override, #17191b);
   padding-top: 8px;
 }
 
 .variantAcademic .sectionEn {
-  color: #17191b;
+  color: var(--section-accent, var(--asu-accent-override, #17191b));
+}
+
+/* 单模块视觉风格覆盖 */
+.sectionStyleCard {
+  padding: 8px 10px;
+  background: #f7f9fb;
+  border: 1px solid #d6dee7;
+  border-radius: 6px;
+}
+
+.sectionStyleMinimal .sectionTitle {
+  border-bottom-width: 1px;
+  font-size: var(--section-title-size, 12pt);
+}
+
+.sectionStyleCompact {
+  margin-top: var(--section-margin-top, 5px);
+}
+
+.sectionStyleCompact .entryItem {
+  margin-bottom: 4px;
+}
+
+.sectionStyleTimeline .sectionEntries {
+  margin-left: 4px;
+  padding-left: 12px;
+  border-left: 2px solid var(--section-rule, var(--rule));
+}
+
+.keyValueGrid {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 4px 0;
+}
+
+.keyValueRow {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: var(--section-body-size, 0.959em);
+  line-height: var(--asu-line-height);
+  color: var(--section-text, var(--ink));
+}
+
+.keyValueLabel {
+  font-weight: 700;
+  color: var(--section-accent, var(--blue));
+  flex-shrink: 0;
+}
+
+.keyValueValue {
+  flex: 1;
+  min-width: 0;
 }
 
 /* 紧凑 & 超高密度 */

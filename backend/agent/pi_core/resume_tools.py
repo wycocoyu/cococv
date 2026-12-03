@@ -21,6 +21,7 @@ async def execute_resume_tool_native(
     *,
     session_id: Optional[str] = None,
     user_id: Optional[str] = None,
+    owner_key: Optional[str] = None,
     store_structured: Optional[Callable[[str, str, Any], None]] = None,
     mark_pending_approval: Optional[Callable[[], None]] = None,
     progress_sink: Optional[Callable[[Any], None]] = None,
@@ -62,6 +63,7 @@ async def execute_resume_tool_native(
             user_id=getattr(tool, "user_id", None) or user_id,
             tool_name=name,
             args=args,
+            owner_key=owner_key,
         )
         payload = {
             "approval_id": approval_id,
@@ -108,10 +110,15 @@ async def execute_resume_tool_native(
     try:
         result = await tools.execute(name=name, tool_input=args)
     except Exception as exc:
-        logger.exception(
-            f"Resume tool execution failed for {name} (call_id={call_id})"
+        from backend.services.ai_guard import redact_secrets
+
+        tool_key = getattr(getattr(tool, "llm", None), "api_key", None)
+        extra = (str(tool_key),) if isinstance(tool_key, str) and tool_key else ()
+        safe_exc = redact_secrets(str(exc), extra)
+        logger.error(
+            f"Resume tool execution failed for {name} (call_id={call_id}): {safe_exc}"
         )
-        return f"⚠️ Tool '{name}' encountered a problem: {exc}"
+        return f"⚠️ Tool '{name}' encountered a problem: {safe_exc}"
     finally:
         if progress_token is not None:
             tool.clear_progress_callback(progress_token)
@@ -182,6 +189,7 @@ def inject_resume_tool_context(
     session_id: Optional[str],
     user_id: Optional[str],
     shared_state: Optional[AgentSharedState],
+    llm: Optional[Any] = None,
 ) -> None:
     """Attach session-scoped context to tools that declare the matching fields."""
 
@@ -192,3 +200,5 @@ def inject_resume_tool_context(
             tool.shared_state = shared_state
         if hasattr(tool, "user_id"):
             tool.user_id = user_id
+        if llm is not None and hasattr(tool, "llm"):
+            tool.llm = llm

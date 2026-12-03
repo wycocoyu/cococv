@@ -1,25 +1,38 @@
 """
-用户照片上传路由
-- POST /api/photos/upload  上传用户照片到 COS
+用户照片上传路由（纯本地非 Git 持久化目录版）
+- POST /api/photos/upload                  上传用户照片到本地 data/uploads/photos/
+- GET  /api/photos/list                    列出当前用户已上传照片
+- GET  /api/photos/file/{account}/{name}   读取本地已上传照片
 """
+from __future__ import annotations
+
+import hashlib
+import mimetypes
 import os
 import re
-import hashlib
-from fastapi import APIRouter, UploadFile, File, HTTPException, Depends
+import tempfile
+from datetime import datetime, timezone
+from pathlib import Path
+
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
+from fastapi.responses import FileResponse
 from starlette.concurrency import run_in_threadpool
 
 from middleware.auth import get_current_user
 
 router = APIRouter(prefix="/api", tags=["Photos"])
 
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+_DEFAULT_UPLOAD_DIR = _REPO_ROOT / "data" / "uploads" / "photos"
+LOCAL_PHOTO_UPLOAD_DIR = _DEFAULT_UPLOAD_DIR
 
-def _import_cos_base_url() -> str:
-    """复用 company_logos 的 COS_BASE_URL"""
-    try:
-        import backend.company_logos as m
-    except ModuleNotFoundError:
-        import company_logos as m
-    return m.COS_BASE_URL
+
+def get_photo_upload_dir() -> Path:
+    """Resolve user photo upload root (allows env override or monkeypatching LOCAL_PHOTO_UPLOAD_DIR)."""
+    env_dir = (os.getenv("LOCAL_PHOTO_UPLOAD_DIR") or "").strip()
+    if env_dir and LOCAL_PHOTO_UPLOAD_DIR == _DEFAULT_UPLOAD_DIR:
+        return Path(env_dir)
+    return Path(LOCAL_PHOTO_UPLOAD_DIR)
 
 
 def _sanitize_account_name(account: str) -> str:
@@ -27,15 +40,51 @@ def _sanitize_account_name(account: str) -> str:
     if not account:
         return "unknown"
     lowered = account.strip().lower()
-    # 保留常见用户名字符，其他字符替换为下划线，避免路径问题
     return re.sub(r"[^a-z0-9._-]+", "_", lowered).strip("._-") or "unknown"
 
 
-def _build_photo_key(safe_account: str, content: bytes, ext: str) -> str:
-    """内容寻址存储 key：同一张照片（字节完全相同）恒映射到同一个 COS 对象，
-    天然去重——重复上传不再累积新对象，减轻 COS 负担。"""
+def _is_safe_segment(seg: str) -> bool:
+    if not seg or seg in (".", ".."):
+        return False
+    if "/" in seg or "\\" in seg or ".." in seg or "\x00" in seg:
+        return False
+    return True
+
+
+def _build_photo_key(safe_account: str, content: bytes, ext: str) -> tuple[str, str]:
+    """内容寻址存储 key 与文件名：同一张照片（字节完全相同）恒映射到同一个文件。"""
     digest = hashlib.sha256(content).hexdigest()[:32]
-    return f"users/{safe_account}/photos/{digest}{ext}"
+    filename = f"{digest}{ext}"
+    return f"users/{safe_account}/photos/{filename}", filename
+
+
+def _atomic_write_bytes(target_path: Path, content: bytes) -> None:
+    target_path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp_name = tempfile.mkstemp(prefix=".photo_", suffix=".tmp", dir=str(target_path.parent))
+    tmp_path = Path(tmp_name)
+    try:
+        with os.fdopen(fd, "wb") as fh:
+            fh.write(content)
+            fh.flush()
+        os.replace(tmp_path, target_path)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
+
+
+@router.get("/photos/file/{account}/{filename}")
+async def get_photo_file(account: str, filename: str):
+    """读取用户上传到本地目录的照片文件（严格限制在 LOCAL_PHOTO_UPLOAD_DIR 内）。"""
+    if not _is_safe_segment(account) or not _is_safe_segment(filename):
+        raise HTTPException(status_code=400, detail="无效的文件路径")
+
+    base_dir = get_photo_upload_dir().resolve()
+    candidate = (base_dir / account / filename).resolve()
+    if not candidate.is_relative_to(base_dir) or not candidate.is_file():
+        raise HTTPException(status_code=404, detail="照片不存在")
+
+    media_type = mimetypes.guess_type(str(candidate))[0] or "application/octet-stream"
+    return FileResponse(candidate, media_type=media_type)
 
 
 @router.post("/photos/upload")
@@ -44,20 +93,18 @@ async def upload_photo(
     current_user=Depends(get_current_user),
 ):
     """
-    上传用户照片到 COS
+    上传用户照片到本地目录（data/uploads/photos/<account>/<sha256>.<ext>）
     - 仅登录用户可用
     - 支持 png/jpg/jpeg/webp
     - 最大 2MB
-    - 存储路径: users/<account>/photos/<uuid>.<ext>
     """
     if not file.filename:
         raise HTTPException(status_code=400, detail="缺少文件名")
 
-    # 校验格式
-    allowed_ext = {'.png', '.jpg', '.jpeg', '.webp'}
+    allowed_ext = {".png", ".jpg", ".jpeg", ".webp"}
     ext = os.path.splitext(file.filename)[1].lower()
     if ext not in allowed_ext:
-        raise HTTPException(status_code=400, detail=f"不支持的格式 {ext}，仅支持 {', '.join(allowed_ext)}")
+        raise HTTPException(status_code=400, detail=f"不支持的格式 {ext}，仅支持 {', '.join(sorted(allowed_ext))}")
 
     content = await file.read()
     max_size = 2 * 1024 * 1024  # 2MB
@@ -65,53 +112,35 @@ async def upload_photo(
         raise HTTPException(status_code=400, detail="文件过大，最大 2MB")
 
     try:
-        secret_id = os.getenv('COS_SECRET_ID', '')
-        secret_key = os.getenv('COS_SECRET_KEY', '')
-        region = os.getenv('COS_REGION', 'ap-guangzhou')
-        bucket = os.getenv('COS_BUCKET', 'resumecos-1327706280')
-
-        if not secret_id or not secret_key:
-            raise HTTPException(status_code=503, detail="COS 凭证未配置")
-
-        # 以数据库 username 创建目录；文件名用内容哈希实现去重复用
-        account = getattr(current_user, 'username', '') or getattr(current_user, 'email', '') or str(getattr(current_user, 'id', ''))
+        account = (
+            getattr(current_user, "username", "")
+            or getattr(current_user, "email", "")
+            or str(getattr(current_user, "id", ""))
+        )
         safe_account = _sanitize_account_name(account)
-        cos_key = _build_photo_key(safe_account, content, ext)
+        photo_key, filename = _build_photo_key(safe_account, content, ext)
+        upload_root = get_photo_upload_dir()
 
-        def _upload_sync() -> bool:
-            from qcloud_cos import CosConfig, CosS3Client
-
-            config = CosConfig(Region=region, SecretId=secret_id, SecretKey=secret_key)
-            client = CosS3Client(config)
-            reused_flag = False
-            try:
-                reused_flag = bool(client.object_exists(Bucket=bucket, Key=cos_key))
-            except Exception:
-                reused_flag = False
+        def _save_sync() -> bool:
+            target_path = (upload_root / safe_account / filename).resolve()
+            if not target_path.is_relative_to(upload_root.resolve()):
+                raise HTTPException(status_code=400, detail="无效的存储路径")
+            reused_flag = target_path.is_file()
             if not reused_flag:
-                client.put_object(
-                    Bucket=bucket,
-                    Body=content,
-                    Key=cos_key,
-                    ContentType=file.content_type or 'image/png',
-                )
+                _atomic_write_bytes(target_path, content)
             return reused_flag
 
-        reused = await run_in_threadpool(_upload_sync)
-
-        import urllib.parse
-        cos_base = _import_cos_base_url()
-        url = f"{cos_base}/{urllib.parse.quote(cos_key, safe='/')}"
+        reused = await run_in_threadpool(_save_sync)
+        url = f"/api/photos/file/{safe_account}/{filename}"
 
         return {
             "success": True,
             "reused": reused,
             "photo": {
                 "url": url,
-                "key": cos_key,
-            }
+                "key": photo_key,
+            },
         }
-
     except HTTPException:
         raise
     except Exception as e:
@@ -120,46 +149,42 @@ async def upload_photo(
 
 @router.get("/photos/list")
 async def list_photos(current_user=Depends(get_current_user)):
-    """列出当前用户已上传的照片（COS users/<account>/photos/ 前缀），供前端复用选择。"""
+    """列出当前用户已上传到本地目录的照片，供前端复用选择。"""
     try:
-        secret_id = os.getenv('COS_SECRET_ID', '')
-        secret_key = os.getenv('COS_SECRET_KEY', '')
-        region = os.getenv('COS_REGION', 'ap-guangzhou')
-        bucket = os.getenv('COS_BUCKET', 'resumecos-1327706280')
-
-        if not secret_id or not secret_key:
-            raise HTTPException(status_code=503, detail="COS 凭证未配置")
-
-        account = getattr(current_user, 'username', '') or getattr(current_user, 'email', '') or str(getattr(current_user, 'id', ''))
+        account = (
+            getattr(current_user, "username", "")
+            or getattr(current_user, "email", "")
+            or str(getattr(current_user, "id", ""))
+        )
         safe_account = _sanitize_account_name(account)
-        prefix = f"users/{safe_account}/photos/"
+        upload_root = get_photo_upload_dir()
+        user_dir = upload_root / safe_account
 
-        def _list_sync():
-            from qcloud_cos import CosConfig, CosS3Client
+        def _list_sync() -> list[dict]:
+            if not user_dir.is_dir():
+                return []
+            items: list[tuple[float, dict]] = []
+            allowed_ext = {".png", ".jpg", ".jpeg", ".webp"}
+            for p in user_dir.iterdir():
+                if not p.is_file() or p.name.startswith(".") or p.suffix.lower() not in allowed_ext:
+                    continue
+                stat = p.stat()
+                last_mod = datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc).isoformat()
+                items.append(
+                    (
+                        stat.st_mtime,
+                        {
+                            "url": f"/api/photos/file/{safe_account}/{p.name}",
+                            "key": f"users/{safe_account}/photos/{p.name}",
+                            "lastModified": last_mod,
+                        },
+                    )
+                )
+            items.sort(key=lambda pair: pair[0], reverse=True)
+            return [item for _, item in items]
 
-            config = CosConfig(Region=region, SecretId=secret_id, SecretKey=secret_key)
-            client = CosS3Client(config)
-            return client.list_objects(Bucket=bucket, Prefix=prefix, MaxKeys=100)
-
-        resp = await run_in_threadpool(_list_sync)
-
-        import urllib.parse
-        cos_base = _import_cos_base_url()
-        photos = []
-        for obj in resp.get('Contents', []) or []:
-            key = obj.get('Key')
-            if not key or key.endswith('/'):
-                continue
-            photos.append({
-                "url": f"{cos_base}/{urllib.parse.quote(key, safe='/')}",
-                "key": key,
-                "lastModified": obj.get('LastModified') or '',
-            })
-
-        # 新上传的排前面
-        photos.sort(key=lambda p: p.get('lastModified') or '', reverse=True)
+        photos = await run_in_threadpool(_list_sync)
         return {"success": True, "photos": photos}
-
     except HTTPException:
         raise
     except Exception as e:
