@@ -1,0 +1,102 @@
+{
+  "section_order": [
+    "education",
+    "workExperience",
+    "internships",
+    "projects",
+    "opensource",
+    "skills"
+  ],
+  "resume": {
+    "name": "李同学（AI Agent 示例）",
+    "objective": "AI Agent / 全栈开发工程师",
+    "blog": "https://github.com/wycocoyu",
+    "contact": {
+      "phone": "139-****-0000",
+      "email": "demo@cococv.cn",
+      "location": "上海"
+    },
+    "globalSettings": {
+      "baseFontSize": 10,
+      "pageMargin": "compact",
+      "lineSpacing": 1.0,
+      "experienceListType": "none",
+      "projectLinkDisplay": "icon",
+      "openSourceRepoDisplay": "inline",
+      "openSourceRepoLabel": "GitHub",
+      "fieldLabelModes": {
+        "blog": "icon"
+      }
+    },
+    "sectionTitles": {
+      "education": "教育背景",
+      "workExperience": "工作经历",
+      "internships": "实习经历",
+      "projects": "代表项目",
+      "openSource": "开源贡献与 PR",
+      "skills": "技术栈"
+    },
+    "education": [
+      {
+        "school": "北京大学",
+        "major": "软件工程",
+        "degree": "硕士",
+        "date": "2020.09 - 2023.06",
+        "logo": "北京大学"
+      }
+    ],
+    "workExperience": [
+      {
+        "title": "阿里巴巴",
+        "subtitle": "智能引擎事业部 · 全栈工程师",
+        "date": "2023.07 - 至今",
+        "logo": "alibaba",
+        "highlights": [
+          "<ul><li><strong>企业级 Agent 编排工作台：</strong>主导 React 18 + FastAPI 流式对话工作区建设，设计 <strong>SSE 增量工具调用协议与局部状态回滚</strong>，显著缩短首字响应等待时间。</li><li><strong>Hybrid RAG 检索增强管线：</strong>构建 BM25 + 向量双路召回与 Cross-Encoder 重排链路，结合引用原文溯源校验，大幅提升企业知识库问答准确率。</li><li><strong>多模型路由与成本治理：</strong>引入语义意图分级路由与 KV-Cache 前缀复用策略，在保证复杂推理质量的前提下有效降低算力开销。</li></ul>"
+        ]
+      }
+    ],
+    "internships": [
+      {
+        "title": "小红书",
+        "subtitle": "社区技术部 · 全栈开发实习生",
+        "date": "2022.06 - 2022.10",
+        "logo": "xiaohongshu",
+        "highlights": [
+          "<ul><li><strong>富文本编辑器与异步上传重构：</strong>基于 TypeScript 重构图文混排编辑器分片上传与断点续传队列，显著提升弱网环境下的发布稳定性。</li></ul>"
+        ]
+      }
+    ],
+    "projects": [
+      {
+        "name": "CocoCV 智能简历与 LaTeX 高清排版引擎",
+        "role": "核心作者",
+        "date": "2025.01 - 至今",
+        "link": "https://github.com/wycocoyu/cococv",
+        "highlights": [
+          "<strong>进程内单协程 Agent 引擎：</strong>基于 FastAPI 实现对话生成、ATS 诊断与 JSON 增量 Patch 工具链，实时联动右侧 XeLaTeX PDF 编译预览。",
+          "<strong>中文字体 /ToUnicode CMap 修复：</strong>内置 PyMuPDF + 纯标准库双层增量 CMap 注入，彻底解决 XeLaTeX 导出中文 PDF 复制乱码与 ATS 解析失败问题。"
+        ]
+      }
+    ],
+    "openSource": [
+      {
+        "name": "oceanbase/powercontext & agegr/pi-web",
+        "role": "Contributor",
+        "date": "2025.01 - 至今",
+        "repo": "https://github.com/oceanbase/powercontext/pull/2876",
+        "description": "<ul><li><strong>Antigravity 宿主插件支持（<a href='https://github.com/oceanbase/powercontext/pull/2876'>PR #2876</a>）：</strong>为 PowerContext 接入 Antigravity (AGY) 宿主插件适配，打通跨端上下文同步。</li><li><strong>Subagent 上下文追加加载修复（<a href='https://github.com/agegr/pi-web/pull/1896'>PR #1896</a>）：</strong>修复子 Agent 加载项目上下文文件时覆盖已有指令的问题。</li></ul>"
+      }
+    ],
+    "skills": [
+      {
+        "category": "AI 与 Agent",
+        "details": "精通 <strong>LLM Agent 编排、Function Calling、Hybrid RAG</strong>、Prompt 评测与流式 SSE 协议"
+      },
+      {
+        "category": "全栈工程",
+        "details": "精通 <strong>Python (FastAPI / SQLAlchemy)</strong> 与 <strong>TypeScript (React 18 / Next.js)</strong>，熟悉 PostgreSQL / Redis / Docker"
+      }
+    ]
+  }
+}

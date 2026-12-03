@@ -72,6 +72,35 @@
 </tr>
 </table>
 
+## 📄 LaTeX 高清模板实拍与示例简历（强推）
+
+> 服务端 **XeLaTeX + CTeX** 引擎原生编译，自动嵌入学校 / 大厂 Logo、顶部与项目 **GitHub 图标（`\faGithub`）**、可点击开源仓库与 **PR 链接**，并内置中文字体 `/ToUnicode` CMap，导出 PDF 可直接复制检索、100% 兼容 ATS 解析。
+
+<table>
+<tr>
+<td width="33.3%" align="center" valign="top">
+  <b>1. 后端开发实习生（校招示例）</b><br/>
+  <sub>清华大学 · 字节跳动 & 腾讯实习 · TinyKV · <code>oceanbase/powercontext</code> PR</sub><br/><br/>
+  <a href="docs/readme/latex-example-backend.png"><img src="docs/readme/latex-example-backend.png" alt="后端开发实习生 LaTeX 示例简历" /></a><br/>
+  <sub><a href="docs/readme/examples/backend-intern.json">示例 JSON</a></sub>
+</td>
+<td width="33.3%" align="center" valign="top">
+  <b>2. AI Agent / 全栈工程师（示例）</b><br/>
+  <sub>北京大学 · 阿里巴巴 & 小红书 · CocoCV · <code>powercontext</code> / <code>pi-web</code> PR</sub><br/><br/>
+  <a href="docs/readme/latex-example-ai-agent.png"><img src="docs/readme/latex-example-ai-agent.png" alt="AI Agent 全栈工程师 LaTeX 示例简历" /></a><br/>
+  <sub><a href="docs/readme/examples/ai-agent-fullstack.json">示例 JSON</a></sub>
+</td>
+<td width="33.3%" align="center" valign="top">
+  <b>3. 前端 / 跨端开发实习生（示例）</b><br/>
+  <sub>哈尔滨工业大学 · 美团 & 蚂蚁集团 · 协同白板 · <code>agy-context-dashboard</code> PR</sub><br/><br/>
+  <a href="docs/readme/latex-example-frontend.png"><img src="docs/readme/latex-example-frontend.png" alt="前端开发实习生 LaTeX 示例简历" /></a><br/>
+  <sub><a href="docs/readme/examples/frontend-intern.json">示例 JSON</a></sub>
+</td>
+</tr>
+</table>
+
+> 💡 **亮点说明**：三份脱敏示例均由 CocoCV LaTeX 引擎一页纸直出——**实习/工作经历**自带公司 Logo，**项目与开源板块**自动挂载 GitHub 图标、仓库 URL 与可点击 `PR #xxxx` 链接，在 [**cococv.cn**](https://cococv.cn) 可直接可视化勾选调整。
+
 ## 🤖 AI Agent / Skills 本地使用（免登录 · 零 LaTeX 依赖）
 
 不想打开网页填表，也可以直接把 **CocoCV Skill** 装进你的 **Codex、Claude Code** 或其他 AI 编程助手里。全程在本地运行，**无需预先登录账号、无需本地安装 XeLaTeX**（仅需 Python 3.10+），就能对话生成简历并导出 `.html`、`.png` 预览图或 `.pdf`。
