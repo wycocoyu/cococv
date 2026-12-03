@@ -17,6 +17,7 @@ from backend.cli.errors import CLIError, emit_json
 from backend.cli.schema import load_and_validate_resume_file
 from backend.html_generator import generate_html_resume
 from backend.latex_generator import (
+    _convert_webp_to_xelatex_bytes,
     _detect_xelatex_image_ext,
     compile_latex_to_pdf,
     json_to_latex,
@@ -58,15 +59,19 @@ def _resolve_cli_photo(
         if ";base64," not in photo:
             warnings.append("头像 data URI 非 base64 编码，已自动跳过")
             return None, None
-        _, b64_part = photo.split(";base64,", 1)
+        header, b64_part = photo.split(",", 1)
         try:
             raw_bytes = base64.b64decode(b64_part, validate=False)
         except (binascii.Error, ValueError):
             warnings.append("头像 base64 解码失败，已自动跳过")
             return None, None
         ext = _detect_xelatex_image_ext(raw_bytes)
+        if not ext and header.strip().lower() == "data:image/webp;base64":
+            converted = _convert_webp_to_xelatex_bytes(raw_bytes)
+            if converted is not None:
+                ext, raw_bytes = converted
         if not ext:
-            warnings.append("头像 data URI 图片格式不受 XeLaTeX 支持（仅支持 PNG/JPEG/PDF），已自动跳过")
+            warnings.append("头像 data URI 图片格式不受 XeLaTeX 支持（仅支持 PNG/JPEG/PDF/WebP），已自动跳过")
             return None, None
         return "__cli_local_photo__", (ext, raw_bytes)
 
@@ -96,12 +101,96 @@ def _resolve_cli_photo(
 
     ext = _detect_xelatex_image_ext(raw_bytes)
     if not ext:
+        converted = _convert_webp_to_xelatex_bytes(raw_bytes)
+        if converted is not None:
+            ext, raw_bytes = converted
+    if not ext:
         warnings.append(
-            f"本地头像文件格式不受 XeLaTeX 支持（仅支持 PNG/JPEG/PDF），已自动跳过: {photo}"
+            f"本地头像文件格式不受 XeLaTeX 支持（仅支持 PNG/JPEG/PDF/WebP），已自动跳过: {photo}"
         )
         return None, None
 
     return "__cli_local_photo__", (ext, raw_bytes)
+
+
+def _resolve_existing_local_image(raw_path: str, input_file: Path) -> Path | None:
+    candidate = Path(raw_path)
+    if candidate.is_absolute():
+        return candidate if candidate.is_file() else None
+    cwd_candidate = Path.cwd() / candidate
+    if cwd_candidate.is_file():
+        return cwd_candidate
+    rel_candidate = input_file.resolve().parent / candidate
+    if rel_candidate.is_file():
+        return rel_candidate
+    return None
+
+
+def _to_xelatex_logo_bytes(raw_bytes: bytes, *, force_png: bool) -> tuple[str, bytes] | None:
+    ext = _detect_xelatex_image_ext(raw_bytes)
+    if not ext:
+        converted = _convert_webp_to_xelatex_bytes(raw_bytes)
+        if converted is not None:
+            ext, raw_bytes = converted
+    if not ext:
+        return None
+    if force_png and ext != ".png":
+        if ext == ".pdf":
+            return None
+        try:
+            from io import BytesIO
+            from PIL import Image, ImageOps
+
+            with Image.open(BytesIO(raw_bytes)) as opened:
+                img = ImageOps.exif_transpose(opened)
+                buf = BytesIO()
+                img.convert("RGBA").save(buf, format="PNG", optimize=True)
+                return ".png", buf.getvalue()
+        except Exception:
+            return None
+    return ext, raw_bytes
+
+
+def _resolve_cli_custom_logos(
+    backend_data: dict[str, Any],
+    *,
+    input_file: Path,
+    warnings: list[str],
+) -> tuple[dict[str, tuple[str, bytes]], set[str]]:
+    """Resolve user-provided local logo file paths at CLI boundary without touching COS."""
+    custom_logos: dict[str, tuple[str, bytes]] = {}
+    custom_school_keys: set[str] = set()
+
+    for section_key, is_school in (("education", True), ("internships", False), ("workExperience", False)):
+        items = backend_data.get(section_key)
+        if not isinstance(items, list):
+            continue
+        for item in items:
+            if not isinstance(item, dict):
+                continue
+            raw_logo = item.get("logo")
+            if not isinstance(raw_logo, str) or not raw_logo.strip():
+                continue
+            logo_val = raw_logo.strip()
+            if logo_val.startswith(("http://", "https://", "data:")):
+                continue
+            local_file = _resolve_existing_local_image(logo_val, input_file)
+            if local_file is None:
+                continue
+            try:
+                raw_bytes = local_file.read_bytes()
+            except OSError as exc:
+                warnings.append(f"无法读取本地 Logo 文件 ({logo_val}): {exc}")
+                continue
+            converted = _to_xelatex_logo_bytes(raw_bytes, force_png=not is_school)
+            if converted is None:
+                warnings.append(f"本地 Logo 格式不受 XeLaTeX 支持，已自动跳过: {logo_val}")
+                continue
+            custom_logos[logo_val] = converted
+            if is_school:
+                custom_school_keys.add(logo_val)
+
+    return custom_logos, custom_school_keys
 
 
 def _atomic_write_bytes(output: Path, raw_bytes: bytes, *, prefix: str = ".resume_agent_out_") -> None:
@@ -238,7 +327,7 @@ def register_render_command(app: typer.Typer, get_output_context: Any) -> None:
         online: bool = typer.Option(
             False,
             "--online",
-            help="Allow remote COS/HTTP downloads for logos and HTTP avatars (default: strictly offline).",
+            help="Allow remote HTTP downloads for external logos and avatars (default: strictly offline).",
         ),
         force: bool = typer.Option(
             False,
@@ -334,6 +423,8 @@ def register_render_command(app: typer.Typer, get_output_context: Any) -> None:
                     raw_data,
                     template=template,
                     print_background=print_background,
+                    asset_base_dir=file.resolve().parent,
+                    allow_local_paths=True,
                 )
                 if ext == ".html":
                     html_bytes = html_content.encode("utf-8")
@@ -417,6 +508,12 @@ def register_render_command(app: typer.Typer, get_output_context: Any) -> None:
             else:
                 backend_data["photo"] = photo_marker
 
+            local_custom_logos, custom_school_keys = _resolve_cli_custom_logos(
+                backend_data,
+                input_file=file,
+                warnings=warnings,
+            )
+
             section_order = list(backend_data.get("sectionOrder") or [])
 
             try:
@@ -426,6 +523,7 @@ def register_render_command(app: typer.Typer, get_output_context: Any) -> None:
                         section_order,
                         offline=offline,
                         warnings_out=warnings,
+                        allowed_custom_school_logos=custom_school_keys or None,
                     )
                     pdf_io = compile_latex_to_pdf(
                         latex_content,
@@ -434,6 +532,7 @@ def register_render_command(app: typer.Typer, get_output_context: Any) -> None:
                         section_order=section_order,
                         offline=offline,
                         local_photo_bytes=local_photo_bytes,
+                        local_custom_logos=local_custom_logos or None,
                         warnings_out=warnings,
                     )
                 pdf_bytes = pdf_io.getvalue()

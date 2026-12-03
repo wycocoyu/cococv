@@ -1,0 +1,102 @@
+{
+  "section_order": [
+    "education",
+    "internships",
+    "projects",
+    "opensource",
+    "skills"
+  ],
+  "resume": {
+    "name": "张同学（后端示例）",
+    "objective": "后端开发工程师（Go / Java）",
+    "blog": "https://github.com/wycocoyu",
+    "contact": {
+      "phone": "138-****-0000",
+      "email": "demo@cococv.cn",
+      "location": "北京"
+    },
+    "globalSettings": {
+      "baseFontSize": 10,
+      "pageMargin": "compact",
+      "lineSpacing": 1.0,
+      "experienceListType": "none",
+      "projectLinkDisplay": "icon",
+      "openSourceRepoDisplay": "inline",
+      "openSourceRepoLabel": "GitHub",
+      "fieldLabelModes": {
+        "blog": "icon"
+      }
+    },
+    "sectionTitles": {
+      "education": "教育背景",
+      "internships": "实习经历",
+      "projects": "项目经历",
+      "openSource": "开源贡献与 PR",
+      "skills": "专业技能"
+    },
+    "education": [
+      {
+        "school": "清华大学",
+        "major": "计算机科学与技术",
+        "degree": "本科（GPA X.XX / 4.0）",
+        "date": "2022.09 - 2026.06",
+        "logo": "清华大学"
+      }
+    ],
+    "internships": [
+      {
+        "title": "字节跳动",
+        "subtitle": "基础架构部 · 后端开发实习生",
+        "date": "2025.06 - 2025.10",
+        "logo": "bytedance",
+        "highlights": [
+          "<ul><li><strong>微服务网关高并发治理：</strong>参与内部 API 网关（Go）核心链路重构，基于 <strong>epoll 零拷贝转发与本地无锁路由缓存</strong>，显著降低高并发峰值场景下的 P99 响应延迟。</li><li><strong>多级缓存防击穿体系：</strong>针对热点配置拉取场景，设计 <strong>Singleflight + 本地 LRU + Redis</strong> 三级防护，有效拦截突发回源流量，保障大促压测期间数据库平稳运行。</li><li><strong>可观测性与慢查询定位：</strong>接入 OpenTelemetry 全链路追踪与动态采样，排查并修复多处 Goroutine 泄漏与隐式锁竞争，明显降低线上 CPU 占用。</li></ul>"
+        ]
+      },
+      {
+        "title": "腾讯",
+        "subtitle": "腾讯云存储 · 后端开发实习生",
+        "date": "2025.02 - 2025.05",
+        "logo": "tencent",
+        "highlights": [
+          "<ul><li><strong>对象存储元数据分片优化：</strong>负责海量小文件元数据索引服务（Java / RocksDB）改造，引入 <strong>一致性哈希分片与批量异步刷盘</strong>，大幅提升写入吞吐能力。</li><li><strong>分布式任务幂等与削峰：</strong>基于 Kafka 死信队列与状态机重构异步生命周期清理任务，消除跨可用区网络抖动导致的重复删除隐患。</li></ul>"
+        ]
+      }
+    ],
+    "projects": [
+      {
+        "name": "TinyKV 分布式键值存储引擎",
+        "role": "核心开发者",
+        "date": "2024.09 - 2025.01",
+        "link": "https://github.com/wycocoyu/cococv",
+        "highlights": [
+          "<strong>Raft 共识与强一致读：</strong>基于 Go 从零实现 Multi-Raft 状态机、Leader 租约与 ReadIndex 机制，在多节点集群下稳定支持线性一致读与自动故障转移。",
+          "<strong>存储引擎与快照压缩：</strong>对接 RocksDB ColumnFamily 实现 MVCC 事务隔离，通过流式快照分块传输大幅缩短节点扩容恢复耗时，通过混沌断网测试。"
+        ]
+      }
+    ],
+    "openSource": [
+      {
+        "name": "oceanbase/powercontext",
+        "role": "Contributor",
+        "date": "2025.03 - 至今",
+        "repo": "https://github.com/oceanbase/powercontext",
+        "description": "<ul><li><strong>Profile Prompt 可视化管理（<a href='https://github.com/oceanbase/powercontext/pull/2721'>PR #2721</a>）：</strong>为 Dashboard 新增 Profile 生成 Prompt 的在线查看与编辑能力，提升配置可观测性。</li><li><strong>持久化环境身份校验修复（<a href='https://github.com/oceanbase/powercontext/pull/2939'>PR #2939</a>）：</strong>忽略临时设备号 st_dev 漂移对持久化 env-file 身份校验的误判。</li></ul>"
+      }
+    ],
+    "skills": [
+      {
+        "category": "编程语言",
+        "details": "熟练掌握 <strong>Go</strong>（并发模型、GMP 调度、pprof 调优）与 <strong>Java</strong>（JVM 内存模型、Spring Boot），熟悉 C++ / Python"
+      },
+      {
+        "category": "存储与中间件",
+        "details": "深入理解 <strong>MySQL</strong>（InnoDB 索引与事务锁）、<strong>Redis</strong>（持久化、集群分片）与 <strong>Kafka / RocksDB</strong> 底层原理"
+      },
+      {
+        "category": "云原生与工程",
+        "details": "熟练使用 Docker、Kubernetes、Prometheus / OpenTelemetry，具备高并发线上压测与故障排查经验"
+      }
+    ]
+  }
+}

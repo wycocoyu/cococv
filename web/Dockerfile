@@ -18,7 +18,7 @@ COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 
 COPY . .
-RUN npm run build
+RUN DOCKER_BUILD=1 npm run build
 
 # ---------- Stage 2: 独立运行时 ----------
 FROM node:20-alpine AS runner

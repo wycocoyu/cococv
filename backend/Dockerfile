@@ -48,6 +48,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # 后端代码、XeLaTeX 模板（含 fonts/zh_CN-Adobe 中文字体）与模型配置
 # （backend/services/zhipu_layout.py 按仓库根相对路径读取 config.toml）
 COPY backend/ ./backend/
+COPY images/ ./images/
 COPY latex-resume-template/ ./latex-resume-template/
 COPY config.toml ./config.toml
 

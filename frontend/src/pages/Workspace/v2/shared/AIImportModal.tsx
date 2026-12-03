@@ -821,7 +821,7 @@ export function AIImportModal({
                         网站用的 AI 都是我自费的 Token、如果觉得有用、可以帮我加一点 Token 🙏
                       </div>
                       <img
-                        src="https://resumecos-1327706280.cos.ap-guangzhou.myqcloud.com/tip-qr.jpg"
+                        src="/tip-qr.jpg"
                         alt="赞赏码"
                         onClick={() => setShowTipQr(true)}
                         className="w-20 h-20 object-contain border border-black fresh:border-slate-200 flex-shrink-0 cursor-pointer hover:opacity-80 transition-opacity"
@@ -1132,7 +1132,7 @@ export function AIImportModal({
         >
           <div className="relative max-w-[80vw] max-h-[80vh]">
             <img
-              src="https://resumecos-1327706280.cos.ap-guangzhou.myqcloud.com/tip-qr.jpg"
+              src="/tip-qr.jpg"
               alt="赞赏码"
               className="max-w-full max-h-[80vh] object-contain border-2 border-white shadow-2xl"
               onClick={(e) => e.stopPropagation()}

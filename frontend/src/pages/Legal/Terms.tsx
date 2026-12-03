@@ -51,37 +51,31 @@ export default function Terms() {
         </p>
       </LegalSection>
 
-      <LegalSection heading="7. 付费服务">
-        <p>
-          本服务提供付费功能及一次性额度包（积分包）。相关计费、权益与退款规则以购买页面及《退款政策》所载为准，并在您确认后生效。
-        </p>
-      </LegalSection>
-
-      <LegalSection heading="8. 服务变更与终止">
+      <LegalSection heading="7. 服务变更与终止">
         <p>
           我们可能不时更新、调整或停止部分功能。若您违反本条款，我们有权限制或终止您对本服务的访问。您也可随时停止使用并注销账户。
         </p>
       </LegalSection>
 
-      <LegalSection heading="9. 免责声明">
+      <LegalSection heading="8. 免责声明">
         <p>
           本服务按“现状”提供，不对其不中断、无错误或完全满足您的特定需求作出保证。在法律允许的范围内，我们不对因使用或无法使用本服务而产生的间接、附带或后果性损失负责。
         </p>
       </LegalSection>
 
-      <LegalSection heading="10. 责任限制">
+      <LegalSection heading="9. 责任限制">
         <p>
           在适用法律允许的最大范围内，本服务就本条款及您使用本服务所承担的累计责任，不超过您在主张产生前 12 个月内就本服务实际支付的费用（若为免费使用则以零计）。
         </p>
       </LegalSection>
 
-      <LegalSection heading="11. 条款修订">
+      <LegalSection heading="10. 条款修订">
         <p>
           我们可能不时修订本条款。重大变更将通过站内提示或其他合理方式告知。修订后您继续使用本服务，即视为接受更新后的条款。
         </p>
       </LegalSection>
 
-      <LegalSection heading="12. 联系我们">
+      <LegalSection heading="11. 联系我们">
         <p>
           如对本条款有任何疑问，请通过{' '}
           <a className="text-blue-600 dark:text-blue-400 hover:underline" href={`mailto:${SUPPORT_EMAIL}`}>

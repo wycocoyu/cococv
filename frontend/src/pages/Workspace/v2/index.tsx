@@ -4,8 +4,7 @@ import { toast } from '@/lib/toast'
  * 使用 WorkspaceLayout 包裹，提供统一的侧边栏布局
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useParams } from 'react-router-dom'
-import html2pdf from 'html2pdf.js'
+import { useLocation, useParams } from 'react-router-dom'
 
 // Hooks
 import { useAIImport, useAutoSaveResume, usePDFOperations, useResumeData } from './hooks'
@@ -31,6 +30,7 @@ const PDF_RENDER_DEBOUNCE_MS = 700
 const PDF_RENDER_INITIAL_DELAY_MS = 300
 
 export default function WorkspaceV2() {
+  const location = useLocation()
   const { resumeId } = useParams<{ resumeId?: string }>()
 
   // 跟踪编辑状态和保存状态
@@ -137,24 +137,20 @@ export default function WorkspaceV2() {
     resumeData,
     currentResumeId,
     routeResumeId: resumeId,
+    routePathname: location.pathname,
     isDataLoaded,
     setCurrentId,
   })
 
-  // 监听编辑状态：页面加载时保存初始状态
+  const hasPendingSave =
+    saveStatus === 'pending' || saveStatus === 'saving' || saveStatus === 'error'
+
+  // 等待后端/本地简历数据加载完成后再记录初始快照，避免把异步加载误判为脏修改
   useEffect(() => {
-    if (!initialResumeData) {
+    if (isDataLoaded && initialResumeData === null) {
       setInitialResumeData(JSON.stringify(resumeData))
     }
-  }, [])
-
-  // 监听简历数据变化，判断是否有未保存的修改
-  useEffect(() => {
-    if (initialResumeData && saveSuccess === false) {
-      const currentData = JSON.stringify(resumeData)
-      setHasUnsavedChanges(currentData !== initialResumeData)
-    }
-  }, [resumeData, initialResumeData, saveSuccess])
+  }, [isDataLoaded, initialResumeData, resumeData])
 
   // 保存成功时（手动保存或自动保存），更新初始状态
   // 依赖只跟保存状态：仅在“变为已保存”那一刻快照，避免把保存后的新编辑误标为已保存
@@ -165,6 +161,20 @@ export default function WorkspaceV2() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [saveSuccess, saveStatus])
+
+  // 与 saveStatus 对齐：idle / saved 清零脏状态（saveSuccess === false 不应保持未修改数据为脏）；
+  // 仅当确实存在未落盘修改（pending / saving / error）时才允许触发 beforeunload
+  useEffect(() => {
+    if (!isDataLoaded || initialResumeData === null) {
+      setHasUnsavedChanges(false)
+      return
+    }
+    if (saveSuccess || saveStatus === 'idle' || saveStatus === 'saved') {
+      setHasUnsavedChanges(false)
+      return
+    }
+    setHasUnsavedChanges(hasPendingSave)
+  }, [hasPendingSave, initialResumeData, isDataLoaded, saveStatus, saveSuccess])
 
   // 页面卸载时提醒用户保存
   useEffect(() => {
@@ -254,7 +264,7 @@ export default function WorkspaceV2() {
   }, [])
 
   // HTML 模板：前端 html2pdf 导出预览容器（TODO: 换 window.print 真文字方案，见设计文档）
-  const handleDownloadHtmlPDF = useCallback(() => {
+  const handleDownloadHtmlPDF = useCallback(async () => {
     const sourceElement = document.querySelector('.html-template-container') as HTMLElement | null
     if (!sourceElement) {
       toast.error('找不到简历预览内容，请确保预览区域可见')
@@ -263,17 +273,21 @@ export default function WorkspaceV2() {
     const filename = `${resumeData?.basic?.name || '简历'}-${new Date().toISOString().split('T')[0]}.pdf`
     // 页面尺寸跟随排版设置（A4 / US Letter）
     const pageSize = withSettingsDefaults(resumeData?.globalSettings?.builderSettings).pageSize
-    html2pdf()
-      .set({
-        margin: 0,
-        filename,
-        image: { type: 'jpeg', quality: 0.98 },
-        html2canvas: { scale: 2, useCORS: true },
-        jsPDF: { unit: 'mm', format: pageSize === 'LETTER' ? 'letter' : 'a4', orientation: 'portrait' },
-      })
-      .from(sourceElement)
-      .save()
-      .catch(() => toast.error('导出 PDF 失败，请重试'))
+    try {
+      const { default: html2pdf } = await import('html2pdf.js')
+      await html2pdf()
+        .set({
+          margin: 0,
+          filename,
+          image: { type: 'jpeg', quality: 0.98 },
+          html2canvas: { scale: 2, useCORS: true },
+          jsPDF: { unit: 'mm', format: pageSize === 'LETTER' ? 'letter' : 'a4', orientation: 'portrait' },
+        })
+        .from(sourceElement)
+        .save()
+    } catch {
+      toast.error('导出 PDF 失败，请重试')
+    }
   }, [resumeData?.basic?.name, resumeData?.globalSettings?.builderSettings])
 
   // 下载入口按模板类型分流：经典 LaTeX 走后端 PDF，HTML 模板走前端导出

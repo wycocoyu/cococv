@@ -94,7 +94,6 @@ asr_router = routes_module.asr_router
 semantic_search_router = routes_module.semantic_search_router
 admin_router = routes_module.admin_router
 leetcode_router = routes_module.leetcode_router
-billing_router = routes_module.billing_router
 
 # 初始化 FastAPI 应用（关闭默认 CDN 文档路由，统一交由离线自托管 Scalar + Swagger UI 挂载）
 app = FastAPI(
@@ -195,7 +194,6 @@ app.include_router(asr_router)
 app.include_router(semantic_search_router)
 app.include_router(admin_router)
 app.include_router(leetcode_router)
-app.include_router(billing_router)
 
 # 注册官方 CocoCV MCP Server (Feature 19 / Issue #57)
 try:
@@ -349,15 +347,15 @@ async def startup_event():
     except Exception as e:
         logger.warning(f"[启动优化] 数据库连接预热失败: {e}")
 
-    # 启动时自动补齐本地 logo（仅当 images/logo 为空时），避免每次手工同步
+    # 检查本地公司 Logo 与学校校徽资产目录（零外部 COS 请求）
     try:
-        auto_sync = os.getenv("LOGO_AUTO_SYNC_ON_STARTUP", "true").lower() in {"1", "true", "yes", "on"}
-        if auto_sync:
-            logos = import_module_candidates(["backend.company_logos", "company_logos"])
-            count = logos.sync_local_logos_from_cos(force=False)
-            logger.info(f"[启动优化] Logo 本地目录检查完成，数量: {count}")
+        logos = import_module_candidates(["backend.company_logos", "company_logos"])
+        school_logos = import_module_candidates(["backend.school_logos", "school_logos"])
+        company_count = len(logos.get_all_logos_with_urls())
+        school_count = len(school_logos.get_all_school_logos_with_urls())
+        logger.info(f"[启动优化] 本地资产检查完成：公司 Logo {company_count} 个，校徽 {school_count} 个")
     except Exception as e:
-        logger.warning(f"[启动优化] Logo 自动同步失败: {e}")
+        logger.warning(f"[启动优化] 本地资产检查失败: {e}")
 
     # 预加载 tiktoken 编码文件，避免首次请求时下载阻塞（使用配置管理器）
     try:

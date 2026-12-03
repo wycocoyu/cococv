@@ -51,15 +51,6 @@ export async function fetchUserEntitlement(): Promise<UserEntitlement> {
   return (data as { entitlement: UserEntitlement }).entitlement
 }
 
-export async function mockCheckout(packageName: 'starter' | 'pro'): Promise<UserEntitlement> {
-  const { data } = await axios.post(
-    `${getApiBaseUrl()}/api/billing/mock-checkout`,
-    { package: packageName },
-    { headers: getAuthHeaders() },
-  )
-  return data as UserEntitlement
-}
-
 export type PdfDownloadQuota = {
   limit: number | null
   used: number
@@ -67,32 +58,19 @@ export type PdfDownloadQuota = {
   unlimited: boolean
 }
 
+const UNLIMITED_PDF_QUOTA: PdfDownloadQuota = {
+  limit: null,
+  used: 0,
+  remaining: null,
+  unlimited: true,
+}
+
 export async function fetchPdfDownloadQuota(): Promise<PdfDownloadQuota> {
-  const { data } = await axios.get(`${getApiBaseUrl()}/api/pdf/quota`, {
-    headers: getAuthHeaders(),
-  })
-  return data as PdfDownloadQuota
+  return UNLIMITED_PDF_QUOTA
 }
 
 export async function recordPdfDownload(): Promise<PdfDownloadQuota> {
-  try {
-    const { data } = await axios.post(
-      `${getApiBaseUrl()}/api/pdf/downloads/record`,
-      {},
-      { headers: getAuthHeaders() },
-    )
-    return data as PdfDownloadQuota
-  } catch (error: any) {
-    if (error?.response?.status === 401) {
-      throw new Error('请先登录后再下载 PDF')
-    }
-    if (error?.response?.status === 403) {
-      throw new Error(
-        extractApiErrorMessage(error?.response?.data, '') || 'PDF 下载次数已达上限（10 次）',
-      )
-    }
-    throw new Error(extractAxiosErrorMessage(error, 'PDF 下载失败'))
-  }
+  return UNLIMITED_PDF_QUOTA
 }
 
 export async function logPDFRenderModeChange(fromMode: PDFRenderMode, toMode: PDFRenderMode): Promise<void> {
@@ -162,8 +140,6 @@ export async function renderPDF(
         detail = parseApiErrorDetail(text)
       } else if (error?.response?.status === 401) {
         detail = '请先登录后再下载 PDF'
-      } else if (error?.response?.status === 403) {
-        detail = parseApiErrorDetail(JSON.stringify({ detail: error?.response?.data?.detail })) || 'PDF 下载次数已达上限（10 次）'
       } else {
         detail = error?.response?.data?.detail || error?.message || ''
         if (typeof detail !== 'string') {
@@ -259,9 +235,6 @@ export async function renderPDFStream(
     console.error('[PDF TRACE][stream:http-error]', { traceId, errorText })
     if (response.status === 401) {
       throw new Error('请先登录后再下载 PDF')
-    }
-    if (response.status === 403) {
-      throw new Error(parseApiErrorDetail(errorText) || 'PDF 下载次数已达上限（10 次）')
     }
     throw new Error(parseApiErrorDetail(errorText) || `HTTP error! status: ${response.status}`)
   }
@@ -564,9 +537,6 @@ export async function compileLatexStream(
     const errorText = await response.text()
     if (response.status === 401) {
       throw new Error('请先登录后再下载 PDF')
-    }
-    if (response.status === 403) {
-      throw new Error(parseApiErrorDetail(errorText) || 'PDF 下载次数已达上限（10 次）')
     }
     throw new Error(parseApiErrorDetail(errorText) || `HTTP error! status: ${response.status}`)
   }

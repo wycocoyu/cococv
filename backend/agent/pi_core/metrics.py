@@ -51,6 +51,24 @@ class PiCoreMetricsRegistry:
         self._max_sessions = max_sessions
         self._lock = threading.RLock()
         self._sessions: OrderedDict[str, PiCoreSessionMetrics] = OrderedDict()
+        self._owners: OrderedDict[str, str] = OrderedDict()
+
+    def set_owner(self, session_id: str, owner_key: str | None) -> None:
+        if not session_id or not owner_key:
+            return
+        with self._lock:
+            self._owners[session_id] = owner_key
+            self._owners.move_to_end(session_id)
+            while len(self._owners) > self._max_sessions:
+                self._owners.popitem(last=False)
+
+    def get_owner(self, session_id: str) -> str | None:
+        with self._lock:
+            return self._owners.get(session_id)
+
+    def clear_owner(self, session_id: str) -> None:
+        with self._lock:
+            self._owners.pop(session_id, None)
 
     def start_run(self, session_id: str) -> PiCoreSessionMetrics:
         with self._lock:
@@ -76,6 +94,7 @@ class PiCoreMetricsRegistry:
     def reset(self) -> None:
         with self._lock:
             self._sessions.clear()
+            self._owners.clear()
 
     def _trim(self) -> None:
         while len(self._sessions) > self._max_sessions:
@@ -91,3 +110,7 @@ def get_pi_core_metrics(session_id: str | None = None) -> dict[str, Any]:
     if session_id:
         return metrics_registry.get(session_id) or {}
     return metrics_registry.snapshot()
+
+
+def get_pi_core_metrics_owner(session_id: str) -> str | None:
+    return metrics_registry.get_owner(session_id)

@@ -30,7 +30,6 @@ from sqlalchemy.pool import StaticPool
 
 import backend.main as main_module
 from backend.main import app
-from backend.better_auth import BetterAuthUser, get_current_better_auth_user
 import backend.middleware.auth as backend_auth_mod
 import backend.routes.admin as admin_route
 import backend.routes.config as config_route
@@ -338,24 +337,16 @@ def test_agent_resume_content_path_traversal_blocked(isolated_db, monkeypatch):
     assert valid_missing.status_code == 404
 
 
-# 6. Mock billing checkout disabled in production (403) unless ALLOW_MOCK_CHECKOUT=true
-def test_mock_billing_checkout_prod_gate(isolated_db, monkeypatch):
-    async def _fake_ba_user():
-        return BetterAuthUser(id="ba_billing_1", email="bill@example.com", name="Buyer")
-
-    app.dependency_overrides[get_current_better_auth_user] = _fake_ba_user
+# 6. Mock billing checkout route disabled and unmounted (404 regardless of env)
+def test_mock_billing_checkout_disabled_and_unmounted(isolated_db, monkeypatch):
     client = TestClient(app)
 
     monkeypatch.setenv("LOG_MODE", "production")
     monkeypatch.delenv("ALLOW_MOCK_CHECKOUT", raising=False)
-    blocked = client.post("/api/billing/mock-checkout", json={"package": "starter"})
-    assert blocked.status_code == 403
+    assert client.post("/api/billing/mock-checkout", json={"package": "starter"}).status_code == 404
 
     monkeypatch.setenv("ALLOW_MOCK_CHECKOUT", "true")
-    allowed = client.post("/api/billing/mock-checkout", json={"package": "starter"})
-    assert allowed.status_code == 200
-    assert allowed.json()["plan"] == "starter"
-    assert allowed.json()["credits"] == 50
+    assert client.post("/api/billing/mock-checkout", json={"package": "starter"}).status_code == 404
 
 
 # 8. LeetCode missing slug -> 422, missing problem on /run & /submit -> 404
@@ -622,15 +613,32 @@ def test_admin_sqlite_fallback_and_remote_pdf_502(isolated_db, monkeypatch):
     assert "不可达" in pdf_resp.json()["detail"]
 
 
-# 14. Unconfigured COS on logos/school-logos/photos returns 503 instead of 500
-def test_unconfigured_cos_returns_503(isolated_db, monkeypatch):
+# 14. Local-only logos/school-logos/photos roundtrip without COS credentials + traversal guards
+def test_local_assets_and_photos_roundtrip_without_cos(isolated_db, monkeypatch, tmp_path):
+    import backend.company_logos as company_logos
+    import backend.school_logos as school_logos
+    import backend.routes.photos as photos_route
+
     monkeypatch.delenv("COS_SECRET_ID", raising=False)
     monkeypatch.delenv("COS_SECRET_KEY", raising=False)
 
+    co_dir = tmp_path / "logo"
+    sc_dir = tmp_path / "school_logo"
+    ph_dir = tmp_path / "photos"
+    co_dir.mkdir(parents=True)
+    sc_dir.mkdir(parents=True)
+    ph_dir.mkdir(parents=True)
+
+    monkeypatch.setattr(company_logos, "LOCAL_LOGO_DIR", co_dir)
+    monkeypatch.setattr(school_logos, "LOCAL_SCHOOL_LOGO_DIR", sc_dir)
+    monkeypatch.setattr(photos_route, "LOCAL_PHOTO_UPLOAD_DIR", ph_dir)
+    company_logos.clear_cache()
+    school_logos.clear_cache()
+
     user = AppUser(
-        id="u_cos_admin",
-        email="cos@example.com",
-        name="CosAdmin",
+        id="u_local_admin",
+        email="local@example.com",
+        name="LocalAdmin",
         role="admin",
         pdf_download_count=0,
     )
@@ -638,41 +646,36 @@ def test_unconfigured_cos_returns_503(isolated_db, monkeypatch):
     _override_admin(user)
 
     client = TestClient(app)
-    tiny_png = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR"
+    tiny_png = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01"
 
-    assert (
-        client.post(
-            "/api/logos/upload",
-            files={"file": ("logo.png", tiny_png, "image/png")},
-        ).status_code
-        == 503
-    )
-    assert client.delete("/api/logos", params={"filename": "logo.png"}).status_code == 503
+    up_logo = client.post("/api/logos/upload", files={"file": ("AcmeLogo.png", tiny_png, "image/png")})
+    assert up_logo.status_code == 200
+    assert up_logo.json()["logo"]["url"] == "/api/logos/file/AcmeLogo"
+    assert client.get("/api/logos/file/AcmeLogo").status_code == 200
+    assert client.delete("/api/logos", params={"filename": "AcmeLogo.png"}).status_code == 200
+    assert client.delete("/api/logos", params={"filename": "AcmeLogo.png"}).status_code == 404
+    assert client.get("/api/logos/file/..secret").status_code in (400, 404)
 
-    assert (
-        client.post(
-            "/api/school-logos/upload",
-            files={"file": ("school.png", tiny_png, "image/png")},
-            data={"group": "985"},
-        ).status_code
-        == 503
+    up_school = client.post(
+        "/api/school-logos/upload",
+        files={"file": ("测试大学.png", tiny_png, "image/png")},
+        data={"group": "985"},
     )
-    assert (
-        client.delete(
-            "/api/school-logos",
-            params={"filename": "school.png", "group": "985"},
-        ).status_code
-        == 503
-    )
+    assert up_school.status_code == 200
+    assert up_school.json()["logo"]["url"] == "/api/school-logos/file/测试大学"
+    assert client.get("/api/school-logos/file/测试大学").status_code == 200
+    assert client.delete("/api/school-logos", params={"filename": "测试大学.png", "group": "985"}).status_code == 200
+    assert client.delete("/api/school-logos", params={"filename": "测试大学.png", "group": "985"}).status_code == 404
 
-    assert (
-        client.post(
-            "/api/photos/upload",
-            files={"file": ("photo.png", tiny_png, "image/png")},
-        ).status_code
-        == 503
-    )
-    assert client.get("/api/photos/list").status_code == 503
+    up_photo = client.post("/api/photos/upload", files={"file": ("photo.png", tiny_png, "image/png")})
+    assert up_photo.status_code == 200
+    photo_payload = up_photo.json()["photo"]
+    assert photo_payload["url"].startswith("/api/photos/file/")
+    assert client.get(photo_payload["url"]).status_code == 200
+    listed = client.get("/api/photos/list")
+    assert listed.status_code == 200
+    assert len(listed.json()["photos"]) == 1
+    assert client.get("/api/photos/file/..evil/photo.png").status_code in (400, 404)
 
 
 # 15. OpenAPI schema has no unused "TTS" tag when tts_router is not mounted

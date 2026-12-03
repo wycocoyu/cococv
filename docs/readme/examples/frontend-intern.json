@@ -1,0 +1,98 @@
+{
+  "section_order": [
+    "education",
+    "internships",
+    "projects",
+    "opensource",
+    "skills"
+  ],
+  "resume": {
+    "name": "王同学（前端示例）",
+    "objective": "前端 / 跨端开发工程师",
+    "blog": "https://github.com/wycocoyu",
+    "contact": {
+      "phone": "137-****-0000",
+      "email": "demo@cococv.cn",
+      "location": "杭州"
+    },
+    "globalSettings": {
+      "baseFontSize": 10,
+      "pageMargin": "compact",
+      "lineSpacing": 1.0,
+      "experienceListType": "none",
+      "projectLinkDisplay": "icon",
+      "openSourceRepoDisplay": "inline",
+      "openSourceRepoLabel": "GitHub",
+      "fieldLabelModes": {
+        "blog": "icon"
+      }
+    },
+    "sectionTitles": {
+      "education": "教育背景",
+      "internships": "实习经历",
+      "projects": "项目经历",
+      "openSource": "开源贡献与 PR",
+      "skills": "专业技能"
+    },
+    "education": [
+      {
+        "school": "哈尔滨工业大学",
+        "major": "软件工程",
+        "degree": "本科（GPA X.XX / 4.0）",
+        "date": "2022.09 - 2026.06",
+        "logo": "哈尔滨工业大学"
+      }
+    ],
+    "internships": [
+      {
+        "title": "美团",
+        "subtitle": "到店事业群 · 前端开发实习生",
+        "date": "2025.05 - 2025.09",
+        "logo": "meituan",
+        "highlights": [
+          "<ul><li><strong>商家后台性能与长列表治理：</strong>主导商品管理页虚拟滚动与分包懒加载重构，结合 <strong>Web Worker 离线筛选索引</strong>，显著缩短首屏 FCP 并保障大数据量列表流畅滚动。</li><li><strong>微前端沙箱通信改造：</strong>梳理跨子应用事件总线与 CSS 隔离策略，消除多业务线并行发布导致的样式污染与内存泄漏。</li></ul>"
+        ]
+      },
+      {
+        "title": "蚂蚁集团",
+        "subtitle": "体验技术部 · 前端开发实习生",
+        "date": "2024.11 - 2025.03",
+        "logo": "antgroup",
+        "highlights": [
+          "<ul><li><strong>低代码画布状态引擎：</strong>基于不可变数据结构实现画布 Undo/Redo 命令栈与 JSON Patch 增量持久化，大幅降低历史快照内存占用。</li><li><strong>无障碍与自动化回归：</strong>完善核心组件键盘导航与 ARIA 语义，搭建 Playwright 视觉回归流水线拦截样式回归问题。</li></ul>"
+        ]
+      }
+    ],
+    "projects": [
+      {
+        "name": "MotionCanvas 轻量级多人协同白板",
+        "role": "独立开发",
+        "date": "2024.07 - 2024.12",
+        "link": "https://github.com/wycocoyu/agy-context-dashboard",
+        "highlights": [
+          "<strong>CRDT 实时协同同步：</strong>基于 Yjs + WebSocket 实现毫秒级状态同步与离线编辑自动合并，支持多人同屏低延迟光标广播。",
+          "<strong>Canvas2D 离屏渲染管线：</strong>引入四叉树空间索引与脏矩形局部重绘，保障海量图元缩放平移的流畅交互体验。"
+        ]
+      }
+    ],
+    "openSource": [
+      {
+        "name": "wycocoyu/agy-context-dashboard",
+        "role": "Author & Maintainer",
+        "date": "2025.01 - 至今",
+        "repo": "https://github.com/wycocoyu/agy-context-dashboard",
+        "description": "<ul><li><strong>全端性能与内存治理（<a href='https://github.com/wycocoyu/agy-context-dashboard/pull/177'>PR #177</a>）：</strong>收敛桌面端、IDE 与 CLI 缓存上限，降低 GC 抖动、DOM Observer 与无效 I/O 开销。</li><li><strong>用量面板交互优化（<a href='https://github.com/wycocoyu/agy-context-dashboard/pull/181'>PR #181</a>）：</strong>优化柱状图旁 Tooltip 定位与高密度模型行折叠展示，避免视图遮挡。</li></ul>"
+      }
+    ],
+    "skills": [
+      {
+        "category": "前端核心",
+        "details": "精通 <strong>TypeScript、React 18、Next.js</strong>，深入理解 Fiber 调度、Hooks 原理与浏览器渲染管线"
+      },
+      {
+        "category": "工程与可视化",
+        "details": "熟悉 Vite / Webpack 构建优化、<strong>Canvas2D / WebGL</strong> 渲染及 Playwright / Vitest 自动化测试"
+      }
+    ]
+  }
+}

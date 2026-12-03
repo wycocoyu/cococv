@@ -6,10 +6,19 @@
   margin: 0;
   padding: 0;
   text-align: left;
-  font-family: "Times New Roman", "SimHei", "黑体", "PingFang SC", "Microsoft YaHei", sans-serif;
-  font-size: 10.5pt;
-  line-height: 1.34;
-  color: #151515;
+  --asu-accent: var(--asu-accent-override, #2458b8);
+  --asu-rule: var(--asu-accent-override, #2458b8);
+  --asu-subheading: var(--asu-accent-override, #244b9b);
+  --asu-link: var(--asu-accent-override, #2458b8);
+  --asu-text: var(--asu-text-override, #151515);
+  --asu-body-font: var(--asu-body-font-override, "Times New Roman", "SimHei", "黑体", "PingFang SC", "Microsoft YaHei", sans-serif);
+  --asu-heading-font: var(--asu-heading-font-override, "Microsoft YaHei", "PingFang SC", "Arial", sans-serif);
+  --asu-font-size: var(--asu-font-size-override, 10.5pt);
+  --asu-line-height: var(--asu-line-height-override, 1.34);
+  font-family: var(--asu-body-font);
+  font-size: var(--asu-font-size);
+  line-height: var(--asu-line-height);
+  color: var(--asu-text);
   background-color: #ffffff;
   -webkit-print-color-adjust: exact;
   print-color-adjust: exact;
@@ -67,11 +76,11 @@
 
 .candidateName {
   margin: 0 0 3px 0;
-  font-family: "Microsoft YaHei", "PingFang SC", "Arial", sans-serif;
+  font-family: var(--asu-heading-font);
   font-size: 24pt;
   line-height: 1.08;
   font-weight: 700;
-  color: #151515;
+  color: var(--asu-text);
 }
 
 .metaRow {
@@ -80,9 +89,9 @@
   align-items: center;
   gap: 4px;
   margin: 2px 0;
-  font-size: 11.5pt;
+  font-size: 1.095em;
   line-height: 1.42;
-  color: #151515;
+  color: var(--asu-text);
 }
 
 .metaRow a {
@@ -104,7 +113,7 @@
   width: 15px;
   height: 15px;
   flex: 0 0 auto;
-  color: #151515;
+  color: var(--asu-accent);
 }
 
 .metaDivider {
@@ -151,19 +160,20 @@
   object-fit: cover;
 }
 
-/* 章节容器与蓝色 18.5pt 纯中文标题 */
+/* 章节容器与可定制标题（默认 #2458b8 18.5pt） */
 .sectionBlock {
-  margin-top: 8px;
+  margin-top: var(--section-margin-top, var(--asu-section-gap-override, 8px));
   margin-bottom: 2px;
+  font-family: var(--section-font, inherit);
 }
 
 .sectionTitle {
   margin: 0 0 4px 0;
   padding-bottom: 2px;
-  border-bottom: 2px solid #2458b8;
-  color: #2458b8;
-  font-family: "Microsoft YaHei", "PingFang SC", "Arial", sans-serif;
-  font-size: 18.5pt;
+  border-bottom: 2px solid var(--section-rule, var(--asu-rule));
+  color: var(--section-accent, var(--asu-accent));
+  font-family: var(--section-font, var(--asu-heading-font));
+  font-size: var(--section-title-size, 18.5pt);
   line-height: 1.03;
   font-weight: 700;
   break-after: avoid;
@@ -172,7 +182,7 @@
 /* 公司 / 学校 / 开源与项目通用灰底圆角条目条 */
 .experienceItem,
 .educationItem {
-  margin: 0;
+  margin: 0 0 var(--section-item-gap, 0px) 0;
 }
 
 .companyBar {
@@ -209,26 +219,26 @@
 .companyIcon {
   width: 19px;
   height: 19px;
-  color: #151515;
+  color: var(--section-accent, var(--asu-text));
   flex: 0 0 auto;
 }
 
 .institutionName {
-  font-size: 11.2pt;
+  font-size: var(--section-item-title-size, 1.067em);
   font-weight: 700;
-  color: #151515;
+  color: var(--section-text, var(--asu-text));
   line-height: 1.3;
 }
 
 .educationMajor {
   margin-left: 14px;
-  font-size: 11.2pt;
+  font-size: var(--section-item-title-size, 1.067em);
   font-weight: 700;
-  color: #151515;
+  color: var(--section-text, var(--asu-text));
 }
 
 .entryDate {
-  font-size: 9.5pt;
+  font-size: 0.905em;
   color: #202020;
   white-space: nowrap;
   flex-shrink: 0;
@@ -238,15 +248,15 @@
 
 /* 项目与开源条目主体 */
 .projectEntry {
-  margin: 3px 0 4px;
+  margin: 3px 0 calc(4px + var(--section-item-gap, 0px));
   break-inside: avoid;
   page-break-inside: avoid;
 }
 
 .projectLead {
   margin: 2px 0 3px;
-  color: #151515;
-  font-size: 10.2pt;
+  color: var(--section-text, var(--asu-text));
+  font-size: var(--section-body-size, 0.971em);
   line-height: 1.35;
 }
 
@@ -256,21 +266,21 @@
   flex-wrap: wrap;
   gap: 6px;
   margin: 2px 0 4px;
-  color: #2458b8;
-  font-size: 10.8pt;
+  color: var(--section-accent, var(--asu-link));
+  font-size: 1.028em;
   font-weight: 700;
 }
 
 .evidenceLink a {
-  color: #2458b8;
+  color: var(--section-accent, var(--asu-link));
   text-decoration: underline;
   word-break: break-all;
 }
 
 .projectTitle {
   margin: 3px 0 2px;
-  color: #244b9b;
-  font-size: 11.5pt;
+  color: var(--section-subheading, var(--section-accent, var(--asu-subheading)));
+  font-size: 1.095em;
   line-height: 1.15;
   font-weight: 700;
   break-after: avoid;
@@ -285,21 +295,21 @@
 
 .bulletItem {
   margin: 1px 0;
-  font-size: 10.5pt;
-  line-height: 1.34;
-  color: #151515;
+  font-size: var(--section-body-size, 1em);
+  line-height: var(--asu-line-height);
+  color: var(--section-text, var(--asu-text));
   break-inside: avoid;
 }
 
 .bulletItem::marker {
   font-size: 0.8em;
-  color: #151515;
+  color: var(--section-text, var(--asu-text));
 }
 
 .bulletItem.nested {
   margin-left: 18px;
   list-style-type: circle;
-  font-size: 10.2pt;
+  font-size: 0.971em;
 }
 
 .bulletItem.nested::marker {
@@ -310,7 +320,7 @@
 .bulletItem.nestedDeep {
   margin-left: 35px;
   list-style-type: square;
-  font-size: 9.8pt;
+  font-size: 0.933em;
 }
 
 .bulletItem.nestedDeep::marker {
@@ -325,16 +335,95 @@
 
 .skillLine {
   margin: 1.5px 0;
-  font-size: 10.2pt;
-  line-height: 1.36;
-  color: #151515;
+  font-size: var(--section-body-size, 0.971em);
+  line-height: var(--asu-line-height);
+  color: var(--section-text, var(--asu-text));
 }
 
 .summaryParagraph {
   margin: 3px 0;
-  font-size: 10.2pt;
-  line-height: 1.36;
-  color: #151515;
+  font-size: var(--section-body-size, 0.971em);
+  line-height: var(--asu-line-height);
+  color: var(--section-text, var(--asu-text));
+}
+
+/* 单模块视觉风格覆盖 */
+.sectionStyleCard {
+  padding: 8px 10px;
+  border: 1px solid #d6dee7;
+  border-radius: 6px;
+  background: #f8fafc;
+}
+
+.sectionStyleCard .sectionTitle {
+  border-bottom-width: 1px;
+  margin-bottom: 6px;
+}
+
+.sectionStyleMinimal .sectionTitle {
+  border-bottom-width: 1px;
+  font-size: var(--section-title-size, 15pt);
+  padding-bottom: 2px;
+}
+
+.sectionStyleMinimal .companyBar {
+  background: transparent;
+  padding-left: 0;
+  padding-right: 0;
+  border-radius: 0;
+  border-bottom: 1px dashed #e2e8f0;
+  min-height: 24px;
+}
+
+.sectionStyleCompact {
+  margin-top: var(--section-margin-top, 4px);
+}
+
+.sectionStyleCompact .companyBar {
+  margin: 3px 0 2px;
+  padding: 3px 6px;
+  min-height: 24px;
+}
+
+.sectionStyleCompact .projectEntry {
+  margin: 1px 0 2px;
+}
+
+.sectionStyleTimeline .sectionEntries {
+  margin-left: 4px;
+  padding-left: 12px;
+  border-left: 2px solid var(--section-rule, var(--asu-rule));
+}
+
+.sectionStyleTimeline .companyBar {
+  position: relative;
+}
+
+.keyValueGrid {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 4px 0;
+}
+
+.keyValueRow {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: var(--section-body-size, 0.971em);
+  line-height: var(--asu-line-height);
+  color: var(--section-text, var(--asu-text));
+}
+
+.keyValueLabel {
+  font-weight: 700;
+  color: var(--section-accent, var(--asu-text));
+  flex-shrink: 0;
+}
+
+.keyValueValue {
+  flex: 1;
+  min-width: 0;
 }
 
 /* 打印样式适配 */
