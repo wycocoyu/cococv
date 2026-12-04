@@ -3,12 +3,14 @@ import { motion } from 'framer-motion'
 import { Card, CardContent, CardTitle, CardDescription } from './ui/card'
 import { Plus } from './Icons'
 import { cn } from '@/lib/utils'
+import { useLocale } from '@/contexts/LocaleContext'
 
 interface CreateCardProps {
   onClick: () => void
 }
 
 export const CreateCard: React.FC<CreateCardProps> = ({ onClick }) => {
+  const { t } = useLocale()
   return (
     <motion.div
       initial={{ opacity: 0, y: 6 }}
@@ -32,11 +34,11 @@ export const CreateCard: React.FC<CreateCardProps> = ({ onClick }) => {
           </motion.div>
 
           <CardTitle className="font-sans text-lg font-semibold tracking-tight text-ink neo:text-black">
-            新建简历
+            {t('dash.create')}
           </CardTitle>
 
           <CardDescription className="mt-2 max-w-[180px] text-sm text-ink-500 neo:font-mono neo:text-black/50">
-            从空白内容开始
+            {t('dash.createDesc')}
           </CardDescription>
         </CardContent>
       </Card>

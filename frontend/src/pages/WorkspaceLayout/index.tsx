@@ -21,6 +21,7 @@ import {
   LayoutGrid,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useLocale } from "@/contexts/LocaleContext";
 import { Avatar } from "@/components/Avatar";
 import { LATEST_CHANGELOG } from "@/data/changelog";
 import { useAuth } from "@/contexts/AuthContext";
@@ -96,13 +97,13 @@ export default function WorkspaceLayout({
   const location = useLocation();
   const { isAuthenticated, user, logout, openModal } = useAuth();
   const { isDark, setTheme } = useTheme();
+  const { t } = useLocale();
   const [showLogoutMenu, setShowLogoutMenu] = useState(false);
   // 用户菜单「界面皮肤」入口：打开皮肤选择框（NEO / 清新）
   const [showSkinPicker, setShowSkinPicker] = useState(false);
   const [sessionsRefreshKey, setSessionsRefreshKey] = useState(0);
   const logoutMenuRef = useRef<HTMLDivElement>(null);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {
-    try {
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {    try {
       return localStorage.getItem("workspace-sidebar-collapsed") === "1";
     } catch {
       return false;
@@ -384,7 +385,7 @@ export default function WorkspaceLayout({
         <div className="flex-1 flex flex-col min-h-0 py-4 px-2.5">
           {!sidebarCollapsed && (
             <div className="mb-2 px-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-400 neo:font-mono neo:font-bold neo:text-slate-500">
-              工作区
+              {t('nav.workspace')}
             </div>
           )}
           <nav
@@ -398,7 +399,7 @@ export default function WorkspaceLayout({
             <button
               onClick={(e) => handleWorkspaceChange("edit", e)}
               className={navItemClass(currentWorkspace === "edit")}
-              title="编辑区"
+              title={t('nav.editResume')}
               aria-current={currentWorkspace === "edit" ? "page" : undefined}
             >
               {currentWorkspace === "edit" && (
@@ -406,7 +407,7 @@ export default function WorkspaceLayout({
               )}
               <Edit className={cn("w-5 h-5 shrink-0", currentWorkspace === "edit" && "text-ink neo:text-white")} />
               {!sidebarCollapsed && (
-                <span>编辑简历</span>
+                <span>{t('nav.editResume')}</span>
               )}
             </button>
 
@@ -415,7 +416,7 @@ export default function WorkspaceLayout({
               <button
                 onClick={(e) => handleWorkspaceChange("agent", e)}
                 className={navItemClass(currentWorkspace === "agent")}
-                title="AI 助手"
+                title={t('nav.agent')}
                 aria-current={currentWorkspace === "agent" ? "page" : undefined}
               >
                 {currentWorkspace === "agent" && (
@@ -423,7 +424,7 @@ export default function WorkspaceLayout({
                 )}
                 <Bot className={cn("w-5 h-5 shrink-0", currentWorkspace === "agent" && "text-ink neo:text-white")} />
                 {!sidebarCollapsed && (
-                  <span>AI 助手</span>
+                  <span>{t('nav.agent')}</span>
                 )}
               </button>
             )}
@@ -432,7 +433,7 @@ export default function WorkspaceLayout({
             <button
               onClick={(e) => handleWorkspaceChange("myResumes", e)}
               className={navItemClass(currentWorkspace === "myResumes")}
-              title="我的简历"
+              title={t('nav.myResumes')}
               aria-current={currentWorkspace === "myResumes" ? "page" : undefined}
             >
               {currentWorkspace === "myResumes" && (
@@ -440,7 +441,7 @@ export default function WorkspaceLayout({
               )}
               <FileText className={cn("w-5 h-5 shrink-0", currentWorkspace === "myResumes" && "text-ink neo:text-white")} />
               {!sidebarCollapsed && (
-                <span>我的简历</span>
+                <span>{t('nav.myResumes')}</span>
               )}
             </button>
 
@@ -448,7 +449,7 @@ export default function WorkspaceLayout({
             <button
               onClick={(e) => handleWorkspaceChange("templates", e)}
               className={navItemClass(currentWorkspace === "templates")}
-              title="模板广场"
+              title={t('nav.templates')}
               aria-current={currentWorkspace === "templates" ? "page" : undefined}
             >
               {currentWorkspace === "templates" && (
@@ -456,7 +457,7 @@ export default function WorkspaceLayout({
               )}
               <LayoutGrid className={cn("w-5 h-5 shrink-0", currentWorkspace === "templates" && "text-ink neo:text-white")} />
               {!sidebarCollapsed && (
-                <span>模板广场</span>
+                <span>{t('nav.templates')}</span>
               )}
             </button>
 
@@ -508,7 +509,7 @@ export default function WorkspaceLayout({
                   ? "flex flex-col items-center justify-center gap-1 py-2.5"
                   : "flex items-center gap-2.5 py-2.5 px-2.5",
               )}
-              title={isDark ? "切换到浅色模式" : "切换到深色模式"}
+              title={isDark ? t('nav.toLight') : t('nav.toDark')}
             >
               {isDark ? (
                 <Sun className="w-5 h-5 shrink-0" />
@@ -517,7 +518,7 @@ export default function WorkspaceLayout({
               )}
               {!sidebarCollapsed && (
                 <span className="text-sm font-medium">
-                  {isDark ? "浅色模式" : "深色模式"}
+                  {isDark ? t('nav.lightMode') : t('nav.darkMode')}
                 </span>
               )}
             </button>
@@ -570,7 +571,7 @@ export default function WorkspaceLayout({
                       )}
                     >
                       <div className="mb-1 border-b border-hairline px-3 py-2 neo:border-black">
-                        <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-400 neo:font-mono neo:font-bold neo:text-black">账号管理</p>
+                        <p className="text-[10px] font-semibold uppercase tracking-wide text-ink-400 neo:font-mono neo:font-bold neo:text-black">{t('nav.accountManage')}</p>
                       </div>
                       <button
                         type="button"
@@ -585,7 +586,7 @@ export default function WorkspaceLayout({
                       >
                         <span className="flex items-center gap-2.5">
                           <Zap className="h-4 w-4 shrink-0 text-brand" />
-                          账户中心
+                          {t('nav.account')}
                         </span>
                         {/* 额度数字 —— 额度迁移期间暂不展示 */}
                       </button>
@@ -601,7 +602,7 @@ export default function WorkspaceLayout({
                         )}
                       >
                         <Settings className="w-4 h-4 shrink-0" />
-                        个人设置
+                        {t('nav.settings')}
                       </button>
                       <button
                         type="button"
@@ -615,7 +616,7 @@ export default function WorkspaceLayout({
                         )}
                       >
                         <Palette className="w-4 h-4 shrink-0" />
-                        界面皮肤
+                        {t('nav.skin')}
                       </button>
                       {canUseAdmin && (
                         <button
@@ -627,7 +628,7 @@ export default function WorkspaceLayout({
                           )}
                         >
                           {isDark ? <Sun className="w-4 h-4 shrink-0" /> : <Moon className="w-4 h-4 shrink-0" />}
-                          {isDark ? "浅色模式" : "深色模式"}
+                          {isDark ? t('nav.lightMode') : t('nav.darkMode')}
                         </button>
                       )}
                       <button
@@ -642,7 +643,7 @@ export default function WorkspaceLayout({
                         )}
                       >
                         <LogOut className="w-4 h-4 shrink-0" />
-                        退出登录
+                        {t('nav.logout')}
                       </button>
                     </motion.div>
                   )}
@@ -671,7 +672,7 @@ export default function WorkspaceLayout({
           </div>
           {!sidebarCollapsed && (
             <div className="flex items-center justify-center gap-2 mt-2.5 px-2">
-              <span className="text-[10px] font-medium uppercase tracking-wide text-ink-300 neo:font-mono neo:text-black/45 dark:text-white/50">VERSION {LATEST_CHANGELOG.version}</span>
+              <span className="text-[10px] font-medium uppercase tracking-wide text-ink-300 neo:font-mono neo:text-black/45 dark:text-white/50">{t('nav.version', { v: LATEST_CHANGELOG.version })}</span>
             </div>
           )}
         </div>

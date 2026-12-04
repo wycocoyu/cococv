@@ -6,6 +6,7 @@ import { Plus, Upload, Trash2, Sparkles, Download } from "./Icons";
 import { Palette } from "lucide-react";
 import SkinPickerModal from "@/pages/Workspace/v2/components/SkinPickerModal";
 import { cn } from "@/lib/utils";
+import { useLocale } from "@/contexts/LocaleContext";
 
 interface HeaderProps {
   onImport: () => void;
@@ -53,6 +54,7 @@ export const Header: React.FC<HeaderProps> = ({
   onClearSelection,
 }) => {
   const allSelected = selectableCount > 0 && selectedCount === selectableCount;
+  const { t } = useLocale();
 
   const [importMenuOpen, setImportMenuOpen] = useState(false);
   const [skinPickerOpen, setSkinPickerOpen] = useState(false);
@@ -79,10 +81,10 @@ export const Header: React.FC<HeaderProps> = ({
       {/* 左侧标题区：复刻自 /builder/dashboard */}
       <div>
         <h1 className="font-serifcn text-3xl font-bold leading-none tracking-tight text-ink md:text-4xl neo:font-black neo:text-slate-800">
-          我的简历
+          {t('dash.title')}
         </h1>
         <p className="mt-2.5 max-w-md text-sm font-medium tracking-normal text-ink-500 neo:font-mono neo:text-[#3367D6]">
-          共 {totalCount} 份简历，选择一份继续编辑
+          {t('dash.subtitle', { n: totalCount })}
         </p>
       </div>
 
@@ -99,7 +101,7 @@ export const Header: React.FC<HeaderProps> = ({
                 : ""
             }`}
           >
-            {isMultiSelectMode ? "退出多选" : "多选"}
+            {isMultiSelectMode ? t('dash.exitMultiSelect') : t('dash.multiSelect')}
           </Button>
         )}
 
@@ -113,7 +115,7 @@ export const Header: React.FC<HeaderProps> = ({
               variant="outline"
               className="h-11 px-5"
             >
-              {allSelected ? "取消选择" : "全选本页"}
+              {allSelected ? t('dash.clearSelection') : t('dash.selectAll')}
             </Button>
           )}
 
@@ -130,7 +132,7 @@ export const Header: React.FC<HeaderProps> = ({
               className="h-11 px-5"
             >
               <Download className="mr-2 h-4 w-4" />
-              {downloadProgress || (allSelected ? "下载本页" : "下载")}
+              {downloadProgress || (allSelected ? t('dash.downloadPage') : t('dash.download'))}
             </Button>
           </motion.div>
         )}
@@ -147,7 +149,7 @@ export const Header: React.FC<HeaderProps> = ({
               className="h-11 px-5"
             >
               <Trash2 className="mr-2 h-4 w-4" />
-              删除
+              {t('common.delete')}
             </Button>
           </motion.div>
         )}
@@ -159,12 +161,12 @@ export const Header: React.FC<HeaderProps> = ({
           type="button"
           onClick={() => setSkinPickerOpen(true)}
           variant="outline"
-          title="切换界面皮肤（NEO / 清新）"
-          aria-label="界面皮肤"
+          title={t('nav.skinTitle')}
+          aria-label={t('nav.skin')}
           className="h-11 px-5"
         >
           <Palette className="mr-2 h-4 w-4 text-ink-500 neo:text-[#4285F4]" />
-          界面皮肤
+          {t('dash.skin')}
         </Button>
 
         <SkinPickerModal
@@ -186,7 +188,7 @@ export const Header: React.FC<HeaderProps> = ({
               )}
             >
               <Upload className="h-4 w-4 text-ink-500 neo:text-[#4285F4]" />
-              导入
+              {t('dash.import')}
             </button>
 
             {importMenuOpen && (
@@ -200,7 +202,7 @@ export const Header: React.FC<HeaderProps> = ({
                     className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm text-ink transition-colors hover:bg-paper-100 neo:font-mono neo:uppercase neo:tracking-wide neo:text-black neo:hover:bg-[#E5E5E0]"
                   >
                     <Sparkles className="h-4 w-4 text-ink-500 neo:text-black" />
-                    AI 导入
+                    {t('dash.importAI')}
                   </button>
                 )}
                 {onImport && (
@@ -212,7 +214,7 @@ export const Header: React.FC<HeaderProps> = ({
                     className="flex w-full items-center gap-2 border-t border-hairline px-4 py-3 text-left text-sm text-ink transition-colors hover:bg-paper-100 neo:border-black neo:font-mono neo:uppercase neo:tracking-wide neo:text-black neo:hover:bg-[#E5E5E0]"
                   >
                     <Upload className="h-4 w-4 text-ink-500 neo:text-[#4285F4]" />
-                    JSON 导入
+                    {t('dash.importJSON')}
                   </button>
                 )}
               </div>
@@ -225,7 +227,7 @@ export const Header: React.FC<HeaderProps> = ({
           className="h-11 px-6"
         >
           <Plus className="mr-2 h-5 w-5 stroke-[3px]" />
-          新建简历
+          {t('dash.newResume')}
         </Button>
 
         <div className="ml-2 border-l border-hairline pl-2 neo:border-black">
