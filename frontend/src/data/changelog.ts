@@ -86,7 +86,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       '完善通用 Agent 技能载体，支持在 Claude、Codex、Pi 与 WorkBuddy 中通过 --harness all 一键挂载与卸载',
       '工作台新增 LaTeX 与 HTML 双引擎自由切换与偏好记忆，优化 PDF.js 资源本地化与 LaTeX 缓存编译',
       '全面升级 CocoCV 品牌并支持 cococv 命令行工具，提供历史存储与配置的无缝向下兼容',
-      '强化 XeLaTeX PDF 编译与 /ToUnicode CMap 中文字符提取，彻底杜绝中文复制乱码',
+      '修复 XeLaTeX PDF 编译后中文复制乱码的问题（/ToUnicode CMap 字符提取）',
     ],
     fixed: [
       '修复中文名简历导出 JSON 时偶发报错的问题，并优化重复创建简历时的冲突提示',
@@ -95,7 +95,7 @@ export const CHANGELOG: ChangelogEntry[] = [
       '修复上传图片简历耗时较长时连接意外断开的问题，改为实时流式识别与进度提示',
       '修复部分用户触发云端简历同步时偶发保存报错的问题',
       '提升高并发下图标加载与 AI 流式对话的稳定性，减少网关 502 异常',
-      '大幅加快简历修改后的 PDF 实时预览与编译响应速度',
+      '加快简历修改后的 PDF 实时预览与编译响应速度',
       '统一全站页面标题、导航徽标与法务说明品牌名称为 CocoCV',
     ],
   },
