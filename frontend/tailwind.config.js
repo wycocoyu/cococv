@@ -2,9 +2,12 @@
 import typography from "@tailwindcss/typography";
 import plugin from "tailwindcss/plugin";
 
-/** Workspace 换肤变体:data-skin="fresh" 子树内 fresh: 类生效(与 dark: 同构) */
+/** Workspace 换肤变体:
+ *  fresh: 子树内 fresh: 类生效(与 dark: 同构)
+ *  neo:   子树内 neo: 类生效 —— 新高级质感为无前缀基础类,NEO 粗野风改由 neo: 覆盖 */
 const skinVariant = plugin(({ addVariant }) => {
   addVariant("fresh", '[data-skin="fresh"] &');
+  addVariant("neo", '[data-skin="neo"] &');
 });
 
 export default {
@@ -34,6 +37,14 @@ export default {
           'Microsoft YaHei',
           'sans-serif',
         ],
+        mono: [
+          '"JetBrains Mono"',
+          '"SF Mono"',
+          'ui-monospace',
+          'Menlo',
+          'Consolas',
+          'monospace',
+        ],
         chat: [
           '"Noto Sans SC"',
           'PingFang SC',
@@ -52,6 +63,29 @@ export default {
         ],
       },
       colors: {
+        /* ── 编辑风高级质感调色板(Editorial) ──
+           暖调纸白画布 + 墨黑文字 + 单一强调色,靠留白与层级而非色块堆叠出高级感 */
+        paper: {
+          DEFAULT: "#FBFAF7",
+          50: "#FDFCFA",
+          100: "#F6F4EF",
+          200: "#ECE9E2",
+          300: "#DDD9D0",
+        },
+        ink: {
+          DEFAULT: "#0C0C0D",
+          900: "#141416",
+          700: "#3A3D42",
+          500: "#646970",
+          400: "#8A8F96",
+          300: "#B4B8BE",
+        },
+        hairline: "#E7E4DC",
+        brand: {
+          DEFAULT: "#4285F4",
+          deep: "#2B6FE0",
+          soft: "#EAF1FE",
+        },
         // chat-* 语义 token 变量化（2026-07-16 皮肤覆盖 AI 助手/我的简历页）：
         // 默认值 = NEO 皮肤原值；[data-skin="fresh"] 在 tailwind.css 里改写
         // 变量即可让 275+ 处 chat-* 类一次换肤，无需逐组件写 fresh: 变体
@@ -117,6 +151,14 @@ export default {
         sm: "calc(var(--radius) - 4px)",
       },
       boxShadow: {
+        /* 多层柔和投影:近层定形、远层托举,避免单层阴影的廉价感 */
+        "elev-xs": "0 1px 2px 0 rgba(12, 12, 13, 0.04)",
+        "elev-sm":
+          "0 1px 2px 0 rgba(12, 12, 13, 0.04), 0 4px 12px -2px rgba(12, 12, 13, 0.05)",
+        "elev-md":
+          "0 2px 4px -1px rgba(12, 12, 13, 0.03), 0 12px 32px -4px rgba(12, 12, 13, 0.07)",
+        "elev-lg":
+          "0 4px 8px -2px rgba(12, 12, 13, 0.04), 0 24px 64px -12px rgba(12, 12, 13, 0.12)",
         paper: '0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 4px 24px 0 rgba(0, 0, 0, 0.08)',
         'paper-elevated': '0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 10px 30px -3px rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)',
         floating: '0 8px 32px 0 rgba(0, 0, 0, 0.12), 0 2px 8px 0 rgba(0, 0, 0, 0.06)',

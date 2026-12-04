@@ -75,13 +75,13 @@ export const Header: React.FC<HeaderProps> = ({
   }, [importMenuOpen]);
 
   return (
-    <div className="resume-dashboard-header relative z-30 flex shrink-0 flex-col justify-between gap-4 border-b border-black bg-[#F6F3EC] px-0 fresh:border-slate-200 fresh:bg-white dark:bg-[#1C1C1C] lg:flex-row lg:items-start">
+    <div className="resume-dashboard-header relative z-30 flex shrink-0 flex-col justify-between gap-4 border-b border-hairline px-0 lg:flex-row lg:items-start neo:border-black neo:bg-[#F6F3EC]">
       {/* 左侧标题区：复刻自 /builder/dashboard */}
       <div>
-        <h1 className="font-serifcn fresh:font-hero text-3xl md:text-4xl font-black fresh:font-bold text-slate-800 dark:text-white tracking-tight leading-none">
+        <h1 className="font-serifcn text-3xl font-bold leading-none tracking-tight text-ink md:text-4xl neo:font-black neo:text-slate-800">
           我的简历
         </h1>
-        <p className="mt-2 text-sm font-mono fresh:font-sans text-[#3367D6] fresh:text-slate-500 tracking-normal max-w-md font-medium">
+        <p className="mt-2.5 max-w-md text-sm font-medium tracking-normal text-ink-500 neo:font-mono neo:text-[#3367D6]">
           共 {totalCount} 份简历，选择一份继续编辑
         </p>
       </div>
@@ -153,7 +153,7 @@ export const Header: React.FC<HeaderProps> = ({
         )}
 
 
-        <div className="h-8 w-px bg-black fresh:bg-slate-200 mx-1 hidden sm:block" />
+        <div className="mx-1 hidden h-8 w-px bg-hairline sm:block neo:bg-black" />
 
         <Button
           type="button"
@@ -163,7 +163,7 @@ export const Header: React.FC<HeaderProps> = ({
           aria-label="界面皮肤"
           className="h-11 px-5"
         >
-          <Palette className="mr-2 h-4 w-4 text-[#4285F4]" />
+          <Palette className="mr-2 h-4 w-4 text-ink-500 neo:text-[#4285F4]" />
           界面皮肤
         </Button>
 
@@ -178,27 +178,28 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               onClick={() => setImportMenuOpen((v) => !v)}
               className={cn(
-                "px-5 py-2.5 rounded-none fresh:rounded-md text-sm font-mono fresh:font-sans uppercase fresh:normal-case tracking-wide fresh:tracking-normal transition-[transform,box-shadow,background-color] duration-150 ease-out flex items-center gap-2 h-11",
-                "bg-[#F0F0E8] fresh:bg-slate-50 border border-black fresh:border-slate-200 text-black shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm",
-                "hover:bg-[#E5E5E0] hover:translate-y-[1px] hover:translate-x-[1px] hover:shadow-none",
-                "active:translate-y-[2px] active:translate-x-[2px]"
+                "flex h-11 items-center gap-2 rounded-xl border border-hairline bg-white px-5 text-sm font-medium text-ink",
+                "transition-[border-color,background-color] duration-150 hover:border-paper-300 hover:bg-paper-50",
+                "neo:rounded-none neo:border-black neo:bg-[#F0F0E8] neo:font-mono neo:uppercase neo:tracking-wide neo:text-black neo:shadow-[2px_2px_0px_0px_#000000]",
+                "neo:hover:bg-[#E5E5E0] neo:hover:translate-x-[1px] neo:hover:translate-y-[1px] neo:hover:shadow-none",
+                "neo:active:translate-x-[2px] neo:active:translate-y-[2px]"
               )}
             >
-              <Upload className="w-4 h-4 text-[#4285F4]" />
+              <Upload className="h-4 w-4 text-ink-500 neo:text-[#4285F4]" />
               导入
             </button>
 
             {importMenuOpen && (
-              <div className="absolute top-full right-0 mt-2 w-48 bg-[#F0F0E8] fresh:bg-white rounded-none fresh:rounded-md shadow-[4px_4px_0px_0px_#000000] fresh:shadow-lg border border-black fresh:border-slate-200 overflow-hidden z-50">
+              <div className="absolute right-0 top-full z-50 mt-2 w-48 overflow-hidden rounded-xl border border-hairline bg-white shadow-elev-lg neo:rounded-none neo:border-black neo:bg-[#F0F0E8] neo:shadow-[4px_4px_0px_0px_#000000]">
                 {onAIImport && (
                   <button
                     onClick={() => {
                       setImportMenuOpen(false);
                       onAIImport();
                     }}
-                    className="w-full px-4 py-3 text-left text-sm font-mono fresh:font-sans uppercase fresh:normal-case tracking-wide fresh:tracking-normal text-black hover:bg-[#E5E5E0] fresh:hover:bg-slate-50 flex items-center gap-2"
+                    className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm text-ink transition-colors hover:bg-paper-100 neo:font-mono neo:uppercase neo:tracking-wide neo:text-black neo:hover:bg-[#E5E5E0]"
                   >
-                    <Sparkles className="w-4 h-4 text-black" />
+                    <Sparkles className="h-4 w-4 text-ink-500 neo:text-black" />
                     AI 导入
                   </button>
                 )}
@@ -208,9 +209,9 @@ export const Header: React.FC<HeaderProps> = ({
                       setImportMenuOpen(false);
                       onImport();
                     }}
-                    className="w-full px-4 py-3 text-left text-sm font-mono fresh:font-sans uppercase fresh:normal-case tracking-wide fresh:tracking-normal text-black hover:bg-[#E5E5E0] fresh:hover:bg-slate-50 flex items-center gap-2 border-t border-black fresh:border-slate-200"
+                    className="flex w-full items-center gap-2 border-t border-hairline px-4 py-3 text-left text-sm text-ink transition-colors hover:bg-paper-100 neo:border-black neo:font-mono neo:uppercase neo:tracking-wide neo:text-black neo:hover:bg-[#E5E5E0]"
                   >
-                    <Upload className="w-4 h-4 text-[#4285F4]" />
+                    <Upload className="h-4 w-4 text-ink-500 neo:text-[#4285F4]" />
                     JSON 导入
                   </button>
                 )}
@@ -227,7 +228,7 @@ export const Header: React.FC<HeaderProps> = ({
           新建简历
         </Button>
 
-        <div className="ml-2 pl-2 border-l border-black fresh:border-slate-200">
+        <div className="ml-2 border-l border-hairline pl-2 neo:border-black">
           <UserMenu />
         </div>
       </div>

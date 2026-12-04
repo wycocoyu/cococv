@@ -161,7 +161,7 @@ const FAQ_ITEMS: { q: string; a: ReactNode }[] = [
     a: (
       <>
         我们仅在为你提供功能所必需的范围内处理简历数据，具体收集与使用方式见{' '}
-        <Link to="/privacy" className="text-blue-600 dark:text-blue-400 hover:underline">
+        <Link to="/privacy" className="text-brand-deep underline underline-offset-2">
           隐私政策
         </Link>
         。
@@ -173,7 +173,7 @@ const FAQ_ITEMS: { q: string; a: ReactNode }[] = [
     a: (
       <>
         AI 生成的文本与建议仅供参考，可能存在不准确之处，请在采用前自行核对，详见{' '}
-        <Link to="/terms" className="text-blue-600 dark:text-blue-400 hover:underline">
+        <Link to="/terms" className="text-brand-deep underline underline-offset-2">
           服务条款
         </Link>
         。
@@ -181,6 +181,31 @@ const FAQ_ITEMS: { q: string; a: ReactNode }[] = [
     )
   }
 ]
+
+/** 顶栏图标按钮：统一尺寸与悬停反馈，避免每个入口各写一套 */
+function NavIconButton({
+  children,
+  label,
+  onClick,
+  className = '',
+}: {
+  children: ReactNode
+  label: string
+  onClick?: () => void
+  className?: string
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={label}
+      aria-label={label}
+      className={`flex h-8 items-center justify-center gap-1.5 rounded-lg px-2 text-ink-700 transition-colors hover:bg-paper-200/70 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${className}`}
+    >
+      {children}
+    </button>
+  )
+}
 
 // 自然语言生成卡内的小型"命令条"预览（real component preview，非 fake screenshot）
 function CommandBar() {
@@ -195,9 +220,9 @@ function CommandBar() {
     return () => clearInterval(t)
   }, [])
   return (
-    <div className="relative mt-4 border-2 fresh:border border-black fresh:border-slate-200 bg-white px-3.5 py-2.5 flex items-center gap-2.5">
-      <span className="inline-block h-2 w-2 bg-[#1a73e8] shrink-0" />
-      <div className="flex-1 min-w-0 relative h-5 overflow-hidden">
+    <div className="relative mt-5 flex items-center gap-2.5 rounded-xl border border-hairline bg-paper px-3.5 py-2.5">
+      <span className="inline-block h-1.5 w-1.5 shrink-0 rounded-full bg-brand" />
+      <div className="relative h-5 min-w-0 flex-1 overflow-hidden">
         <AnimatePresence mode="wait">
           <motion.span
             key={idx}
@@ -205,14 +230,14 @@ function CommandBar() {
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: -12, opacity: 0 }}
             transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-            className="absolute inset-0 text-[13px] text-slate-700 truncate"
+            className="absolute inset-0 truncate text-[13px] text-ink-700"
           >
             {phrases[idx]}
           </motion.span>
         </AnimatePresence>
       </div>
-      <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-mono fresh:font-sans text-slate-500 border border-black fresh:border-slate-200 px-1.5 py-0.5 shrink-0">
-        <CornerDownLeft className="w-3 h-3" />
+      <span className="hidden shrink-0 items-center gap-1 rounded-md border border-hairline bg-white px-1.5 py-0.5 text-[10px] text-ink-400 sm:inline-flex">
+        <CornerDownLeft className="h-3 w-3" />
         回车
       </span>
     </div>
@@ -222,40 +247,40 @@ function CommandBar() {
 // PDF 导出卡内的迷你简历预览条（结构化 hairline 简历骨架，非 div fake screenshot）
 function PdfPreview() {
   return (
-    <div className="mt-5 border-2 fresh:border border-black fresh:border-slate-200 bg-white p-4">
-      <div className="grid grid-cols-12 gap-x-4 gap-y-3 text-slate-700">
-        <div className="col-span-12 flex items-end justify-between border-b border-black fresh:border-slate-200 pb-3">
+    <div className="mt-5 rounded-xl border border-hairline bg-paper p-4 sm:p-5">
+      <div className="grid grid-cols-12 gap-x-4 gap-y-3 text-ink-700">
+        <div className="col-span-12 flex items-end justify-between border-b border-hairline pb-3">
           <div>
-            <div className="h-3 w-28 bg-black" />
-            <div className="mt-1.5 h-2 w-20 bg-slate-400" />
+            <div className="h-3 w-28 rounded-sm bg-ink" />
+            <div className="mt-1.5 h-2 w-20 rounded-sm bg-ink-300" />
           </div>
-          <div className="flex items-center gap-1.5 text-[10px] font-mono fresh:font-sans text-slate-500">
-            <span className="inline-block h-1.5 w-1.5 bg-[#1a73e8]" />
+          <div className="flex items-center gap-1.5 text-[10px] text-ink-400">
+            <span className="inline-block h-1.5 w-1.5 rounded-full bg-brand" />
             A4 · 1 页
           </div>
         </div>
         <div className="col-span-12 mt-1">
-          <div className="h-1.5 w-12 bg-[#1a73e8] mb-2" />
+          <div className="mb-2 h-1.5 w-12 rounded-sm bg-brand" />
           <div className="space-y-1.5">
-            <div className="h-1.5 w-full bg-slate-300" />
-            <div className="h-1.5 w-[92%] bg-slate-300" />
-            <div className="h-1.5 w-[78%] bg-slate-300" />
+            <div className="h-1.5 w-full rounded-sm bg-ink-300/70" />
+            <div className="h-1.5 w-[92%] rounded-sm bg-ink-300/70" />
+            <div className="h-1.5 w-[78%] rounded-sm bg-ink-300/70" />
           </div>
         </div>
         <div className="col-span-7">
-          <div className="h-1.5 w-16 bg-[#1a73e8] mb-2" />
+          <div className="mb-2 h-1.5 w-16 rounded-sm bg-brand" />
           <div className="space-y-1.5">
-            <div className="h-1.5 w-[88%] bg-slate-300" />
-            <div className="h-1.5 w-[70%] bg-slate-300" />
+            <div className="h-1.5 w-[88%] rounded-sm bg-ink-300/70" />
+            <div className="h-1.5 w-[70%] rounded-sm bg-ink-300/70" />
           </div>
         </div>
         <div className="col-span-5">
-          <div className="h-1.5 w-12 bg-[#1a73e8] mb-2" />
+          <div className="mb-2 h-1.5 w-12 rounded-sm bg-brand" />
           <div className="flex flex-wrap gap-1">
-            <span className="h-3 w-10 bg-slate-300" />
-            <span className="h-3 w-14 bg-slate-300" />
-            <span className="h-3 w-8 bg-slate-300" />
-            <span className="h-3 w-12 bg-slate-300" />
+            <span className="h-3 w-10 rounded-sm bg-ink-300/70" />
+            <span className="h-3 w-14 rounded-sm bg-ink-300/70" />
+            <span className="h-3 w-8 rounded-sm bg-ink-300/70" />
+            <span className="h-3 w-12 rounded-sm bg-ink-300/70" />
           </div>
         </div>
       </div>
@@ -370,57 +395,53 @@ export default function LandingPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F6F3EC] fresh:bg-slate-50 bg-[linear-gradient(rgba(10,10,10,0.05)_1px,transparent_1px),linear-gradient(90deg,rgba(10,10,10,0.05)_1px,transparent_1px)] fresh:bg-none bg-[size:32px_32px] text-slate-900 font-hero antialiased selection:bg-[#D7E7FF] selection:text-[#0a0a0a]">
-      {/* 顶部导航 - neo-brutalist 风格 */}
-      <nav className={`fixed top-0 left-0 right-0 z-50 bg-[#F6F3EC] fresh:bg-slate-50 border-b-[1.5px] fresh:border-b border-black fresh:border-slate-200 transition-all duration-300`}>
-        <div className="max-w-7xl mx-auto px-6 flex items-center justify-between h-14">
-          <div className="flex items-center gap-2.5 cursor-pointer group shrink-0 min-w-0" onClick={() => navigate('/')}>
-            <div className="w-9 h-9 bg-[#4285F4] flex items-center justify-center border border-black fresh:border-slate-200 shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm group-hover:translate-x-[1px] group-hover:translate-y-[1px] group-hover:shadow-none transition-all shrink-0">
-              <span className="text-white font-mono fresh:font-sans font-black text-sm italic">CV</span>
+    <div className="ed-canvas min-h-screen font-hero text-ink antialiased selection:bg-brand-soft selection:text-ink">
+      {/* 顶部导航：半透明毛玻璃 + 发丝下边线，滚动时内容从下方穿过不割裂 */}
+      <nav className="fixed left-0 right-0 top-0 z-50 border-b border-hairline/80 bg-paper/80 backdrop-blur-md">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-6">
+          <div
+            className="group flex min-w-0 shrink-0 cursor-pointer items-center gap-2.5"
+            onClick={() => navigate('/')}
+          >
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-ink transition-transform group-hover:scale-105">
+              <span className="font-mono text-xs font-black italic text-paper">CV</span>
             </div>
-            <span className="text-black font-mono fresh:font-sans font-bold text-base uppercase fresh:normal-case tracking-wide fresh:tracking-normal">CocoCV</span>
+            <span className="text-base font-bold tracking-tight text-ink">CocoCV</span>
             <BetaBadge className="-ml-1 translate-y-[-6px]" />
           </div>
 
           <div className="flex items-center gap-2">
             {/* 次要工具统一收进一个容器，避免每个入口都像主按钮。 */}
-            <div className="flex h-10 items-center gap-0.5 border-2 fresh:border border-black fresh:border-slate-200 bg-white p-0.5 shadow-[2px_2px_0px_0px_#000000] fresh:rounded-lg fresh:shadow-sm">
+            <div className="flex h-9 items-center gap-0.5 rounded-xl border border-hairline bg-white/90 p-0.5 shadow-elev-xs">
               <a
                 href={REPO_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hidden h-8 items-center gap-1.5 bg-black px-2 text-white transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4285F4] fresh:rounded-md md:flex"
+                className="hidden h-8 items-center gap-1.5 rounded-lg bg-ink px-2 text-paper transition-colors hover:bg-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand md:flex"
                 title="在 GitHub 查看项目"
                 aria-label={githubStars === null ? '在 GitHub 查看项目' : `在 GitHub 查看项目，${githubStars.toLocaleString()} 个 Star`}
               >
                 <Github className="h-4 w-4 shrink-0" />
                 {githubStars !== null && (
-                  <span className="tabular-nums text-xs font-mono fresh:font-sans font-semibold tracking-tight">{githubStars.toLocaleString()}</span>
+                  <span className="font-mono text-xs font-semibold tabular-nums tracking-tight">
+                    {githubStars.toLocaleString()}
+                  </span>
                 )}
               </a>
               {canUseDarkMode && (
-                <button
-                  type="button"
+                <NavIconButton
+                  label={isDark ? '切换到浅色模式' : '切换到深色模式'}
                   onClick={() => setTheme(isDark ? 'light' : 'dark')}
-                  className="flex h-8 items-center justify-center gap-1.5 px-2 text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4285F4] fresh:rounded-md"
-                  title={isDark ? '切换到浅色模式' : '切换到深色模式'}
-                  aria-label={isDark ? '切换到浅色模式' : '切换到深色模式'}
                 >
-                  {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+                  {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
                   <span className="hidden text-xs font-medium lg:inline">{isDark ? '浅色' : '深色'}</span>
-                </button>
+                </NavIconButton>
               )}
               <div className="relative hidden md:block" ref={wechatMenuRef}>
-                <button
-                  type="button"
-                  onClick={() => setShowWechatCard((prev) => !prev)}
-                  className="flex h-8 items-center justify-center gap-1.5 px-2 text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4285F4] fresh:rounded-md"
-                  title="联系我"
-                  aria-label="联系我"
-                >
+                <NavIconButton label="联系我" onClick={() => setShowWechatCard((prev) => !prev)}>
                   <WechatIcon className="h-4 w-4 shrink-0 text-[#07C160]" />
                   <span className="hidden text-xs font-medium lg:inline">联系</span>
-                </button>
+                </NavIconButton>
                 <AnimatePresence>
                   {showWechatCard && (
                     <motion.div
@@ -428,18 +449,18 @@ export default function LandingPage() {
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: 8 }}
                       transition={{ duration: 0.15 }}
-                      className="absolute right-0 top-full z-50 mt-2 w-[220px] border-2 fresh:border border-black fresh:border-slate-200 bg-white shadow-[4px_4px_0px_0px_#000000] fresh:shadow-md"
+                      className="absolute right-0 top-full z-50 mt-2 w-[220px] overflow-hidden rounded-xl border border-hairline bg-white shadow-elev-lg"
                     >
-                      <div className="p-4 border-b-2 border-black fresh:border-slate-200">
+                      <div className="border-b border-hairline p-4">
                         <div className="flex items-start justify-between gap-3">
                           <div>
-                            <div className="text-sm font-bold">联系我</div>
-                            <div className="mt-1 text-xs text-slate-500">微信扫码、直接沟通</div>
+                            <div className="text-sm font-bold text-ink">联系我</div>
+                            <div className="mt-1 text-xs text-ink-500">微信扫码、直接沟通</div>
                           </div>
                           <button
                             type="button"
                             onClick={() => setShowWechatCard(false)}
-                            className="rounded p-1 text-slate-400 hover:bg-slate-100 transition-colors"
+                            className="rounded p-1 text-ink-400 transition-colors hover:bg-paper-100 hover:text-ink"
                             aria-label="关闭联系卡片"
                           >
                             <X className="h-4 w-4" />
@@ -450,9 +471,9 @@ export default function LandingPage() {
                         <img
                           src="/contact-wechat-qr.jpg"
                           alt="微信二维码"
-                          className="w-full object-cover"
+                          className="w-full rounded-lg object-cover"
                         />
-                        <div className="mt-3 text-center text-[11px] text-slate-400">
+                        <div className="mt-3 text-center text-[11px] text-ink-400">
                           扫码后备注：简历站
                         </div>
                       </div>
@@ -461,56 +482,46 @@ export default function LandingPage() {
                 </AnimatePresence>
               </div>
               {/* 界面皮肤:点击弹出选择框(Landing 与 Workspace 共用同一 localStorage + <html> data-skin) */}
-              <button
-                type="button"
-                onClick={() => setShowSkinPicker(true)}
-                className="flex h-8 items-center justify-center gap-1.5 px-2 text-slate-700 transition-colors hover:bg-[#D7E7FF] hover:text-[#1a73e8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4285F4] fresh:rounded-md"
-                title="选择界面皮肤"
-                aria-label="界面皮肤"
-              >
+              <NavIconButton label="选择界面皮肤" onClick={() => setShowSkinPicker(true)}>
                 <Palette className="h-4 w-4 shrink-0" />
                 <span className="hidden text-xs font-medium lg:inline">皮肤</span>
-              </button>
+              </NavIconButton>
               <SkinPickerModal
                 open={showSkinPicker}
                 onPicked={() => setShowSkinPicker(false)}
                 onClose={() => setShowSkinPicker(false)}
               />
-              <button
-                type="button"
+              <NavIconButton
+                label="浏览 21 套免费简历模板"
                 onClick={() => navigate('/templates')}
-                className="hidden h-8 items-center justify-center gap-1.5 px-2 text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4285F4] fresh:rounded-md md:flex"
-                title="浏览 21 套免费简历模板"
-                aria-label="浏览模板广场"
+                className="hidden md:flex"
               >
-                <LayoutGrid className="w-4 h-4 shrink-0" />
+                <LayoutGrid className="h-4 w-4 shrink-0" />
                 <span className="hidden text-xs font-medium lg:inline">模板</span>
-              </button>
-              <button
-                type="button"
+              </NavIconButton>
+              <NavIconButton
+                label="查看更新日志"
                 onClick={() => navigate('/changelog')}
-                className="hidden h-8 items-center justify-center gap-1.5 px-2 text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4285F4] fresh:rounded-md md:flex"
-                title="查看更新日志"
-                aria-label="查看更新日志"
+                className="hidden md:flex"
               >
-                <Clock className="w-4 h-4 shrink-0" />
+                <Clock className="h-4 w-4 shrink-0" />
                 <span className="hidden text-xs font-medium lg:inline">更新</span>
-              </button>
+              </NavIconButton>
             </div>
             {agentEnabled && (
               <button
                 type="button"
                 onClick={handleOpenAgent}
-                className="hidden h-10 items-center gap-2 border-2 fresh:border border-black fresh:border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 shadow-[2px_2px_0px_0px_#000000] transition-colors hover:bg-[#D7E7FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4285F4] fresh:rounded-lg fresh:font-sans fresh:shadow-sm md:flex"
+                className="hidden h-9 items-center gap-2 rounded-xl border border-hairline bg-white px-3 text-sm font-semibold text-ink-700 shadow-elev-xs transition-colors hover:border-paper-300 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand md:flex"
               >
-                <Bot className="h-4 w-4 shrink-0 text-[#4285F4]" />
+                <Bot className="h-4 w-4 shrink-0 text-brand" />
                 <span>AI 助手</span>
               </button>
             )}
             <button
               type="button"
               onClick={() => navigate('/my-resumes')}
-              className="inline-flex h-10 items-center justify-center gap-2 border-2 fresh:border border-black fresh:border-[#356fd6] bg-[#4285F4] px-3 text-sm font-bold text-white shadow-[2px_2px_0px_0px_#000000] transition-colors hover:bg-[#3478e5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4285F4] focus-visible:ring-offset-2 fresh:rounded-lg fresh:font-sans fresh:shadow-sm sm:px-4"
+              className="inline-flex h-9 items-center justify-center gap-2 rounded-xl bg-ink px-3 text-sm font-semibold text-paper shadow-elev-xs transition-colors hover:bg-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 sm:px-4"
             >
               <FileText className="h-4 w-4 shrink-0" />
               我的简历
@@ -519,47 +530,50 @@ export default function LandingPage() {
         </div>
       </nav>
 
-      {/* Hero 区域 */}
-      <section className="relative px-6 pb-14 pt-24 sm:pt-28">
-        <div className="max-w-4xl mx-auto text-center">
-          {/* 超大 serif 标题 + mono 标签 */}
-          <motion.div {...popIn} className="border-2 fresh:border border-black fresh:border-slate-200 bg-[#fffdf8] fresh:bg-white p-8 sm:p-10 shadow-[6px_6px_0px_0px_#000000] fresh:rounded-2xl fresh:shadow-[0_12px_32px_rgba(15,23,42,0.08)] dark:border-white dark:bg-slate-900 dark:shadow-[6px_6px_0px_0px_#ffffff]">
-            <div className="mb-5 inline-flex bg-[#D7E7FF] px-2 py-1 text-[10px] font-black uppercase fresh:rounded-full fresh:normal-case tracking-[0.06em] text-[#1a73e8]">
-              // AI RESUME PLATFORM
-            </div>
-            <motion.h1
-              {...popIn}
-              transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1], delay: 0.08 }}
-              className="text-4xl sm:text-5xl lg:text-6xl font-serif font-bold tracking-tight leading-[1.1] text-black dark:text-white"
-            >
-              帮你把经历<span className="text-[#4285F4]">聊成</span>一份好简历
-            </motion.h1>
-            <motion.p
-              {...popIn}
-              transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1], delay: 0.16 }}
-              className="mt-5 text-base sm:text-lg text-slate-600 dark:text-slate-400 leading-relaxed"
-            >
-              说一句你的经历、AI 陪你把它理成条理清晰、对得上岗位的简历。
-            </motion.p>
+      {/* Hero 区域：标题直接落在画布上，不套白盒，让字号与留白自己说话 */}
+      <section className="relative px-6 pb-16 pt-28 sm:pt-36">
+        <div className="mx-auto max-w-4xl text-center">
+          <motion.div {...popIn} className="ed-eyebrow mb-6 justify-center">
+            AI Resume Platform
           </motion.div>
+
+          <motion.h1
+            {...popIn}
+            transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1], delay: 0.08 }}
+            className="font-serif text-[2.5rem] font-bold leading-[1.12] tracking-tight text-ink sm:text-6xl lg:text-[4.25rem]"
+          >
+            帮你把经历聊成
+            <span className="ed-mark">一份好简历</span>
+          </motion.h1>
+
+          <motion.p
+            {...popIn}
+            transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1], delay: 0.16 }}
+            className="mx-auto mt-6 max-w-xl text-base leading-relaxed text-ink-500 sm:text-lg"
+          >
+            说一句你的经历、AI 陪你把它理成条理清晰、对得上岗位的简历。
+          </motion.p>
 
           {agentEnabled ? (
             <motion.div
               {...popIn}
               transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1], delay: 0.24 }}
-              className="mx-auto mt-5 max-w-3xl"
+              className="mx-auto mt-10 max-w-3xl"
             >
-              <form onSubmit={handleHeroSubmit} className="relative border-2 fresh:border border-black fresh:border-slate-200 bg-white shadow-[4px_4px_0px_0px_#000000] fresh:rounded-xl fresh:shadow-sm focus-within:shadow-[2px_2px_0px_0px_#000000] fresh:focus-within:border-blue-400 fresh:focus-within:shadow-[0_8px_24px_rgba(59,130,246,0.12)] focus-within:translate-x-[2px] fresh:focus-within:translate-x-0 focus-within:translate-y-[2px] fresh:focus-within:translate-y-0 transition-all dark:border-white dark:bg-slate-900 dark:shadow-[4px_4px_0px_0px_#ffffff] dark:focus-within:shadow-[2px_2px_0px_0px_#ffffff] dark:focus-within:translate-x-[2px] dark:focus-within:translate-y-[2px]">
+              <form
+                onSubmit={handleHeroSubmit}
+                className="relative rounded-2xl border border-hairline bg-white shadow-elev-md transition-all focus-within:border-brand/60 focus-within:shadow-elev-lg"
+              >
                 {heroImages.length > 0 && (
                   <div className="flex flex-wrap gap-2 px-4 pt-4">
                     {heroImages.map((file, i) => (
-                      <div key={i} className="relative h-16 w-16 overflow-hidden border border-black fresh:border-slate-200 dark:border-white">
+                      <div key={i} className="relative h-16 w-16 overflow-hidden rounded-lg border border-hairline">
                         <img src={URL.createObjectURL(file)} alt="粘贴的简历截图" className="h-full w-full object-cover" />
                         <button
                           type="button"
                           aria-label="移除图片"
                           onClick={() => removeHeroImage(i)}
-                          className="absolute right-0.5 top-0.5 flex h-4 w-4 items-center justify-center border border-black fresh:border-slate-200 bg-white text-black hover:bg-red-500 hover:text-white dark:border-white dark:bg-slate-900 dark:text-white dark:hover:bg-red-500"
+                          className="absolute right-0.5 top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-ink text-paper transition-colors hover:bg-red-600"
                         >
                           <X className="h-2.5 w-2.5" />
                         </button>
@@ -579,15 +593,15 @@ export default function LandingPage() {
                   }}
                   rows={3}
                   placeholder="说说你做过什么，我来帮你写成简历（也可以直接粘贴简历截图）"
-                  className="w-full resize-none bg-transparent px-5 py-4 pr-16 text-base text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none"
+                  className="w-full resize-none bg-transparent px-5 py-4 pr-16 text-base text-ink placeholder:text-ink-400 focus:outline-none"
                 />
                 <button
                   type="submit"
                   aria-label="开始"
                   disabled={!heroInput.trim() && heroImages.length === 0}
-                  className="absolute right-3 bottom-3 h-11 w-11 flex items-center justify-center border-2 fresh:border border-black fresh:border-blue-500 bg-[#D7E7FF] fresh:bg-[#4285F4] text-black fresh:text-white hover:bg-[#bcdaff] fresh:hover:bg-[#3478e5] disabled:opacity-40 disabled:cursor-not-allowed transition-all fresh:rounded-lg active:translate-x-[1px] fresh:active:translate-x-0 active:translate-y-[1px] fresh:active:translate-y-0 active:shadow-none dark:border-white"
+                  className="absolute bottom-3 right-3 flex h-11 w-11 items-center justify-center rounded-xl bg-ink text-paper transition-all hover:bg-ink-700 active:scale-95 disabled:cursor-not-allowed disabled:opacity-25"
                 >
-                  <ArrowUpRight className="w-5 h-5" strokeWidth={2.5} />
+                  <ArrowUpRight className="h-5 w-5" strokeWidth={2.5} />
                 </button>
               </form>
 
@@ -597,36 +611,36 @@ export default function LandingPage() {
                     key={chip}
                     type="button"
                     onClick={() => (chip === JD_OPTIMIZE_CHIP ? startJdOptimize() : startWithText(chip))}
-                    className="px-3.5 py-1.5 border-2 fresh:border border-black fresh:border-slate-200 bg-white text-xs font-mono fresh:font-sans text-slate-700 hover:bg-slate-100 active:translate-x-[1px] fresh:active:translate-x-0 active:translate-y-[1px] fresh:active:translate-y-0 active:shadow-none transition-all shadow-[2px_2px_0px_0px_#000000] fresh:rounded-full fresh:shadow-none dark:border-white dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:shadow-[2px_2px_0px_0px_#ffffff]"
+                    className="rounded-full border border-hairline bg-white/80 px-3.5 py-1.5 text-xs text-ink-700 transition-all hover:border-paper-300 hover:bg-white hover:text-ink"
                   >
                     {chip}
                   </button>
                 ))}
               </div>
 
-              <div className="mt-6">
+              <div className="mt-8">
                 <div className="mb-3 flex items-center justify-center gap-3">
-                  <span className="h-px w-8 bg-slate-300 dark:bg-slate-600" />
-                  <span className="text-xs font-mono fresh:font-sans font-bold tracking-wide fresh:tracking-normal text-slate-400 dark:text-slate-500">
+                  <span className="h-px w-8 bg-paper-300" />
+                  <span className="text-xs text-ink-400">
                     已有简历？也可以直接开始
                   </span>
-                  <span className="h-px w-8 bg-slate-300 dark:bg-slate-600" />
+                  <span className="h-px w-8 bg-paper-300" />
                 </div>
                 <div className="flex flex-wrap items-center justify-center gap-3">
                   <button
                     type="button"
                     onClick={() => navigate('/create-new')}
-                    className="inline-flex h-12 min-w-36 items-center justify-center gap-2 px-5 border-2 fresh:border border-black fresh:border-slate-200 bg-white text-slate-900 font-bold text-sm hover:bg-[#D7E7FF] active:translate-x-[2px] fresh:active:translate-x-0 active:translate-y-[2px] fresh:active:translate-y-0 active:shadow-none transition-all shadow-[4px_4px_0px_0px_#000000] fresh:rounded-lg fresh:shadow-sm dark:border-white dark:bg-slate-900 dark:text-white dark:hover:bg-slate-800 dark:shadow-[4px_4px_0px_0px_#ffffff]"
+                    className="inline-flex h-11 min-w-36 items-center justify-center gap-2 rounded-xl border border-hairline bg-white px-5 text-sm font-semibold text-ink shadow-elev-xs transition-all hover:border-paper-300 hover:shadow-elev-sm"
                   >
-                    <Upload className="w-5 h-5" strokeWidth={2.5} />
+                    <Upload className="h-4 w-4" strokeWidth={2.25} />
                     直接导入
                   </button>
                   <button
                     type="button"
                     onClick={() => navigate('/my-resumes')}
-                    className="inline-flex h-12 min-w-36 items-center justify-center gap-2 px-5 border-2 fresh:border border-black fresh:border-slate-200 bg-white text-slate-900 font-bold text-sm hover:bg-[#D7E7FF] active:translate-x-[2px] fresh:active:translate-x-0 active:translate-y-[2px] fresh:active:translate-y-0 active:shadow-none transition-all shadow-[4px_4px_0px_0px_#000000] fresh:rounded-lg fresh:shadow-sm dark:border-white dark:bg-slate-900 dark:text-white dark:hover:bg-slate-800 dark:shadow-[4px_4px_0px_0px_#ffffff]"
+                    className="inline-flex h-11 min-w-36 items-center justify-center gap-2 rounded-xl border border-hairline bg-white px-5 text-sm font-semibold text-ink shadow-elev-xs transition-all hover:border-paper-300 hover:shadow-elev-sm"
                   >
-                    <FileText className="w-5 h-5" strokeWidth={2.5} />
+                    <FileText className="h-4 w-4" strokeWidth={2.25} />
                     选择已有简历
                   </button>
                 </div>
@@ -636,14 +650,14 @@ export default function LandingPage() {
             <motion.div
               {...popIn}
               transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1], delay: 0.24 }}
-              className="mt-9 flex items-center justify-center"
+              className="mt-10 flex items-center justify-center"
             >
               <button
                 onClick={() => navigate('/create-new')}
-                className="px-7 py-3.5 border-2 fresh:border border-black fresh:border-slate-200 bg-[#D7E7FF] text-black font-bold text-base hover:bg-[#bcdaff] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all shadow-[4px_4px_0px_0px_#000000] fresh:shadow-md"
+                className="inline-flex items-center rounded-xl bg-ink px-7 py-3.5 text-base font-semibold text-paper shadow-elev-md transition-all hover:bg-ink-700 hover:shadow-elev-lg"
               >
                 开始创建
-                <ChevronRight className="inline w-5 h-5 ml-2" strokeWidth={2.5} />
+                <ChevronRight className="ml-2 h-5 w-5" strokeWidth={2.5} />
               </button>
             </motion.div>
           )}
@@ -654,30 +668,28 @@ export default function LandingPage() {
             href={REPO_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-4 inline-flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400 hover:text-[#1a73e8] dark:hover:text-[#4285F4] transition-colors"
+            className="mt-6 inline-flex items-center gap-1.5 text-sm text-ink-400 transition-colors hover:text-ink"
           >
-            <Star className="w-4 h-4" />
+            <Star className="h-4 w-4" />
             觉得有用、欢迎在 GitHub 点个 Star
           </motion.a>
         </div>
       </section>
 
       {/* 痛点区 */}
-      <section className="px-6 pt-12 pb-16 bg-[#EFE9F8] border-y-[1.5px] border-black fresh:border-slate-200">
-        <div className="max-w-5xl mx-auto">
-          <motion.div {...reveal} className="max-w-2xl mb-10">
-            <div className="mb-3 inline-flex bg-[#D7E7FF] px-2 py-1 text-[10px] font-black uppercase fresh:normal-case tracking-[0.06em] text-[#1a73e8]">
-              // PAIN POINTS
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-serif font-bold tracking-tight text-black dark:text-white">
+      <section className="px-6 py-20 sm:py-24">
+        <div className="mx-auto max-w-5xl">
+          <motion.div {...reveal} className="mb-12 max-w-2xl">
+            <div className="ed-eyebrow mb-4">Pain Points</div>
+            <h2 className="font-serif text-3xl font-bold tracking-tight text-ink sm:text-4xl">
               写简历的累・你应该最懂
             </h2>
-            <p className="mt-3 text-base text-slate-600 dark:text-slate-400 leading-relaxed">
+            <p className="mt-4 text-base leading-relaxed text-ink-500">
               不是你不会写，是没人陪你把零散经历理清楚、对着岗位改到位。
             </p>
           </motion.div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-0">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {PAIN_POINTS.map((pain, i) => {
               const Icon = pain.icon
               return (
@@ -687,13 +699,13 @@ export default function LandingPage() {
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true, amount: 0.3 }}
                   transition={{ duration: 0.55, delay: i * 0.08, ease: [0.16, 1, 0.3, 1] }}
-                  className="border border-black fresh:border-slate-200 bg-white p-6 dark:border-white dark:bg-slate-900"
+                  className="ed-card p-6"
                 >
-                  <div className="flex items-center justify-center w-10 h-10 border-2 fresh:border border-black fresh:border-slate-200 bg-slate-100 mb-4 dark:border-white dark:bg-slate-800">
-                    <Icon className="w-5 h-5 text-slate-600 dark:text-slate-300" />
+                  <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl border border-hairline bg-paper-100">
+                    <Icon className="h-5 w-5 text-ink-700" />
                   </div>
-                  <h3 className="text-base font-bold text-black dark:text-white">{pain.title}</h3>
-                  <p className="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed">{pain.desc}</p>
+                  <h3 className="text-base font-bold text-ink">{pain.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-ink-500">{pain.desc}</p>
                 </motion.div>
               )
             })}
@@ -702,21 +714,19 @@ export default function LandingPage() {
       </section>
 
       {/* 能力区域 - bento 网格 */}
-      <section className="px-6 pt-16 pb-16 bg-[#EAF8E0] border-y-[1.5px] border-black fresh:border-slate-200">
-        <div className="max-w-5xl mx-auto">
-          <motion.div {...reveal} className="max-w-2xl mb-10">
-            <div className="mb-3 inline-flex bg-[#D7E7FF] px-2 py-1 text-[10px] font-black uppercase fresh:normal-case tracking-[0.06em] text-[#1a73e8]">
-              // CAPABILITIES
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-serif font-bold tracking-tight text-black dark:text-white">
+      <section className="px-6 py-20 sm:py-24">
+        <div className="mx-auto max-w-5xl">
+          <motion.div {...reveal} className="mb-12 max-w-2xl">
+            <div className="ed-eyebrow mb-4">Capabilities</div>
+            <h2 className="font-serif text-3xl font-bold tracking-tight text-ink sm:text-4xl">
               一份简历・从写到投・都帮你想到了
             </h2>
-            <p className="mt-3 text-base text-slate-600 dark:text-slate-400 leading-relaxed">
+            <p className="mt-4 text-base leading-relaxed text-ink-500">
               围绕简历制作的全流程能力，每一步都由 AI 协助。
             </p>
           </motion.div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-6 gap-0">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-6">
             {CAPABILITIES.map((cap, i) => {
               const Icon = cap.icon
               const isHero = cap.variant === 'command' || cap.variant === 'pdf'
@@ -727,17 +737,19 @@ export default function LandingPage() {
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true, amount: 0.3 }}
                   transition={{ duration: 0.55, delay: i * 0.05, ease: [0.16, 1, 0.3, 1] }}
-                  className={`${cap.span} border border-black fresh:border-slate-200 p-6 bg-white dark:border-white dark:bg-slate-900 ${
-                    isHero ? 'bg-[#D7E7FF] dark:bg-[#D7E7FF]/80' : ''
-                  }`}
+                  className={`${cap.span} ed-card p-6`}
                 >
-                  <div className={`flex items-center justify-center w-10 h-10 border-2 fresh:border border-black fresh:border-slate-200 mb-4 ${
-                    isHero ? 'bg-[#4285F4] text-white border-black fresh:bg-[#4285F4] fresh:text-white fresh:border-slate-200' : 'bg-[#4285F4] text-white border-black fresh:border-slate-200'
-                  }`}>
-                    <Icon className="w-5 h-5" strokeWidth={2.5} />
+                  <div
+                    className={`mb-4 flex h-10 w-10 items-center justify-center rounded-xl ${
+                      isHero
+                        ? 'bg-ink text-paper'
+                        : 'border border-hairline bg-paper-100 text-ink-700'
+                    }`}
+                  >
+                    <Icon className="h-5 w-5" strokeWidth={2.25} />
                   </div>
-                  <h3 className={`text-base font-bold ${isHero ? 'text-black' : 'text-black dark:text-white'}`}>{cap.title}</h3>
-                  <p className={`mt-2 text-sm leading-relaxed ${isHero ? 'text-[#1b3a66]' : 'text-slate-600 dark:text-slate-400'}`}>{cap.desc}</p>
+                  <h3 className="text-base font-bold text-ink">{cap.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-ink-500">{cap.desc}</p>
                   {cap.variant === 'command' && <CommandBar />}
                   {cap.variant === 'pdf' && <PdfPreview />}
                 </motion.div>
@@ -748,21 +760,19 @@ export default function LandingPage() {
       </section>
 
       {/* 使用流程区：三步 */}
-      <section className="px-6 py-16 bg-[#fffdf8] border-y-[1.5px] border-black fresh:border-slate-200 dark:border-white">
-        <div className="max-w-5xl mx-auto">
-          <motion.div {...reveal} className="max-w-2xl mb-10">
-            <div className="mb-3 inline-flex bg-[#D7E7FF] px-2 py-1 text-[10px] font-black uppercase fresh:normal-case tracking-[0.06em] text-[#1a73e8]">
-              // WORKFLOW
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-serif font-bold tracking-tight text-black dark:text-white">
+      <section className="px-6 py-20 sm:py-24">
+        <div className="mx-auto max-w-5xl">
+          <motion.div {...reveal} className="mb-12 max-w-2xl">
+            <div className="ed-eyebrow mb-4">Workflow</div>
+            <h2 className="font-serif text-3xl font-bold tracking-tight text-ink sm:text-4xl">
               三步：把零散经历变成能投的简历
             </h2>
-            <p className="mt-3 text-base text-slate-600 dark:text-slate-400 leading-relaxed">
+            <p className="mt-4 text-base leading-relaxed text-ink-500">
               从输入到导出，全程 AI 协助，不需要排版，不需要纠结措辞。
             </p>
           </motion.div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-0">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {STEPS.map((step, i) => {
               const Icon = step.icon
               return (
@@ -772,18 +782,18 @@ export default function LandingPage() {
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true, amount: 0.3 }}
                   transition={{ duration: 0.55, delay: i * 0.08, ease: [0.16, 1, 0.3, 1] }}
-                  className="border border-black fresh:border-slate-200 bg-white p-6 dark:border-white dark:bg-slate-900"
+                  className="ed-card p-6"
                 >
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center justify-center w-11 h-11 border-2 fresh:border border-black fresh:border-slate-200 bg-[#D7E7FF] text-black dark:border-white">
-                      <Icon className="w-5 h-5" strokeWidth={2.5} />
+                  <div className="mb-5 flex items-start justify-between">
+                    <div className="flex h-11 w-11 items-center justify-center rounded-xl border border-hairline bg-paper-100">
+                      <Icon className="h-5 w-5 text-ink-700" strokeWidth={2.25} />
                     </div>
-                    <span className="text-4xl font-serif font-black text-[#1a73e8] leading-none select-none" style={{ WebkitTextStroke: '1.5px #0a0a0a' }}>
+                    <span className="select-none font-serif text-5xl font-bold leading-none text-paper-300">
                       {i + 1}
                     </span>
                   </div>
-                  <h3 className="text-base font-bold text-black dark:text-white">{step.title}</h3>
-                  <p className="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed">{step.desc}</p>
+                  <h3 className="text-base font-bold text-ink">{step.title}</h3>
+                  <p className="mt-2 text-sm leading-relaxed text-ink-500">{step.desc}</p>
                 </motion.div>
               )
             })}
@@ -792,33 +802,31 @@ export default function LandingPage() {
       </section>
 
       {/* FAQ 区 */}
-      <section className="px-6 py-16">
-        <div className="max-w-3xl mx-auto">
-          <motion.div {...reveal} className="mb-10">
-            <div className="mb-3 inline-flex bg-[#D7E7FF] px-2 py-1 text-[10px] font-black uppercase fresh:normal-case tracking-[0.06em] text-[#1a73e8]">
-              // FAQ
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-serif font-bold tracking-tight text-black dark:text-white">
+      <section className="px-6 py-20 sm:py-24">
+        <div className="mx-auto max-w-3xl">
+          <motion.div {...reveal} className="mb-12">
+            <div className="ed-eyebrow mb-4">FAQ</div>
+            <h2 className="font-serif text-3xl font-bold tracking-tight text-ink sm:text-4xl">
               常见问题
             </h2>
           </motion.div>
 
-          <div className="border-2 fresh:border border-black fresh:border-slate-200 dark:border-white">
+          <div className="overflow-hidden rounded-2xl border border-hairline bg-white shadow-elev-sm">
             {FAQ_ITEMS.map((item, i) => {
               const open = openFaq === i
               return (
-                <div key={item.q}>
+                <div key={item.q} className="border-b border-hairline last:border-b-0">
                   <button
                     type="button"
                     onClick={() => setOpenFaq(open ? null : i)}
                     aria-expanded={open}
-                    className="w-full flex items-center justify-between gap-4 py-5 px-6 text-left border-b border-black fresh:border-slate-200 dark:border-white last:border-b-0 hover:bg-slate-50 dark:hover:bg-slate-900 transition-colors"
+                    className="flex w-full items-center justify-between gap-4 px-6 py-5 text-left transition-colors hover:bg-paper-50"
                   >
-                    <span className="text-[15px] sm:text-base font-bold text-black dark:text-white">
+                    <span className="text-[15px] font-semibold text-ink sm:text-base">
                       {item.q}
                     </span>
                     <ChevronRight
-                      className={`w-5 h-5 shrink-0 text-slate-400 transition-transform ${open ? 'rotate-90' : ''}`}
+                      className={`h-5 w-5 shrink-0 text-ink-400 transition-transform duration-200 ${open ? 'rotate-90' : ''}`}
                     />
                   </button>
                   <AnimatePresence initial={false}>
@@ -830,7 +838,7 @@ export default function LandingPage() {
                         transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
                         className="overflow-hidden"
                       >
-                        <p className="pb-5 px-6 text-[15px] leading-relaxed text-slate-600 dark:text-slate-400">
+                        <p className="px-6 pb-5 text-[15px] leading-relaxed text-ink-500">
                           {item.a}
                         </p>
                       </motion.div>
@@ -843,65 +851,64 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 结尾 CTA 区块 */}
-      <section className="px-6 pb-16">
+      {/* 结尾 CTA 区块：全页唯一的深色大块，收束视觉并给出明确的下一步 */}
+      <section className="px-6 pb-20 sm:pb-28">
         <motion.div
           {...reveal}
-          className="max-w-5xl mx-auto border-2 fresh:border border-black fresh:border-slate-200 bg-[#D7E7FF] shadow-[6px_6px_0px_0px_#000000] fresh:shadow-lg"
+          className="mx-auto max-w-5xl overflow-hidden rounded-3xl bg-ink px-6 py-14 text-center shadow-elev-lg sm:px-14 sm:py-20"
         >
-          <div className="p-10 sm:p-14 text-center">
-            <div className="mb-3 inline-flex bg-white px-2 py-1 text-[10px] font-bold uppercase fresh:normal-case tracking-[0.06em] text-blue-700 border border-slate-200">
-              // READY?
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-serif font-bold tracking-tight text-black">
-              开始制作你的简历
-            </h2>
-            <p className="mt-4 text-base text-[#1b3a66] max-w-md mx-auto leading-relaxed font-semibold">
-              打开就能写，专业排版一键导出。
-            </p>
-            <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
-              <button
-                onClick={() => navigate('/create-new')}
-                className="w-full sm:w-auto px-7 py-3.5 border-2 fresh:border border-black fresh:border-slate-200 bg-black text-white font-bold text-base hover:bg-slate-800 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all shadow-[4px_4px_0px_0px_#0a0a0a] fresh:shadow-md"
-              >
-                开始创建
-                <ChevronRight className="inline w-5 h-5 ml-2" strokeWidth={2.5} />
-              </button>
-              <a
-                href={REPO_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full sm:w-auto px-7 py-3.5 border-2 fresh:border border-black fresh:border-slate-200 bg-white text-black font-bold text-base hover:bg-slate-100 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all shadow-[4px_4px_0px_0px_#0a0a0a] fresh:shadow-md"
-              >
-                <Github className="inline w-5 h-5 mr-2" />
-                GitHub 点个 Star
-              </a>
-            </div>
+          <div className="mb-4 inline-flex items-center gap-2.5 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-400">
+            <span className="h-px w-6 bg-ink-400" />
+            Ready?
+          </div>
+          <h2 className="font-serif text-3xl font-bold tracking-tight text-paper sm:text-4xl">
+            开始制作你的简历
+          </h2>
+          <p className="mx-auto mt-4 max-w-md text-base leading-relaxed text-ink-300">
+            打开就能写，专业排版一键导出。
+          </p>
+          <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row sm:gap-4">
+            <button
+              onClick={() => navigate('/create-new')}
+              className="inline-flex w-full items-center justify-center rounded-xl bg-paper px-7 py-3.5 text-base font-semibold text-ink transition-all hover:bg-white sm:w-auto"
+            >
+              开始创建
+              <ChevronRight className="ml-2 h-5 w-5" strokeWidth={2.5} />
+            </button>
+            <a
+              href={REPO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex w-full items-center justify-center rounded-xl border border-ink-700 px-7 py-3.5 text-base font-semibold text-paper transition-colors hover:border-ink-500 hover:bg-ink-900 sm:w-auto"
+            >
+              <Github className="mr-2 h-5 w-5" />
+              GitHub 点个 Star
+            </a>
           </div>
         </motion.div>
       </section>
 
       {/* 底部信息 */}
-      <footer className="border-t-[1.5px] border-black fresh:border-slate-200 dark:border-white px-6 py-8 bg-[#F6F3EC] fresh:bg-slate-50">
-        <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
+      <footer className="border-t border-hairline px-6 py-10">
+        <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-4 sm:flex-row">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 bg-[#4285F4] flex items-center justify-center border border-black fresh:border-slate-200 shrink-0">
-              <span className="text-white font-mono fresh:font-sans font-black text-xs italic">CV</span>
+            <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-ink">
+              <span className="font-mono text-[11px] font-black italic text-paper">CV</span>
             </div>
-            <span className="text-sm font-mono fresh:font-sans font-bold text-black dark:text-white">CocoCV</span>
+            <span className="text-sm font-bold text-ink">CocoCV</span>
             <BetaBadge className="-ml-0.5 translate-y-[-5px]" />
-            <span className="text-sm text-slate-500 dark:text-slate-400">公益 AI 简历制作</span>
+            <span className="text-sm text-ink-500">公益 AI 简历制作</span>
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
             <Link
               to="/terms"
-              className="text-sm font-mono fresh:font-sans text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white transition-colors"
+              className="text-sm text-ink-500 transition-colors hover:text-ink"
             >
               服务条款
             </Link>
             <Link
               to="/privacy"
-              className="text-sm font-mono fresh:font-sans text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white transition-colors"
+              className="text-sm text-ink-500 transition-colors hover:text-ink"
             >
               隐私政策
             </Link>
@@ -909,20 +916,20 @@ export default function LandingPage() {
               href={REPO_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 text-sm font-mono fresh:font-sans text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white transition-colors"
+              className="inline-flex items-center gap-2 text-sm text-ink-500 transition-colors hover:text-ink"
             >
-              <Github className="w-4 h-4" />
+              <Github className="h-4 w-4" />
               开源于 GitHub
             </a>
           </div>
         </div>
         {/* ICP 备案号（工信部合规要求：首页底部展示并链接至备案官网） */}
-        <div className="max-w-5xl mx-auto mt-4 text-center sm:text-right">
+        <div className="mx-auto mt-4 max-w-5xl text-center sm:text-right">
           <a
             href="https://beian.miit.gov.cn"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-xs font-mono fresh:font-sans text-slate-400 dark:text-slate-500 hover:text-black dark:hover:text-white transition-colors"
+            className="text-xs text-ink-400 transition-colors hover:text-ink"
           >
             粤ICP备2026011127号-2
           </a>
@@ -941,17 +948,17 @@ export default function LandingPage() {
           {isAuthenticated ? (
             <div className="relative">
               <div
-                className="flex items-center gap-2.5 pl-2 pr-4 py-2 border-2 fresh:border border-black fresh:border-slate-200 bg-white cursor-pointer hover:bg-slate-100 active:translate-x-[1px] fresh:active:translate-x-0 active:translate-y-[1px] fresh:active:translate-y-0 active:shadow-none transition-all shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm"
+                className="flex cursor-pointer items-center gap-2.5 rounded-full border border-hairline bg-white py-1.5 pl-2 pr-4 shadow-elev-sm transition-all hover:border-paper-300 hover:shadow-elev-md"
                 onClick={() => setShowLogoutMenu(!showLogoutMenu)}
               >
                 <Avatar
                   src={user?.image}
                   name={user?.username}
                   email={user?.email}
-                  className="w-8 h-8"
+                  className="h-8 w-8"
                   textClassName="text-sm"
                 />
-                <span className="text-sm font-mono fresh:font-sans font-bold text-black max-w-[150px] truncate">
+                <span className="max-w-[150px] truncate text-sm font-semibold text-ink">
                   {user?.username || user?.email}
                 </span>
               </div>
@@ -964,7 +971,7 @@ export default function LandingPage() {
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: -10, scale: 0.95 }}
                     transition={{ duration: 0.15 }}
-                    className="absolute bottom-full left-0 mb-2 min-w-[140px] border-2 fresh:border border-black fresh:border-slate-200 bg-white shadow-[4px_4px_0px_0px_#000000] fresh:shadow-md"
+                    className="absolute bottom-full left-0 mb-2 min-w-[140px] overflow-hidden rounded-xl border border-hairline bg-white shadow-elev-lg"
                   >
                     <button
                       type="button"
@@ -972,9 +979,9 @@ export default function LandingPage() {
                         setShowLogoutMenu(false)
                         logout()
                       }}
-                      className="w-full flex items-center justify-center gap-2 whitespace-nowrap px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50 transition-colors"
+                      className="flex w-full items-center justify-center gap-2 whitespace-nowrap px-4 py-2.5 text-sm font-semibold text-red-600 transition-colors hover:bg-red-50"
                     >
-                      <LogOut className="w-4 h-4" />
+                      <LogOut className="h-4 w-4" />
                       退出登录
                     </button>
                   </motion.div>
@@ -985,12 +992,12 @@ export default function LandingPage() {
             <button
               type="button"
               onClick={() => openModal('login')}
-              className="flex items-center gap-2.5 pl-2 pr-5 py-2 border-2 fresh:border border-black fresh:border-slate-200 bg-white hover:bg-slate-100 active:translate-x-[1px] fresh:active:translate-x-0 active:translate-y-[1px] fresh:active:translate-y-0 active:shadow-none transition-all shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm"
+              className="flex items-center gap-2.5 rounded-full border border-hairline bg-white py-1.5 pl-2 pr-5 shadow-elev-sm transition-all hover:border-paper-300 hover:shadow-elev-md"
             >
-              <span className="w-8 h-8 border-2 fresh:border border-black fresh:border-slate-200 bg-[#4285F4] flex items-center justify-center shrink-0">
-                <LogIn className="w-4 h-4 text-white" strokeWidth={2.5} />
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink">
+                <LogIn className="h-4 w-4 text-paper" strokeWidth={2.5} />
               </span>
-              <span className="text-sm font-mono fresh:font-sans font-bold text-black">登录 / 注册</span>
+              <span className="text-sm font-semibold text-ink">登录 / 注册</span>
             </button>
           )}
         </motion.div>
