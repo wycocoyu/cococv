@@ -127,11 +127,11 @@ export function ExportButton({
 
   const formatCardClass = (active: boolean) =>
     cn(
-      'flex flex-col items-center gap-2 p-4 text-center transition-[transform,box-shadow,background-color] duration-100',
-      'border-2 fresh:border border-black fresh:border-slate-200 dark:border-white',
+      'flex flex-col items-center gap-2 p-4 text-center transition-[border-color,box-shadow,background-color] duration-150',
+      'rounded-xl border border-hairline',
       active
-        ? 'bg-[#D4E4FF] shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm dark:bg-[#1a2a4a] dark:shadow-[2px_2px_0px_0px_#ffffff]'
-        : 'bg-[#F0F0E8] fresh:bg-slate-50 hover:translate-y-[1px] fresh:hover:translate-y-0 hover:translate-x-[1px] fresh:hover:translate-x-0 hover:shadow-none fresh:hover:shadow-sm dark:bg-[#2A2A2A] dark:hover:bg-[#3A3A3A]',
+        ? 'border-brand bg-brand-soft shadow-elev-xs neo:rounded-none neo:border-2 neo:border-black neo:bg-[#D4E4FF] neo:shadow-[2px_2px_0px_0px_#000000] dark:bg-[#1a2a4a] dark:shadow-[2px_2px_0px_0px_#ffffff]'
+        : 'bg-paper-50 hover:border-paper-300 hover:bg-paper-100 neo:rounded-none neo:border-2 neo:border-black neo:bg-[#F0F0E8] neo:hover:bg-[#E5E5E0] dark:bg-[#2A2A2A] dark:hover:bg-[#3A3A3A]',
     );
 
   return (
@@ -139,16 +139,15 @@ export function ExportButton({
       <button
         onClick={() => setIsOpen(true)}
         className={cn(
-          'inline-flex items-center justify-center gap-2',
-          'whitespace-nowrap text-sm font-medium font-mono fresh:font-sans uppercase fresh:normal-case tracking-wide fresh:tracking-normal',
-          'transition-[transform,box-shadow,background-color] duration-100 ease-out',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2',
+          'inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-5',
+          'text-sm font-semibold text-paper',
+          'transition-[background-color,transform] duration-150 ease-out',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2',
           'disabled:opacity-50',
-          'rounded-none fresh:rounded-md h-9 px-5',
-          'border border-black fresh:border-slate-200 dark:border-white',
-          'shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm dark:shadow-[2px_2px_0px_0px_#ffffff]',
-          'bg-blue-700 text-white',
-          'hover:bg-blue-800 hover:translate-y-[1px] fresh:hover:translate-y-0 hover:translate-x-[1px] fresh:hover:translate-x-0 hover:shadow-none fresh:hover:shadow-sm',
+          'bg-ink hover:bg-ink-700 active:scale-[0.98]',
+          'neo:rounded-none neo:border neo:border-black neo:bg-blue-700 neo:font-mono neo:font-medium neo:uppercase neo:tracking-wide neo:text-white neo:shadow-[2px_2px_0px_0px_#000000]',
+          'neo:hover:bg-blue-800 neo:hover:translate-x-[1px] neo:hover:translate-y-[1px] neo:hover:shadow-none',
+          'dark:border-white dark:shadow-[2px_2px_0px_0px_#ffffff]',
         )}
       >
         <Download className="w-4 h-4" strokeWidth={3} />
