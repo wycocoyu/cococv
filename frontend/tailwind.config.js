@@ -7,13 +7,15 @@ import plugin from "tailwindcss/plugin";
  *         皮肤改名后 fresh: 不再对应任何 data-skin 值，会整片失效，
  *         因此把它重新指向三套非 NEO 皮肤。逐文件改成「基础类 = 高级质感」后
  *         即可删掉这个变体。
- *  neo:   NEO 粗野风的结构覆盖（粗边 / 硬阴影 / 直角） */
+ *  neo:   NEO 粗野风的结构覆盖（粗边 / 硬阴影 / 直角）
+ *  draft: 草稿皮肤专属元素（笔刷、角标），用 hidden draft:block 开关 */
 const skinVariant = plugin(({ addVariant }) => {
   addVariant(
     "fresh",
     '[data-skin="paper"] &, [data-skin="ink"] &, [data-skin="aurora"] &'
   );
   addVariant("neo", '[data-skin="neo"] &');
+  addVariant("draft", '[data-skin="draft"] &');
 });
 
 export default {

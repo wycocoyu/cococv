@@ -8,7 +8,7 @@
  * 不需要再写一套 tailwind 变体类。只有「结构」差异（边框粗细 / 硬阴影 / 圆角）
  * 才需要变体类，目前仅 NEO 用 neo: 变体。
  */
-export type WorkspaceSkin = 'paper' | 'neo' | 'ink' | 'aurora'
+export type WorkspaceSkin = 'paper' | 'neo' | 'draft' | 'ink' | 'aurora'
 
 export const SKIN_KEY = 'workspace-skin'
 export const SKIN_EVENT = 'workspace-skin-change'
@@ -49,6 +49,13 @@ export const SKINS: SkinMeta[] = [
     inkOnCanvas: '#0A0A0A',
   },
   {
+    id: 'draft',
+    name: '草稿',
+    desc: '方格纸配粗笔刷，只用白与一个蓝',
+    swatches: ['#FFFFFF', '#F4F7FB', '#0A0A0B', '#3D9BE9'],
+    inkOnCanvas: '#0A0A0B',
+  },
+  {
     id: 'ink',
     name: '墨夜',
     desc: '暖调深色，长时间阅读不刺眼',
@@ -70,7 +77,7 @@ const LEGACY_SKIN_MAP: Record<string, WorkspaceSkin> = {
 }
 
 function isWorkspaceSkin(v: string): v is WorkspaceSkin {
-  return v === 'paper' || v === 'neo' || v === 'ink' || v === 'aurora'
+  return v === 'paper' || v === 'neo' || v === 'draft' || v === 'ink' || v === 'aurora'
 }
 
 /** 返回 null 表示用户从未选过皮肤（用于决定是否弹首次选择框） */

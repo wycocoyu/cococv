@@ -21,6 +21,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Avatar } from '@/components/Avatar'
 import { BetaBadge } from '@/components/BetaBadge'
 import { LanguageToggle } from '@/components/LanguageSwitch'
+import { BrushFilter, BrushStroke } from '@/components/BrushStroke'
 import { useLocale } from '@/contexts/LocaleContext'
 import type { DictKey } from '@/i18n/dict'
 import { useAuth } from '@/contexts/AuthContext'
@@ -75,7 +76,16 @@ function NavIconButton({
 function ResumeSheet({ t }: { t: (k: DictKey) => string }) {
   return (
     <div className="relative mx-auto w-full max-w-[440px]">
-      <div className="border border-hairline bg-paper-50 px-7 py-8 shadow-elev-md sm:px-9 sm:py-10">
+      {/* 草稿皮肤：一道笔刷压过纸的右下角，读作「这份草稿被划过一笔」 */}
+      <BrushStroke className="pointer-events-none absolute -bottom-10 -right-16 hidden h-64 w-[28rem] -rotate-12 text-brand opacity-95 draft:block" />
+
+      <div className="relative border border-hairline bg-paper-50 px-7 py-8 shadow-elev-md sm:px-9 sm:py-10">
+        {/* 草稿皮肤：四角小字标注，取自海报的 OFFGRID / BEATS */}
+        <div className="mb-4 hidden items-center justify-between text-[9px] font-semibold uppercase tracking-[0.16em] text-ink-400 draft:flex">
+          <span>Draft</span>
+          <span>Rev 01</span>
+        </div>
+
         {/* 抬头 */}
         <div className="border-b border-ink pb-3">
           <div className="font-serif text-[26px] font-bold leading-tight tracking-tight text-ink">
@@ -334,7 +344,8 @@ export default function LandingPage() {
       }
 
   return (
-    <div className="min-h-screen bg-paper font-hero text-ink antialiased selection:bg-brand-soft selection:text-ink">
+    <div className="ed-canvas min-h-screen font-hero text-ink antialiased selection:bg-brand-soft selection:text-ink">
+      <BrushFilter />
       {/* 顶部导航：实底，不做毛玻璃（K3 玻璃拟态是反射动作，不是层级需要） */}
       <nav className="fixed left-0 right-0 top-0 z-50 border-b border-hairline bg-paper">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-6">
