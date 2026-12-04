@@ -11,6 +11,7 @@ import { AlertCircle, Settings } from './components/Icons'
 import { Button } from './components/ui/button'
 import WorkspaceLayout from '@/pages/WorkspaceLayout'
 import { useAuth } from '@/contexts/AuthContext'
+import { useLocale } from '@/contexts/LocaleContext'
 import { useRuntimeFeatures } from '@/lib/runtimeEnv'
 import AIImportModal from '@/pages/Workspace/v2/shared/AIImportModal'
 import { saveResume, setCurrentResumeId } from '@/services/resumeStorage'
@@ -51,6 +52,7 @@ const ResumeDashboard = () => {
     ? 0
     : FIRST_PAGE_RESUME_COUNT + (currentPage - 2) * RESUMES_PER_PAGE
   const { isAuthenticated, user, logout, openModal } = useAuth()
+  const { t } = useLocale()
   const { authEnabled } = useRuntimeFeatures()
   const {
     resumes,
@@ -268,10 +270,10 @@ const ResumeDashboard = () => {
                     <div className="h-2 w-2 rounded-full bg-emerald-600 neo:animate-pulse neo:bg-green-700" />
                     <span className="text-sm font-medium text-ink-500 neo:font-mono neo:font-bold neo:uppercase neo:tracking-wide neo:text-black">
                       {isAuthenticated
-                        ? '数据已同步至云端'
+                        ? t('dash.cloudData')
                         : authEnabled
-                          ? '数据保存在本地'
-                          : '数据保存在本机浏览器'}
+                          ? t('dash.localDataAuth')
+                          : t('dash.localData')}
                     </span>
                   </div>
                   {!isAuthenticated && authEnabled && (
@@ -279,7 +281,7 @@ const ResumeDashboard = () => {
                       className="text-sm font-medium text-brand-deep underline-offset-4 hover:underline neo:font-mono neo:font-bold neo:uppercase neo:tracking-wide neo:text-[#3367D6]"
                       onClick={() => openModal('login')}
                     >
-                      立即登录同步
+                      {t('dash.loginSync')}
                     </button>
                   )}
                 </AlertDescription>
@@ -359,7 +361,7 @@ const ResumeDashboard = () => {
                     disabled={isLoading || activePage === 1}
                     onClick={() => changePage(activePage - 1)}
                     className="h-10 w-10 text-ink-500 disabled:text-ink-300 neo:rounded-none neo:border-black neo:bg-transparent neo:text-black neo:shadow-none neo:hover:bg-black/5 neo:disabled:border-black/20"
-                    aria-label="上一页"
+                    aria-label={t('dash.prevPage')}
                   >
                     <ChevronLeft className="h-4 w-4" />
                   </Button>
@@ -401,7 +403,7 @@ const ResumeDashboard = () => {
                     disabled={isLoading || activePage === totalPages}
                     onClick={() => changePage(activePage + 1)}
                     className="h-10 w-10 text-ink-500 disabled:text-ink-300 neo:rounded-none neo:border-black neo:bg-transparent neo:text-black neo:shadow-none neo:hover:bg-black/5 neo:disabled:border-black/20"
-                    aria-label="下一页"
+                    aria-label={t('dash.nextPage')}
                   >
                     <ChevronRight className="h-4 w-4" />
                   </Button>

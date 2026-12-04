@@ -5,6 +5,7 @@ import { Card, CardContent, CardTitle, CardDescription, CardFooter } from './ui/
 import { Button } from './ui/button'
 import { FileText, Trash2 } from './Icons'
 import { cn } from '@/lib/utils'
+import { useLocale } from '@/contexts/LocaleContext'
 import type { SavedResumeSummary } from '@/services/resumeStorage'
 
 // 格式化时间为 年/月/日 时:分
@@ -52,6 +53,7 @@ export const ResumeCard: React.FC<ResumeCardProps> = ({
   const [isEditingAlias, setIsEditingAlias] = useState(false)
   const [aliasValue, setAliasValue] = useState(resume.alias || '')
   const inputRef = useRef<HTMLInputElement>(null)
+  const { t } = useLocale()
 
   // 当进入编辑模式时，聚焦输入框
   useEffect(() => {
@@ -143,7 +145,7 @@ export const ResumeCard: React.FC<ResumeCardProps> = ({
           </motion.div>
 
           <CardTitle className="resume-dashboard-card-title mb-2 min-h-7 max-w-full px-6 font-sans text-xl font-semibold leading-7 tracking-tight text-ink line-clamp-1 neo:text-black">
-            {resume.name || "未命名简历"}
+            {resume.name || t('dash.untitled')}
           </CardTitle>
           
           {/* 备注/别名区域 */}
@@ -159,7 +161,7 @@ export const ResumeCard: React.FC<ResumeCardProps> = ({
                 onChange={(e) => setAliasValue(e.target.value)}
                 onBlur={saveAlias}
                 onKeyDown={handleKeyDown}
-                placeholder="添加备注..."
+                placeholder={t('dash.aliasPlaceholder')}
                 className={cn(
                   "w-full max-w-[200px] rounded-lg border border-hairline bg-paper-50 px-3 py-1.5 text-center text-sm text-ink",
                   "focus:border-brand focus:outline-none",
@@ -179,22 +181,22 @@ export const ResumeCard: React.FC<ResumeCardProps> = ({
                     ? "neo:border-black neo:bg-[#E5E5E0] neo:text-black"
                     : "neo:text-black/45 neo:hover:bg-[#E5E5E0] neo:hover:text-black"
                 )}
-                title="点击编辑备注"
+                title={t('dash.editTitle')}
               >
-                {resume.alias || "+ 添加备注"}
+                {resume.alias || t('dash.addAlias')}
               </button>
             )}
           </div>
 
           <div className="resume-dashboard-card-meta w-full max-w-[250px] border-t border-hairline pt-3 text-xs text-ink-500 neo:border-black/50 neo:font-mono neo:text-black/60">
             <div className="grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1.5 text-left">
-              <span>创建时间</span>
+              <span>{t('dash.createdAt')}</span>
               <span className="text-right tabular-nums text-ink-500 neo:text-black/60">
                 {formatDateTime(resume.createdAt)}
               </span>
               <span className="flex items-center gap-1.5">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 neo:bg-green-700" />
-                更新时间
+                {t('dash.updatedAt')}
               </span>
               <span className="text-right tabular-nums text-ink-500 neo:text-black/60">
                 {formatDateTime(resume.updatedAt)}
@@ -222,7 +224,7 @@ export const ResumeCard: React.FC<ResumeCardProps> = ({
                 e.stopPropagation();
                 onTogglePin(resume.id);
               }}
-              title={resume.pinned ? '取消置顶' : '置顶'}
+              title={resume.pinned ? t('dash.unpin') : t('dash.pin')}
             >
               <Pin className="h-4 w-4" />
             </Button>
@@ -235,7 +237,7 @@ export const ResumeCard: React.FC<ResumeCardProps> = ({
               onEdit(resume.id);
             }}
           >
-            编辑
+            {t('common.edit')}
           </Button>
           {onDuplicate && (
             <Button
@@ -245,11 +247,11 @@ export const ResumeCard: React.FC<ResumeCardProps> = ({
                 e.stopPropagation();
                 onDuplicate(resume.id);
               }}
-              title="复制一个一模一样的简历"
-              aria-label="复制一个一模一样的简历"
+              title={t('dash.copyTitle')}
+              aria-label={t('dash.copyTitle')}
             >
               <Copy className="h-4 w-4 shrink-0 max-[270px]:hidden" />
-              <span className="truncate">复制</span>
+              <span className="truncate">{t('dash.copy')}</span>
             </Button>
           )}
           <Button
@@ -264,8 +266,8 @@ export const ResumeCard: React.FC<ResumeCardProps> = ({
               e.stopPropagation();
               onDelete(resume.id);
             }}
-            title="删除"
-            aria-label="删除"
+            title={t('dash.deleteTitle')}
+            aria-label={t('dash.deleteTitle')}
           >
             <Trash2 className="h-5 w-5" />
           </Button>

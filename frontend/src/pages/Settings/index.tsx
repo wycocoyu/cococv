@@ -36,6 +36,8 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useTheme } from '@/hooks/useTheme'
 import type { Theme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
+import { useLocale } from '@/contexts/LocaleContext'
+import { LanguagePicker } from '@/components/LanguageSwitch'
 import {
   SKINS,
   SKIN_EVENT,
@@ -237,6 +239,7 @@ export default function SettingsPage() {
   const roleFromToken = getRoleFromToken()
   const [liveRole, setLiveRole] = useState<string>('')
   const { theme, setTheme } = useTheme()
+  const { t } = useLocale()
   // 当前皮肤：初始读 localStorage，切换时跟着事件同步
   const [skin, setSkin] = useState<WorkspaceSkin>(() => getSkinOrDefault())
   useEffect(() => {
@@ -1060,8 +1063,8 @@ export default function SettingsPage() {
 
           <Card
             icon={<Sparkles className="w-4 h-4" />}
-            title="界面皮肤"
-            desc="切换首页与工作台的整体视觉风格。改动立即生效并自动记住。"
+            title={t('settings.skin.title')}
+            desc={t('settings.skin.desc')}
           >
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {SKINS.map((s) => {
@@ -1136,18 +1139,8 @@ export default function SettingsPage() {
           </Card>
           )}
 
-          <Card icon={<Languages className="w-4 h-4" />} title="语言" desc="设置系统展示语言。">
-            <select
-              value={language}
-              onChange={(e) => handleLanguageChange(e.target.value)}
-              className="w-full sm:w-64 px-3 py-2.5 text-sm rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
-            >
-              {LANG_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+          <Card icon={<Languages className="w-4 h-4" />} title={t('settings.lang.title')} desc={t('settings.lang.desc')}>
+            <LanguagePicker />
           </Card>
 
           <Card icon={<FolderOpen className="w-4 h-4" />} title="PDF 导出偏好" desc="设置另存为 PDF 时的默认保存行为。">

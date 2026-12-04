@@ -4,6 +4,7 @@ import { AuthModal } from './components/AuthModal'
 import { ChangelogModal } from './components/ChangelogModal'
 import { ThemeInit } from './components/ThemeInit'
 import { SkinInit } from './components/SkinInit'
+import { LocaleProvider } from './contexts/LocaleContext'
 import ErrorBoundary from './ErrorBoundary'
 import { Toaster } from './lib/toast'
 import { ConfirmHost } from './lib/confirm'
@@ -55,6 +56,7 @@ function App() {
     }
     return (
       <ErrorBoundary>
+        <LocaleProvider>
         <ResumeProvider>
           <ThemeInit />
           <SkinInit />
@@ -117,6 +119,7 @@ function App() {
           <ChangelogModal />
         </BrowserRouter>
         </ResumeProvider>
+        </LocaleProvider>
       </ErrorBoundary>
     );
   } catch (error) {
