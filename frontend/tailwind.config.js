@@ -3,10 +3,16 @@ import typography from "@tailwindcss/typography";
 import plugin from "tailwindcss/plugin";
 
 /** Workspace 换肤变体:
- *  fresh: 子树内 fresh: 类生效(与 dark: 同构)
- *  neo:   子树内 neo: 类生效 —— 新高级质感为无前缀基础类,NEO 粗野风改由 neo: 覆盖 */
+ *  fresh: 兼容变体。历史代码里基础类写的是 NEO 粗野风、fresh: 覆盖柔和风；
+ *         皮肤改名后 fresh: 不再对应任何 data-skin 值，会整片失效，
+ *         因此把它重新指向三套非 NEO 皮肤。逐文件改成「基础类 = 高级质感」后
+ *         即可删掉这个变体。
+ *  neo:   NEO 粗野风的结构覆盖（粗边 / 硬阴影 / 直角） */
 const skinVariant = plugin(({ addVariant }) => {
-  addVariant("fresh", '[data-skin="fresh"] &');
+  addVariant(
+    "fresh",
+    '[data-skin="paper"] &, [data-skin="ink"] &, [data-skin="aurora"] &'
+  );
   addVariant("neo", '[data-skin="neo"] &');
 });
 
