@@ -5207,14 +5207,14 @@ function CocoChatContent() {
         <div className="flex-1 flex overflow-hidden relative">
           {/* Left: Chat */}
           <section className="flex-1 min-w-0 flex flex-col h-full">
-            <div className="shrink-0 border-b-2 border-black bg-chat-canvas/80 px-4 py-2 dark:border-slate-800 dark:bg-slate-950/80 fresh:border-slate-200">
+            <div className="shrink-0 border-b border-hairline bg-chat-canvas/80 px-4 py-2 neo:border-b-2 neo:border-black dark:border-slate-800 dark:bg-slate-950/80">
               <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <span
-                    className={`inline-flex items-center gap-1.5 rounded-none border px-2.5 py-1 text-xs font-medium fresh:rounded-full ${
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium neo:rounded-none ${
                       byokActive
-                        ? "border-[#3367D6] bg-blue-50 text-[#1a73e8] dark:border-blue-500/60 dark:bg-blue-950/50 dark:text-blue-300"
-                        : "border-black/20 bg-white/80 text-slate-700 fresh:border-slate-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                        ? "border-brand bg-brand-soft text-brand-deep neo:border-[#3367D6] neo:bg-blue-50 neo:text-[#1a73e8] dark:border-blue-500/60 dark:bg-blue-950/50 dark:text-blue-300"
+                        : "border-hairline bg-chat-surface/80 text-ink-500 neo:border-black/20 neo:bg-white/80 neo:text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
                     }`}
                   >
                     {byokActive
@@ -5228,9 +5228,9 @@ function CocoChatContent() {
                 <button
                   type="button"
                   onClick={() => setByokModalOpen(true)}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-none border border-black bg-white px-2.5 py-1 text-xs font-medium text-slate-800 shadow-[2px_2px_0px_0px_#000000] transition-all hover:bg-slate-50 fresh:rounded-lg fresh:border-slate-200 fresh:shadow-sm dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-hairline bg-chat-surface px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:border-paper-300 hover:bg-paper-100 neo:rounded-none neo:border-black neo:bg-white neo:text-slate-800 neo:shadow-[2px_2px_0px_0px_#000000] neo:hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
                 >
-                  <KeyRound className="h-3.5 w-3.5 text-[#3367D6] dark:text-blue-400" />
+                  <KeyRound className="h-3.5 w-3.5 text-brand neo:text-[#3367D6] dark:text-blue-400" />
                   <span>自带 API Key</span>
                 </button>
               </div>
