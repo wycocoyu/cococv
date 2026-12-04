@@ -34,28 +34,35 @@
    (粗边 / 硬阴影 / 直角)才走 neo: 变体类。
    ────────────────────────────────────────────────────────────── */
 
-/* 纸白（默认）:参考 Anthropic #FAF9F5 + #141413,最克制 */
+/* 纸白（默认）:从简历的材料里取色——简历打印在白纸上,不是米色纸。
+   底 = 真白,墨 = 近黑,分隔线 = 中性灰。
+   强调色只有两个且各有时机:
+   - brand 蓝:身份与可交互(链接、主按钮)
+   - red 红笔:校对批改(删除线、批注),只在「改简历」的语境出现
+   刻意避开 SD9 的米色/沙色底与 SD1 的奶油配赤陶组合。 */
 :root,
 [data-skin='paper'] {
-  --ed-paper: 250 249 245;
-  --ed-paper-50: 253 252 250;
-  --ed-paper-100: 244 242 236;
-  --ed-paper-200: 234 231 223;
-  --ed-paper-300: 220 216 206;
-  --ed-ink: 20 20 19;
-  --ed-ink-900: 28 28 27;
-  --ed-ink-700: 58 58 55;
-  --ed-ink-500: 100 99 94;
-  --ed-ink-400: 138 136 130;
-  --ed-ink-300: 180 177 170;
-  --ed-hairline: 228 225 216;
-  --ed-brand: 66 133 244;
-  --ed-brand-deep: 43 111 224;
-  --ed-brand-soft: 234 241 254;
-  --ed-shadow: 20 20 19;
-  --ed-mark-bg: 20 20 19;
-  --ed-mark-fg: 250 249 245;
-  --ed-dot: 20 20 19;
+  --ed-paper: 255 255 255;
+  --ed-paper-50: 255 255 255;
+  --ed-paper-100: 248 248 249;
+  --ed-paper-200: 240 240 242;
+  --ed-paper-300: 226 226 230;
+  --ed-ink: 10 10 11;
+  --ed-ink-900: 24 24 26;
+  --ed-ink-700: 58 58 62;
+  --ed-ink-500: 102 102 108;
+  --ed-ink-400: 140 140 147;
+  --ed-ink-300: 184 184 190;
+  --ed-hairline: 228 228 231;
+  --ed-brand: 37 99 235;
+  --ed-brand-deep: 29 78 216;
+  --ed-brand-soft: 239 246 255;
+  --ed-red: 220 38 38;
+  --ed-red-soft: 254 242 242;
+  --ed-shadow: 10 10 11;
+  --ed-mark-bg: 10 10 11;
+  --ed-mark-fg: 255 255 255;
+  --ed-dot: 10 10 11;
 }
 
 /* 粗野:保留原有 NEO 配色,结构差异另由 neo: 变体类处理 */
@@ -75,6 +82,8 @@
   --ed-brand: 66 133 244;
   --ed-brand-deep: 51 103 214;
   --ed-brand-soft: 215 231 255;
+  --ed-red: 220 38 38;
+  --ed-red-soft: 254 242 242;
   --ed-shadow: 0 0 0;
   --ed-mark-bg: 66 133 244;
   --ed-mark-fg: 10 10 10;
@@ -98,6 +107,8 @@
   --ed-brand: 120 160 255;
   --ed-brand-deep: 150 185 255;
   --ed-brand-soft: 40 48 66;
+  --ed-red: 248 113 113;
+  --ed-red-soft: 60 28 28;
   --ed-shadow: 0 0 0;
   --ed-mark-bg: 250 249 245;
   --ed-mark-fg: 25 25 25;
@@ -121,6 +132,8 @@
   --ed-brand: 124 92 255;
   --ed-brand-deep: 98 66 230;
   --ed-brand-soft: 240 235 255;
+  --ed-red: 220 38 38;
+  --ed-red-soft: 254 242 242;
   --ed-shadow: 60 40 120;
   --ed-mark-bg: 124 92 255;
   --ed-mark-fg: 255 255 255;
@@ -128,15 +141,30 @@
 }
 
 @layer components {
-  /* 点阵画布:替代旧版实线网格,密度更低、存在感更弱,只在近看时提供质感 */
+  /* 画布:纸白/墨夜/极光保持素面——简历是白纸,不该有纹理。
+     只有 NEO 皮肤保留网格,因为那是它自己的结构语言。 */
   .ed-canvas {
     background-color: rgb(var(--ed-paper));
-    background-image: radial-gradient(
-      circle at 1px 1px,
-      rgb(var(--ed-dot) / 0.075) 1px,
-      transparent 0
-    );
-    background-size: 26px 26px;
+  }
+
+  [data-skin='neo'] .ed-canvas {
+    background-image: linear-gradient(rgba(10, 10, 10, 0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(10, 10, 10, 0.05) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+
+  /* 红笔删除线:校对批改的签名动作。
+     原文保留可读的墨色,只让删除线用红笔色——划掉但看得清。 */
+  .pen-strike {
+    color: rgb(var(--ed-ink-500));
+    text-decoration: line-through;
+    text-decoration-color: rgb(var(--ed-red));
+    text-decoration-thickness: 1.5px;
+  }
+
+  /* 批注:红笔手写感的边注,只用于指出问题 */
+  .pen-note {
+    color: rgb(var(--ed-red));
   }
 
   /* 黑底高亮块:标题里只给一个词组,制造全页唯一的视觉重心。
@@ -202,12 +230,6 @@
     box-shadow: 2px 2px 0 0 #000000;
   }
 
-  [data-skin='neo'] .ed-canvas {
-    background-image: linear-gradient(rgba(10, 10, 10, 0.05) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(10, 10, 10, 0.05) 1px, transparent 1px);
-    background-size: 32px 32px;
-  }
-
   [data-skin='neo'] .ed-eyebrow {
     background-color: #d7e7ff;
     color: #1a73e8;
@@ -217,6 +239,10 @@
 
   [data-skin='neo'] .ed-eyebrow::before {
     display: none;
+  }
+
+  [data-skin='neo'] .ed-canvas {
+    background-color: #f6f3ec;
   }
 }
 

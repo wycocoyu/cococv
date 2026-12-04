@@ -94,6 +94,11 @@ export default {
           deep: "rgb(var(--ed-brand-deep) / <alpha-value>)",
           soft: "rgb(var(--ed-brand-soft) / <alpha-value>)",
         },
+        /* 红笔:校对批改专用,只在「改简历」语境出现,不做装饰 */
+        pen: {
+          DEFAULT: "rgb(var(--ed-red) / <alpha-value>)",
+          soft: "rgb(var(--ed-red-soft) / <alpha-value>)",
+        },
         // chat-* 语义 token 变量化（2026-07-16 皮肤覆盖 AI 助手/我的简历页）：
         // 默认值 = NEO 皮肤原值；[data-skin="fresh"] 在 tailwind.css 里改写
         // 变量即可让 275+ 处 chat-* 类一次换肤，无需逐组件写 fresh: 变体
