@@ -316,7 +316,7 @@ export default function WorkspaceLayout({
       {/* 左侧固定边栏 */}
       <aside
         className={cn(
-          "flex shrink-0 flex-col border-r border-hairline bg-white transition-[width] duration-200",
+          "flex shrink-0 flex-col border-r border-hairline bg-paper-50 transition-[width] duration-200",
           "neo:border-r-2 neo:border-black neo:bg-[#F0F0E8] dark:border-white dark:bg-[#1C1C1C]",
           sidebarCollapsed ? "w-24" : "w-[200px]",
         )}
@@ -502,7 +502,7 @@ export default function WorkspaceLayout({
               type="button"
               onClick={() => setTheme(isDark ? "light" : "dark")}
               className={cn(
-                "mb-2 w-full rounded-xl border border-hairline bg-white text-ink transition-colors duration-150 hover:border-paper-300 hover:bg-paper-50",
+                "mb-2 w-full rounded-xl border border-hairline bg-paper-50 text-ink transition-colors duration-150 hover:border-paper-300 hover:bg-paper-50",
                 "neo:rounded-none neo:border-black neo:bg-[#F0F0E8] neo:font-mono neo:uppercase neo:tracking-wide neo:text-black neo:shadow-[2px_2px_0px_0px_#000000] neo:hover:bg-[#E5E5E0] neo:hover:translate-x-[1px] neo:hover:translate-y-[1px] neo:hover:shadow-none neo:active:translate-x-[2px] neo:active:translate-y-[2px]",
                 sidebarCollapsed
                   ? "flex flex-col items-center justify-center gap-1 py-2.5"
@@ -530,7 +530,7 @@ export default function WorkspaceLayout({
                   type="button"
                   onClick={() => setShowLogoutMenu(!showLogoutMenu)}
                   className={cn(
-                    "group w-full rounded-xl border border-hairline bg-white transition-colors duration-150 hover:border-paper-300 hover:bg-paper-50",
+                    "group w-full rounded-xl border border-hairline bg-paper-50 transition-colors duration-150 hover:border-paper-300 hover:bg-paper-50",
                     "neo:rounded-none neo:border-black neo:bg-[#F0F0E8] neo:shadow-[2px_2px_0px_0px_#000000] neo:hover:bg-[#E5E5E0] neo:hover:translate-x-[1px] neo:hover:translate-y-[1px] neo:hover:shadow-none",
                     sidebarCollapsed
                       ? "flex flex-col items-center justify-center gap-1 py-3"
@@ -564,7 +564,7 @@ export default function WorkspaceLayout({
                       exit={{ opacity: 0, y: 10, scale: 0.95 }}
                       transition={{ duration: 0.2, ease: "easeOut" }}
                       className={cn(
-                        "absolute bottom-full z-[110] mb-3 min-w-[180px] rounded-xl border border-hairline bg-white p-1.5 shadow-elev-lg",
+                        "absolute bottom-full z-[110] mb-3 min-w-[180px] rounded-xl border border-hairline bg-paper-50 p-1.5 shadow-elev-lg",
                         "neo:rounded-none neo:border-black neo:bg-[#F0F0E8] neo:shadow-[4px_4px_0px_0px_#000000]",
                         sidebarCollapsed ? "left-0" : "left-0 right-0"
                       )}
@@ -653,7 +653,7 @@ export default function WorkspaceLayout({
                         type="button"
                         onClick={() => openModal("login")}
                         className={cn(
-                          "group h-11 w-full rounded-xl border border-hairline bg-white transition-colors duration-150",
+                          "group h-11 w-full rounded-xl border border-hairline bg-paper-50 transition-colors duration-150",
                           "hover:border-paper-300 hover:bg-paper-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-inset",
                           "neo:rounded-none neo:border-black neo:bg-white neo:font-mono neo:uppercase neo:tracking-wide neo:text-slate-700 neo:shadow-[2px_2px_0px_0px_#000000] neo:hover:bg-[#E5E5E0]",
                           sidebarCollapsed

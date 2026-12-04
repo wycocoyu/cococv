@@ -37,7 +37,7 @@ const buttonVariants = cva(
           "neo:active:translate-x-[2px] neo:active:translate-y-[2px]",
         ].join(" "),
         outline: [
-          "bg-white text-ink border border-hairline",
+          "bg-paper-50 text-ink border border-hairline",
           "hover:border-paper-300 hover:bg-paper-50",
           "neo:bg-[#F0F0E8] neo:text-black neo:border-black neo:shadow-[2px_2px_0px_0px_#000000]",
           "neo:hover:bg-[#E5E5E0] neo:hover:translate-x-[1px] neo:hover:translate-y-[1px] neo:hover:shadow-none",

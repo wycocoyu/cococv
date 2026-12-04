@@ -78,7 +78,7 @@ vi.mock('@/lib/toast', () => ({
 }))
 
 vi.mock('@/lib/skin', () => ({
-  getStoredSkin: () => 'fresh',
+  getStoredSkin: () => 'paper',
 }))
 
 vi.mock('@/lib/runtimeEnv', () => ({

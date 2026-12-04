@@ -116,7 +116,7 @@ export const ResumeCard: React.FC<ResumeCardProps> = ({
             checked={isSelected}
             onChange={(e) => onSelectChange(resume.id, e.target.checked)}
             className={cn(
-              "h-5 w-5 cursor-pointer rounded-md border border-hairline bg-white transition-all duration-200",
+              "h-5 w-5 cursor-pointer rounded-md border border-hairline bg-paper-50 transition-all duration-200",
               "checked:border-brand checked:bg-brand",
               "focus:outline-none focus:ring-2 focus:ring-brand/40",
               "neo:rounded-none neo:border-2 neo:border-black neo:checked:bg-sky-500"
@@ -161,7 +161,7 @@ export const ResumeCard: React.FC<ResumeCardProps> = ({
                 onKeyDown={handleKeyDown}
                 placeholder="添加备注..."
                 className={cn(
-                  "w-full max-w-[200px] rounded-lg border border-hairline bg-white px-3 py-1.5 text-center text-sm text-ink",
+                  "w-full max-w-[200px] rounded-lg border border-hairline bg-paper-50 px-3 py-1.5 text-center text-sm text-ink",
                   "focus:border-brand focus:outline-none",
                   "neo:rounded-none neo:border-black neo:font-mono neo:text-black neo:shadow-[2px_2px_0px_0px_#000000]"
                 )}
@@ -212,7 +212,7 @@ export const ResumeCard: React.FC<ResumeCardProps> = ({
                 "h-10 w-10 shrink-0 rounded-lg border border-hairline p-0 transition-colors duration-150",
                 resume.pinned
                   ? "border-brand bg-brand text-white hover:bg-brand-deep"
-                  : "bg-white text-ink-500 hover:bg-paper-100 hover:text-ink",
+                  : "bg-paper-50 text-ink-500 hover:bg-paper-100 hover:text-ink",
                 "neo:rounded-none neo:border-black neo:shadow-[2px_2px_0px_0px_#000000] neo:hover:translate-x-[1px] neo:hover:translate-y-[1px] neo:hover:shadow-none",
                 resume.pinned
                   ? "neo:border-[#4285F4] neo:bg-[#4285F4] neo:text-white neo:shadow-[2px_2px_0px_0px_rgba(66,133,244,0.5)] neo:hover:bg-[#4285F4]"
@@ -255,7 +255,7 @@ export const ResumeCard: React.FC<ResumeCardProps> = ({
           <Button
             variant="ghost"
             className={cn(
-              "h-10 w-10 shrink-0 rounded-lg border border-hairline bg-white p-0 text-ink-500 transition-colors duration-150",
+              "h-10 w-10 shrink-0 rounded-lg border border-hairline bg-paper-50 p-0 text-ink-500 transition-colors duration-150",
               "hover:border-red-200 hover:bg-red-50 hover:text-red-600",
               "neo:rounded-none neo:border-black neo:bg-[#F0F0E8] neo:text-black neo:shadow-[2px_2px_0px_0px_#000000]",
               "neo:hover:translate-x-[1px] neo:hover:translate-y-[1px] neo:hover:bg-[#B91C1C] neo:hover:text-white neo:hover:shadow-none"

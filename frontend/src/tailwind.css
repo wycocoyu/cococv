@@ -17,32 +17,120 @@
 }
 
 /* ──────────────────────────────────────────────────────────────
-   Editorial 高级质感:签名级视觉元素
+   Editorial 高级质感:皮肤变量 + 签名级视觉元素
+
    设计原则:暖纸白画布 + 墨黑文字 + 单一强调色;靠留白、字阶与投影层级出高级感,
-   不用大面积色块堆叠。NEO 粗野风由 neo: 变体覆盖,不在这里定义。
+   不用大面积色块堆叠。
+
+   换肤机制:每套皮肤只覆盖一组 --ed-* 变量(颜色)+ 少量 --ed-mark-* 变量,
+   tailwind.config.js 里的 paper / ink / hairline / brand 全部引用这些变量,
+   因此新增皮肤不需要写新的 tailwind 变体类。只有 NEO 的「结构」差异
+   (粗边 / 硬阴影 / 直角)才走 neo: 变体类。
    ────────────────────────────────────────────────────────────── */
+
+/* 纸白（默认）:参考 Anthropic #FAF9F5 + #141413,最克制 */
+:root,
+[data-skin='paper'] {
+  --ed-paper: 250 249 245;
+  --ed-paper-50: 253 252 250;
+  --ed-paper-100: 244 242 236;
+  --ed-paper-200: 234 231 223;
+  --ed-paper-300: 220 216 206;
+  --ed-ink: 20 20 19;
+  --ed-ink-900: 28 28 27;
+  --ed-ink-700: 58 58 55;
+  --ed-ink-500: 100 99 94;
+  --ed-ink-400: 138 136 130;
+  --ed-ink-300: 180 177 170;
+  --ed-hairline: 228 225 216;
+  --ed-brand: 66 133 244;
+  --ed-brand-deep: 43 111 224;
+  --ed-brand-soft: 234 241 254;
+  --ed-shadow: 20 20 19;
+  --ed-mark-bg: 20 20 19;
+  --ed-mark-fg: 250 249 245;
+  --ed-dot: 20 20 19;
+}
+
+/* 粗野:保留原有 NEO 配色,结构差异另由 neo: 变体类处理 */
+[data-skin='neo'] {
+  --ed-paper: 246 243 236;
+  --ed-paper-50: 255 253 248;
+  --ed-paper-100: 240 240 232;
+  --ed-paper-200: 229 229 224;
+  --ed-paper-300: 216 216 210;
+  --ed-ink: 10 10 10;
+  --ed-ink-900: 20 20 20;
+  --ed-ink-700: 58 58 58;
+  --ed-ink-500: 100 100 100;
+  --ed-ink-400: 135 142 153;
+  --ed-ink-300: 180 180 180;
+  --ed-hairline: 10 10 10;
+  --ed-brand: 66 133 244;
+  --ed-brand-deep: 51 103 214;
+  --ed-brand-soft: 215 231 255;
+  --ed-shadow: 0 0 0;
+  --ed-mark-bg: 66 133 244;
+  --ed-mark-fg: 10 10 10;
+  --ed-dot: 10 10 10;
+}
+
+/* 墨夜:参考 claude.ai 应用的暖调深色 #191919 */
+[data-skin='ink'] {
+  --ed-paper: 25 25 25;
+  --ed-paper-50: 32 32 32;
+  --ed-paper-100: 38 38 38;
+  --ed-paper-200: 48 48 48;
+  --ed-paper-300: 62 62 62;
+  --ed-ink: 250 249 245;
+  --ed-ink-900: 240 239 235;
+  --ed-ink-700: 200 198 192;
+  --ed-ink-500: 150 148 142;
+  --ed-ink-400: 120 118 112;
+  --ed-ink-300: 90 88 84;
+  --ed-hairline: 56 56 56;
+  --ed-brand: 120 160 255;
+  --ed-brand-deep: 150 185 255;
+  --ed-brand-soft: 40 48 66;
+  --ed-shadow: 0 0 0;
+  --ed-mark-bg: 250 249 245;
+  --ed-mark-fg: 25 25 25;
+  --ed-dot: 250 249 245;
+}
+
+/* 极光:参考 MiniMax 的紫色渐变强调 + 毛玻璃质感 */
+[data-skin='aurora'] {
+  --ed-paper: 252 251 253;
+  --ed-paper-50: 255 255 255;
+  --ed-paper-100: 246 244 250;
+  --ed-paper-200: 236 233 244;
+  --ed-paper-300: 222 218 234;
+  --ed-ink: 24 24 27;
+  --ed-ink-900: 32 32 36;
+  --ed-ink-700: 62 62 70;
+  --ed-ink-500: 108 108 118;
+  --ed-ink-400: 146 146 156;
+  --ed-ink-300: 186 186 194;
+  --ed-hairline: 230 226 238;
+  --ed-brand: 124 92 255;
+  --ed-brand-deep: 98 66 230;
+  --ed-brand-soft: 240 235 255;
+  --ed-shadow: 60 40 120;
+  --ed-mark-bg: 124 92 255;
+  --ed-mark-fg: 255 255 255;
+  --ed-dot: 124 92 255;
+}
 
 @layer components {
   /* 点阵画布:替代旧版实线网格,密度更低、存在感更弱,只在近看时提供质感 */
   .ed-canvas {
-    background-color: #fbfaf7;
+    background-color: rgb(var(--ed-paper));
     background-image: radial-gradient(
       circle at 1px 1px,
-      rgba(12, 12, 13, 0.075) 1px,
+      rgb(var(--ed-dot) / 0.075) 1px,
       transparent 0
     );
     background-size: 26px 26px;
-  }
-
-  /* 顶部渐隐:让点阵在首屏顶部自然淡出,避免与固定导航栏打架 */
-  .ed-canvas-fade {
-    -webkit-mask-image: linear-gradient(
-      to bottom,
-      transparent 0,
-      #000 96px,
-      #000 100%
-    );
-    mask-image: linear-gradient(to bottom, transparent 0, #000 96px, #000 100%);
   }
 
   /* 黑底高亮块:标题里只给一个词组,制造全页唯一的视觉重心。
@@ -50,8 +138,8 @@
   .ed-mark {
     display: inline-block;
     margin: 0 0.16em;
-    background-color: #0c0c0d;
-    color: #fbfaf7;
+    background-color: rgb(var(--ed-mark-bg));
+    color: rgb(var(--ed-mark-fg));
     padding: 0.02em 0.28em 0.08em;
     box-decoration-break: clone;
     -webkit-box-decoration-break: clone;
@@ -68,7 +156,7 @@
     font-weight: 600;
     letter-spacing: 0.14em;
     text-transform: uppercase;
-    color: #646970;
+    color: rgb(var(--ed-ink-500));
   }
 
   .ed-eyebrow::before {
@@ -76,60 +164,52 @@
     display: block;
     width: 1.5rem;
     height: 1px;
-    background-color: #0c0c0d;
+    background-color: rgb(var(--ed-ink));
   }
 
   /* 卡片:发丝边 + 双层投影,悬停时只抬升投影不位移,保持克制 */
   .ed-card {
-    background-color: #ffffff;
-    border: 1px solid #e7e4dc;
+    background-color: rgb(var(--ed-paper-50));
+    border: 1px solid rgb(var(--ed-hairline));
     border-radius: 1rem;
-    box-shadow: 0 1px 2px 0 rgba(12, 12, 13, 0.04),
-      0 4px 12px -2px rgba(12, 12, 13, 0.05);
+    box-shadow: 0 1px 2px 0 rgb(var(--ed-shadow) / 0.04),
+      0 4px 12px -2px rgb(var(--ed-shadow) / 0.05);
     transition: box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1),
       border-color 220ms cubic-bezier(0.16, 1, 0.3, 1);
   }
 
   .ed-card:hover {
-    border-color: #ddd9d0;
-    box-shadow: 0 2px 4px -1px rgba(12, 12, 13, 0.03),
-      0 12px 32px -4px rgba(12, 12, 13, 0.07);
+    border-color: rgb(var(--ed-paper-300));
+    box-shadow: 0 2px 4px -1px rgb(var(--ed-shadow) / 0.03),
+      0 12px 32px -4px rgb(var(--ed-shadow) / 0.07);
   }
 
   /* NEO 皮肤:卡片回退到黑粗边 + 硬投影 + 直角 */
-  [data-skin="neo"] .ed-card {
+  [data-skin='neo'] .ed-card {
+    background-color: #ffffff;
     border: 2px solid #000000;
     border-radius: 0;
     box-shadow: 4px 4px 0 0 #000000;
   }
 
-  [data-skin="neo"] .ed-card:hover {
+  [data-skin='neo'] .ed-card:hover {
     box-shadow: 2px 2px 0 0 #000000;
   }
 
-  [data-skin="neo"] .ed-canvas {
-    background-color: #f6f3ec;
-    background-image: linear-gradient(
-        rgba(10, 10, 10, 0.05) 1px,
-        transparent 1px
-      ),
+  [data-skin='neo'] .ed-canvas {
+    background-image: linear-gradient(rgba(10, 10, 10, 0.05) 1px, transparent 1px),
       linear-gradient(90deg, rgba(10, 10, 10, 0.05) 1px, transparent 1px);
     background-size: 32px 32px;
   }
 
-  [data-skin="neo"] .ed-mark {
-    background-color: #4285f4;
-    color: #000000;
-  }
-
-  [data-skin="neo"] .ed-eyebrow {
+  [data-skin='neo'] .ed-eyebrow {
     background-color: #d7e7ff;
     color: #1a73e8;
     padding: 0.25rem 0.5rem;
     letter-spacing: 0.06em;
   }
 
-  [data-skin="neo"] .ed-eyebrow::before {
+  [data-skin='neo'] .ed-eyebrow::before {
     display: none;
   }
 }
