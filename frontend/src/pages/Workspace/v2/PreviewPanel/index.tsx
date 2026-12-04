@@ -161,24 +161,23 @@ export function PreviewPanel({
       {/* 工具栏 */}
       <div
         className={cn(
-          'flex items-center justify-between gap-3 px-4 py-3 flex-wrap min-w-0',
-          'bg-white/70 fresh:bg-white dark:bg-slate-800/70',
-          'backdrop-blur-sm fresh:backdrop-blur-none',
-          'border-b border-slate-200/50 dark:border-slate-700/50'
+          'flex min-w-0 flex-wrap items-center justify-between gap-3 px-4 py-3',
+          'border-b border-hairline bg-paper-50',
+          'neo:border-black neo:bg-white dark:border-slate-700/50 dark:bg-slate-800/70'
         )}
       >
         {/* 左组: 双引擎切换 (LaTeX / HTML) + 渲染按钮 + 缩放·边距·页数 */}
         <div className="flex items-center gap-3 flex-wrap min-w-0 max-w-full">
           {/* 双引擎切换 Segmented Control */}
-          <div className="inline-flex items-center flex-wrap max-w-full p-0.5 rounded-none fresh:rounded-md border border-black fresh:border-slate-300 dark:border-white bg-[#F0F0E8] fresh:bg-slate-100 dark:bg-slate-800 shadow-[1px_1px_0px_0px_#000000] fresh:shadow-sm">
+          <div className="inline-flex max-w-full flex-wrap items-center rounded-xl border border-hairline bg-paper-100 p-0.5 neo:rounded-none neo:border-black neo:bg-[#F0F0E8] neo:shadow-[1px_1px_0px_0px_#000000] dark:border-white dark:bg-slate-800">
             <button
               type="button"
               onClick={() => onEngineChange?.('latex')}
               className={cn(
-                'flex items-center gap-1.5 px-3 py-1 text-xs font-bold whitespace-nowrap rounded-none fresh:rounded-sm transition-all',
+                'flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1 text-xs font-semibold transition-all neo:rounded-none neo:font-bold',
                 !isHTMLTemplate
-                  ? 'bg-[#4285F4] text-white shadow-[1px_1px_0px_0px_#000000]'
-                  : 'text-slate-700 dark:text-slate-300 hover:text-black dark:hover:text-white'
+                  ? 'bg-ink text-paper neo:bg-[#4285F4] neo:text-white neo:shadow-[1px_1px_0px_0px_#000000]'
+                  : 'text-ink-500 hover:text-ink neo:text-slate-700 neo:hover:text-black dark:text-slate-300 dark:hover:text-white'
               )}
             >
               <FileText className="w-3.5 h-3.5" />
@@ -188,10 +187,10 @@ export function PreviewPanel({
               type="button"
               onClick={() => onEngineChange?.('html')}
               className={cn(
-                'flex items-center gap-1.5 px-3 py-1 text-xs font-bold whitespace-nowrap rounded-none fresh:rounded-sm transition-all',
+                'flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1 text-xs font-semibold transition-all neo:rounded-none neo:font-bold',
                 isHTMLTemplate
-                  ? 'bg-emerald-600 text-white shadow-[1px_1px_0px_0px_#000000]'
-                  : 'text-slate-700 dark:text-slate-300 hover:text-black dark:hover:text-white'
+                  ? 'bg-emerald-600 text-white neo:shadow-[1px_1px_0px_0px_#000000]'
+                  : 'text-ink-500 hover:text-ink neo:text-slate-700 neo:hover:text-black dark:text-slate-300 dark:hover:text-white'
               )}
             >
               <Sparkles className="w-3.5 h-3.5" />
@@ -201,7 +200,7 @@ export function PreviewPanel({
 
           {/* HTML 模板：显示实时预览标签 */}
           {isHTMLTemplate && (
-            <span className="px-2.5 py-0.5 text-xs font-mono fresh:font-sans font-bold uppercase fresh:normal-case tracking-wide fresh:tracking-normal whitespace-nowrap bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 rounded-none fresh:rounded-md border border-black fresh:border-slate-200 dark:border-white shadow-[1px_1px_0px_0px_#000000] fresh:shadow-sm dark:shadow-[1px_1px_0px_0px_#ffffff]">
+            <span className="whitespace-nowrap rounded-md border border-emerald-600/25 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 neo:rounded-none neo:border-black neo:font-mono neo:font-bold neo:uppercase neo:tracking-wide neo:shadow-[1px_1px_0px_0px_#000000] dark:border-white dark:bg-emerald-900/30 dark:text-emerald-400">
               即时呈现
             </span>
           )}
@@ -214,12 +213,13 @@ export function PreviewPanel({
                 onClick={onRender}
                 disabled={loading}
                 className={cn(
-                  'group relative px-6 py-2.5 whitespace-nowrap rounded-none fresh:rounded-md border-2 fresh:border border-black fresh:border-slate-200 overflow-hidden',
-                  'bg-[#4285F4] text-white text-sm font-bold tracking-tight',
-                  'disabled:opacity-60 disabled:cursor-not-allowed',
-                  'transition-all',
-                  'shadow-[3px_3px_0px_0px_#000000] fresh:shadow-md hover:bg-[#3367D6] hover:shadow-none fresh:hover:shadow-sm hover:translate-x-[2px] hover:translate-y-[2px] active:translate-x-[3px] active:translate-y-[3px]',
-                  'disabled:hover:shadow-[3px_3px_0px_0px_#000000] disabled:hover:translate-x-0 disabled:hover:translate-y-0',
+                  'group relative overflow-hidden whitespace-nowrap rounded-xl bg-ink px-6 py-2.5',
+                  'text-sm font-semibold tracking-tight text-paper',
+                  'disabled:cursor-not-allowed disabled:opacity-60',
+                  'transition-all hover:bg-ink-700 active:scale-[0.98]',
+                  'neo:rounded-none neo:border-2 neo:border-black neo:bg-[#4285F4] neo:text-white neo:font-bold neo:shadow-[3px_3px_0px_0px_#000000]',
+                  'neo:hover:bg-[#3367D6] neo:hover:translate-x-[2px] neo:hover:translate-y-[2px] neo:hover:shadow-none neo:active:translate-x-[3px] neo:active:translate-y-[3px]',
+                  'neo:disabled:hover:translate-x-0 neo:disabled:hover:translate-y-0 neo:disabled:hover:shadow-[3px_3px_0px_0px_#000000]',
                   'dark:border-white dark:shadow-[3px_3px_0px_0px_#ffffff]'
                 )}
               >
@@ -243,10 +243,9 @@ export function PreviewPanel({
                       onRenderModeChange(nextMode)
                     }}
                     className={cn(
-                      'min-w-[120px] rounded-lg border px-4 py-2.5 pr-8 text-sm font-semibold',
-                      'bg-white text-slate-700 border-slate-200 shadow-sm',
-                      'hover:border-slate-300 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100',
-                      'dark:bg-slate-700 dark:text-slate-100 dark:border-slate-600 dark:hover:border-slate-500 dark:focus:ring-blue-900/40'
+                      'min-w-[120px] rounded-xl border border-hairline bg-paper-50 px-4 py-2.5 pr-8 text-sm font-semibold text-ink',
+                      'transition-colors hover:border-paper-300 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20',
+                      'dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 dark:hover:border-slate-500'
                     )}
                     title="选择 PDF 渲染环境"
                   >
@@ -267,13 +266,12 @@ export function PreviewPanel({
       {/* 进度提示 */}
       {showStatus && (
         <div className={cn(
-          "px-4 py-2.5 text-sm font-medium flex items-center gap-2",
-          "fresh:bg-none",
+          "flex items-center gap-2 px-4 py-2.5 text-sm font-medium",
           hasRenderError
-            ? "bg-gradient-to-r fresh:bg-red-50 from-red-50 to-rose-50 dark:from-red-900/20 dark:to-rose-900/20 text-red-600 dark:text-red-400 border-b border-red-100 dark:border-red-800/30 whitespace-pre-line"
+            ? "whitespace-pre-line border-b border-red-500/20 bg-red-500/10 text-red-600 dark:border-red-800/30 dark:text-red-400"
             : loading
-              ? "bg-gradient-to-r fresh:bg-blue-50 from-indigo-50 to-purple-50 dark:from-indigo-900/20 dark:to-purple-900/20 text-indigo-600 dark:text-indigo-400 border-b border-indigo-100 dark:border-indigo-800/30"
-              : "bg-gradient-to-r fresh:bg-amber-50 from-amber-50 to-orange-50 dark:from-amber-900/15 dark:to-orange-900/15 text-amber-700 dark:text-amber-300 border-b border-amber-100 dark:border-amber-800/30"
+              ? "border-b border-brand/20 bg-brand-soft text-brand-deep dark:border-indigo-800/30 dark:text-indigo-400"
+              : "border-b border-amber-500/20 bg-amber-500/10 text-amber-700 dark:border-amber-800/30 dark:text-amber-300"
         )}>
           {hasRenderError ? (
             <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -299,7 +297,7 @@ export function PreviewPanel({
       <div
         ref={isHTMLTemplate || !pdfBlob ? containerRef : undefined}
         className={cn(
-          'flex-1 p-2 bg-[#F6F3EC] fresh:bg-slate-100',
+          'flex-1 p-2 bg-paper-100 neo:bg-[#F6F3EC]',
           isHTMLTemplate || pdfBlob ? 'flex flex-col min-h-0 overflow-hidden' : 'overflow-auto'
         )}
       >
@@ -332,7 +330,7 @@ export function PreviewPanel({
           // LaTeX 模板：PDF 预览（缩放/边距/页数在 PDF 渲染区下方的底部栏）
           <>
             {pdfBlob ? (
-              <div className="flex-1 flex flex-col min-h-0 bg-[#F6F3EC] fresh:bg-slate-100 overflow-hidden relative">
+              <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-paper-100 neo:bg-[#F6F3EC]">
                 <div
                   ref={containerRef}
                   className="flex-1 min-h-0 overflow-auto p-2"
@@ -364,16 +362,16 @@ export function PreviewPanel({
                 />
 
                 {/* 缩放 + 边距 + 页数：从顶部工具栏挪到 PDF 渲染区下方（第三列底部） */}
-                <div className="shrink-0 flex items-center justify-center gap-1 flex-wrap px-4 py-2 border-t border-slate-200/50 dark:border-slate-700/50 bg-white/70 dark:bg-slate-800/70 backdrop-blur-sm">
+                <div className="flex shrink-0 flex-wrap items-center justify-center gap-1 border-t border-hairline bg-paper-50 px-4 py-2 neo:border-black neo:bg-white dark:border-slate-700/50 dark:bg-slate-800/70">
                   <div className="flex items-center gap-0.5">
                     <button
                       type="button"
                       onClick={handleZoomOut}
                       disabled={effectiveScale <= MIN_SCALE}
                       className={cn(
-                        'inline-flex items-center justify-center h-8 w-8 rounded-none fresh:rounded-md',
-                        'bg-transparent border-none text-slate-700 dark:text-slate-300',
-                        'hover:bg-slate-100 dark:hover:bg-white/10 transition-colors',
+                        'inline-flex h-8 w-8 items-center justify-center rounded-lg',
+                        'border-none bg-transparent text-ink-500',
+                        'transition-colors hover:bg-paper-100 hover:text-ink neo:rounded-none neo:text-slate-700 neo:hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10',
                         'disabled:opacity-50 disabled:pointer-events-none'
                       )}
                       title="缩小"

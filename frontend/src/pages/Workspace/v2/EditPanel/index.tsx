@@ -257,25 +257,25 @@ export function EditPanel({
   return (
     <div
       className={cn(
-        'h-full border-r overflow-y-auto overflow-x-hidden',
-        'bg-[#F6F3EC] border-black fresh:bg-[#F1F2F5] fresh:border-slate-200',
-        'dark:bg-[#1C1C1C] dark:border-white'
+        'h-full overflow-y-auto overflow-x-hidden border-r border-hairline',
+        'bg-paper-100 neo:border-black neo:bg-[#F6F3EC]',
+        'dark:border-white dark:bg-[#1C1C1C]'
       )}
     >
       <div className="p-4">
         {/* 模块标题 */}
         <div
           className={cn(
-            'mb-4 p-4 rounded-none border fresh:border-x-0 fresh:border-t-0',
-            'bg-white fresh:bg-transparent border-black fresh:border-slate-200',
-            'dark:bg-[#1C1C1C] dark:border-white'
+            'mb-4 border-b border-hairline p-4',
+            'neo:border-black neo:bg-white',
+            'dark:border-white dark:bg-[#1C1C1C]'
           )}
         >
           <div className="flex items-center gap-2">
             <span className="text-lg">{currentSection?.icon}</span>
 
             {activeSection === 'basic' ? (
-              <span className="text-lg font-semibold text-primary">
+              <span className="text-lg font-semibold text-ink">
                 {currentSection?.title}
               </span>
             ) : isEditingTitle ? (
@@ -283,8 +283,8 @@ export function EditPanel({
                 <input
                   autoFocus
                   className={cn(
-                    'flex-1 text-lg font-medium bg-transparent outline-none text-primary',
-                    'border-b-2 border-primary pb-1',
+                    'flex-1 text-lg font-medium bg-transparent outline-none text-ink',
+                    'border-b-2 border-brand pb-1',
                     'px-2 py-1'
                   )}
                   type="text"
@@ -312,14 +312,14 @@ export function EditPanel({
               <div className="flex items-center flex-1 gap-2">
                 <span
                   onClick={handleEditClick}
-                  className="text-lg font-semibold text-primary flex-1 cursor-pointer hover:opacity-70 transition-opacity"
+                  className="text-lg font-semibold text-ink flex-1 cursor-pointer hover:opacity-70 transition-opacity"
                   title="点击编辑标题"
                 >
                   {currentSection?.title}
                 </span>
                 <button
                   onClick={handleEditClick}
-                  className="text-primary hover:text-primary/80 flex-shrink-0 transition-colors"
+                  className="text-ink-500 hover:text-ink flex-shrink-0 transition-colors"
                   title="编辑标题"
                 >
                   <Pencil size={18} />
@@ -332,8 +332,8 @@ export function EditPanel({
         {/* 编辑面板内容 */}
         <div
           className={cn(
-            'rounded-none fresh:rounded-md',
-            'bg-white border-black fresh:border-slate-200',
+            'rounded-xl bg-paper-50',
+            'neo:rounded-none neo:border neo:border-black neo:bg-white',
             'dark:bg-[#1C1C1C] dark:border-white'
           )}
         >

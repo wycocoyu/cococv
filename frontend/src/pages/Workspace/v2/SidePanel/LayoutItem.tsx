@@ -74,11 +74,12 @@ const LayoutItem = ({
     return (
       <div
         className={cn(
-          'rounded-none fresh:rounded-md group border mb-2 hover:border-primary cursor-pointer',
-          'hover:bg-[#F1F2F5] bg-white border-black fresh:border-slate-200',
-          'dark:hover:bg-[#2A2A2A] dark:bg-neutral-900/50 dark:border-white',
+          'group mb-2 cursor-pointer rounded-xl border',
+          'border-hairline bg-paper-50 hover:border-paper-300 hover:bg-paper-100',
+          'neo:rounded-none neo:border-black neo:bg-white neo:hover:bg-[#F1F2F5]',
+          'dark:border-white dark:bg-neutral-900/50 dark:hover:bg-[#2A2A2A]',
           activeSection === item.id &&
-            'border-primary dark:border-primary text-primary'
+            'border-brand bg-brand-soft/40 text-ink neo:border-primary neo:bg-white neo:text-primary dark:border-primary'
         )}
         onClick={() => setActiveSection(item.id)}
       >
@@ -86,12 +87,12 @@ const LayoutItem = ({
           <span
             className={cn(
               'text-lg ml-[12px]',
-              'text-gray-600 dark:text-neutral-300'
+              'text-ink-500 neo:text-gray-600 dark:text-neutral-300'
             )}
           >
             {item.icon}
           </span>
-          <span className="font-mono fresh:font-sans text-xs font-bold uppercase fresh:normal-case tracking-wide fresh:tracking-normalr fresh:tracking-normal flex-1">{item.title}</span>
+          <span className="flex-1 text-xs font-semibold neo:font-mono neo:font-bold neo:uppercase neo:tracking-wide">{item.title}</span>
         </div>
       </div>
     )
@@ -105,11 +106,12 @@ const LayoutItem = ({
       dragListener={false}
       dragControls={dragControls}
       className={cn(
-        'rounded-none fresh:rounded-md group border hover:border-primary flex overflow-hidden transition-opacity',
-        'hover:bg-[#F1F2F5] bg-white border-black fresh:border-slate-200',
-        'dark:hover:bg-[#2A2A2A] dark:bg-neutral-900/50 dark:border-white dark:hover:border-primary',
+        'group flex overflow-hidden rounded-xl border transition-opacity',
+        'border-hairline bg-paper-50 hover:border-paper-300 hover:bg-paper-100',
+        'neo:rounded-none neo:border-black neo:bg-white neo:hover:bg-[#F1F2F5]',
+        'dark:border-white dark:bg-neutral-900/50 dark:hover:bg-[#2A2A2A]',
         activeSection === item.id &&
-          'border-primary dark:border-primary text-primary',
+          'border-brand bg-brand-soft/40 text-ink neo:border-primary neo:bg-white neo:text-primary dark:border-primary',
         // 隐藏时显示淡透明
         !item.enabled && 'opacity-40'
       )}
@@ -122,15 +124,15 @@ const LayoutItem = ({
           dragControls.start(event)
         }}
         className={cn(
-          'w-8 flex items-center justify-center touch-none shrink-0',
-          'border-black fresh:border-slate-200 dark:border-white',
-          'cursor-grab hover:bg-[#F1F2F5] dark:hover:bg-neutral-800/50'
+          'flex w-8 shrink-0 touch-none items-center justify-center',
+          'border-hairline neo:border-black dark:border-white',
+          'cursor-grab hover:bg-paper-100 neo:hover:bg-[#F1F2F5] dark:hover:bg-neutral-800/50'
         )}
       >
         <GripVertical
           className={cn(
             'w-4 h-4',
-            'text-gray-400 dark:text-neutral-400',
+            'text-ink-400 neo:text-gray-400 dark:text-neutral-400',
             'transform transition-transform group-hover:scale-110'
           )}
         />

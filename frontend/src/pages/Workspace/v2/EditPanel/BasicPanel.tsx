@@ -258,7 +258,7 @@ const BasicPanel = ({ basic, onUpdate, globalSettings, updateGlobalSettings }: B
                     <div className="shrink-0">{styleToggle('birthDate')}</div>
                   </div>
                   <div
-                    className="grid h-11 grid-cols-2 gap-1 rounded-none fresh:rounded-md border border-black fresh:border-slate-200 bg-[#F1F1EC] fresh:bg-slate-50 p-1 dark:border-white dark:bg-[#171717]"
+                    className="grid h-11 grid-cols-2 gap-1 rounded-xl border border-hairline bg-paper-100 p-1 neo:rounded-none neo:border-black neo:bg-[#F1F1EC] dark:border-white dark:bg-[#171717]"
                     role="group"
                     aria-label="出生年月展示方式"
                   >
@@ -275,10 +275,10 @@ const BasicPanel = ({ basic, onUpdate, globalSettings, updateGlobalSettings }: B
                           disabled={mode === 'age' && birthDateIsInvalid}
                           onClick={() => updateGlobalSettings?.({ birthDateDisplayMode: mode })}
                           className={cn(
-                            'min-w-0 rounded-none fresh:rounded-[3px] px-2 text-xs font-bold fresh:font-medium transition-[background-color,color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-40',
+                            'min-w-0 rounded-lg px-2 text-xs font-semibold transition-[background-color,color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-40 neo:rounded-none neo:font-bold neo:focus-visible:ring-blue-500',
                             active
-                              ? 'bg-[#4285F4] text-white shadow-[1px_1px_0_0_#000] fresh:bg-blue-50 fresh:text-blue-700 fresh:ring-1 fresh:ring-inset fresh:ring-blue-200 fresh:shadow-none dark:bg-[#4285F4] dark:text-white dark:shadow-[1px_1px_0_0_#fff] fresh:dark:bg-blue-950/50 fresh:dark:text-blue-300 fresh:dark:ring-blue-800'
-                              : 'bg-transparent text-slate-600 fresh:hover:bg-white dark:text-slate-300 dark:fresh:hover:bg-slate-800'
+                              ? 'bg-ink text-paper neo:bg-[#4285F4] neo:text-white neo:shadow-[1px_1px_0_0_#000] dark:bg-[#4285F4] dark:text-white dark:shadow-[1px_1px_0_0_#fff]'
+                              : 'bg-transparent text-ink-500 hover:bg-paper-50 hover:text-ink neo:text-slate-600 neo:hover:bg-white dark:text-slate-300 dark:hover:bg-slate-800'
                           )}
                         >
                           {label}
@@ -378,9 +378,9 @@ const BasicPanel = ({ basic, onUpdate, globalSettings, updateGlobalSettings }: B
             transition={{ duration: 0.25, delay: 7 * 0.04, ease: 'easeOut' }}
             className="w-full min-w-0"
           >
-            <div className="rounded-none fresh:rounded-md border-2 fresh:border border-black fresh:border-slate-200 bg-gradient-to-br from-white to-slate-50 p-4 shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm dark:shadow-[2px_2px_0px_0px_#ffffff]">
+            <div className="rounded-xl border border-hairline bg-paper-50 p-4 shadow-elev-xs neo:rounded-none neo:border-2 neo:border-black neo:bg-white neo:shadow-[2px_2px_0px_0px_#000000] dark:shadow-[2px_2px_0px_0px_#ffffff]">
               <div className="flex items-center justify-between mb-3">
-                <div className="text-sm font-semibold text-slate-800 dark:text-slate-100">
+                <div className="text-sm font-semibold text-ink neo:text-slate-800 dark:text-slate-100">
                   照片（可选）
                 </div>
                 {hasPhoto && (
@@ -407,8 +407,9 @@ const BasicPanel = ({ basic, onUpdate, globalSettings, updateGlobalSettings }: B
                 onClick={handleSelectPhoto}
                 disabled={uploading}
                 className={cn(
-                  'w-full h-40 rounded-none fresh:rounded-md border-2 fresh:border border-dashed flex flex-col items-center justify-center gap-2 transition-[border-color,color,background-color,opacity]',
-                  'border-black fresh:border-slate-200 text-slate-400 hover:border-slate-400 hover:text-slate-600 hover:bg-slate-50/60',
+                  'flex h-40 w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed transition-[border-color,color,background-color,opacity]',
+                  'border-paper-300 text-ink-400 hover:border-ink-300 hover:bg-paper-100 hover:text-ink-700',
+                  'neo:rounded-none neo:border-2 neo:border-black neo:text-slate-400 neo:hover:border-slate-400 neo:hover:bg-slate-50/60 neo:hover:text-slate-600',
                   uploading && 'opacity-60'
                 )}
                 title={useCloudPhoto ? '上传照片' : '上传照片（保存在本机）'}
@@ -438,20 +439,20 @@ const BasicPanel = ({ basic, onUpdate, globalSettings, updateGlobalSettings }: B
                 <button
                   type="button"
                   onClick={handleToggleGallery}
-                  className="mt-2 w-full py-1.5 rounded-none fresh:rounded-md border border-black fresh:border-slate-200 bg-white text-xs font-mono fresh:font-sans font-bold text-slate-700 hover:bg-slate-50 transition-colors"
+                  className="mt-2 w-full rounded-xl border border-hairline bg-paper-50 py-1.5 text-xs font-semibold text-ink-700 transition-colors hover:bg-paper-100 neo:rounded-none neo:border-black neo:bg-white neo:font-mono neo:font-bold neo:text-slate-700 neo:hover:bg-slate-50"
                 >
                   {galleryOpen ? '收起已上传照片' : '从已上传照片中选择'}
                 </button>
               )}
 
               {galleryOpen && (
-                <div className="mt-2 rounded-none fresh:rounded-md border-2 fresh:border border-black fresh:border-slate-200 p-2">
+                <div className="mt-2 rounded-xl border border-hairline p-2 neo:rounded-none neo:border-2 neo:border-black">
                   {galleryLoading ? (
-                    <div className="flex items-center justify-center gap-2 py-4 text-xs text-slate-500">
+                    <div className="flex items-center justify-center gap-2 py-4 text-xs text-ink-500 neo:text-slate-500">
                       <Loader2 className="w-4 h-4 animate-spin" /> 加载中…
                     </div>
                   ) : galleryPhotos.length === 0 ? (
-                    <div className="py-4 text-center text-xs text-slate-400">还没有上传过照片</div>
+                    <div className="py-4 text-center text-xs text-ink-400 neo:text-slate-400">还没有上传过照片</div>
                   ) : (
                     <div className="grid grid-cols-3 gap-2">
                       {galleryPhotos.map((p) => {
@@ -465,10 +466,10 @@ const BasicPanel = ({ basic, onUpdate, globalSettings, updateGlobalSettings }: B
                               setGalleryOpen(false)
                             }}
                             className={cn(
-                              'aspect-square rounded-none fresh:rounded-md border-2 fresh:border overflow-hidden bg-white transition-all',
+                              'aspect-square overflow-hidden rounded-lg border bg-paper-50 transition-all neo:rounded-none neo:border-2',
                               active
-                                ? 'border-blue-700 shadow-[2px_2px_0px_0px_#1d4ed8] fresh:shadow-sm'
-                                : 'border-black fresh:border-slate-200 hover:shadow-[2px_2px_0px_0px_#000000]'
+                                ? 'border-brand shadow-elev-sm neo:border-blue-700 neo:shadow-[2px_2px_0px_0px_#1d4ed8]'
+                                : 'border-hairline hover:border-paper-300 neo:border-black'
                             )}
                             title="使用这张照片"
                           >
