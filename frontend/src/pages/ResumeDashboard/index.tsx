@@ -245,7 +245,7 @@ const ResumeDashboard = () => {
 
   return (
     <WorkspaceLayout>
-      <div className="relative h-full overflow-x-hidden overflow-y-auto overscroll-y-contain bg-[#F6F3EC] fresh:bg-slate-50 [background-image:linear-gradient(rgba(10,10,10,0.04)_1px,transparent_1px),linear-gradient(90deg,rgba(10,10,10,0.04)_1px,transparent_1px)] fresh:[background-image:none] [background-size:48px_48px]">
+      <div className="ed-canvas relative h-full overflow-x-hidden overflow-y-auto overscroll-y-contain">
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -254,7 +254,7 @@ const ResumeDashboard = () => {
           className="resume-dashboard-canvas relative z-10 mx-auto max-w-[1440px]"
         >
           {/* 按当前断点扣除画布上下留白，保证内容较少时铺满视口且不产生额外滚动。 */}
-          <div className="resume-dashboard-frame rounded-none border border-black bg-[#F6F3EC] shadow-[8px_8px_0px_0px_#000000] fresh:rounded-xl fresh:border-slate-200 fresh:bg-white fresh:shadow-[0_10px_30px_rgba(15,23,42,0.06)] dark:border-white dark:bg-[#1C1C1C] dark:shadow-[8px_8px_0px_0px_#ffffff]">
+          <div className="resume-dashboard-frame rounded-2xl border border-hairline bg-white/85 shadow-elev-md backdrop-blur-sm neo:rounded-none neo:border-black neo:bg-[#F6F3EC] neo:shadow-[8px_8px_0px_0px_#000000] neo:backdrop-blur-none">
           <motion.div
             className="flex w-full items-center justify-center"
             initial={{ y: 8, opacity: 0 }}
@@ -263,10 +263,10 @@ const ResumeDashboard = () => {
           >
             {hasConfiguredFolder && (
               <Alert className="mb-0 max-w-2xl py-3">
-                <AlertDescription className="flex items-center justify-center gap-3 fresh:font-sans">
+                <AlertDescription className="flex items-center justify-center gap-3 neo:font-mono">
                   <div className="flex items-center gap-2">
-                    <div className="w-2 h-2 rounded-full bg-green-700 animate-pulse fresh:animate-none" />
-                    <span className="text-sm font-mono fresh:font-sans font-bold fresh:font-medium uppercase fresh:normal-case tracking-wide fresh:tracking-normal text-black fresh:text-slate-600">
+                    <div className="h-2 w-2 rounded-full bg-emerald-600 neo:animate-pulse neo:bg-green-700" />
+                    <span className="text-sm font-medium text-ink-500 neo:font-mono neo:font-bold neo:uppercase neo:tracking-wide neo:text-black">
                       {isAuthenticated
                         ? '数据已同步至云端'
                         : authEnabled
@@ -276,7 +276,7 @@ const ResumeDashboard = () => {
                   </div>
                   {!isAuthenticated && authEnabled && (
                     <button
-                      className="text-sm font-mono fresh:font-sans font-bold fresh:font-medium uppercase fresh:normal-case tracking-wide fresh:tracking-normal text-[#3367D6] hover:underline underline-offset-4"
+                      className="text-sm font-medium text-brand-deep underline-offset-4 hover:underline neo:font-mono neo:font-bold neo:uppercase neo:tracking-wide neo:text-[#3367D6]"
                       onClick={() => openModal('login')}
                     >
                       立即登录同步
@@ -340,7 +340,7 @@ const ResumeDashboard = () => {
               {isLoading && Array.from({ length: pageSize }, (_, index) => (
                 <div
                   key={`resume-skeleton-${index}`}
-                  className="resume-dashboard-card border border-black/15 bg-black/[0.035] fresh:rounded-xl fresh:border-slate-200 fresh:bg-slate-100/70"
+                  className="resume-dashboard-card animate-pulse rounded-2xl border border-hairline bg-paper-100/70 neo:rounded-none neo:border-black/15 neo:bg-black/[0.035]"
                   aria-hidden="true"
                 />
               ))}
@@ -358,7 +358,7 @@ const ResumeDashboard = () => {
                     size="icon"
                     disabled={isLoading || activePage === 1}
                     onClick={() => changePage(activePage - 1)}
-                    className="h-10 w-10 rounded-none border-black bg-transparent shadow-none hover:translate-x-0 hover:translate-y-0 hover:bg-black/5 disabled:border-black/20 disabled:bg-transparent fresh:rounded-lg fresh:border-slate-200 fresh:bg-white fresh:text-slate-600 fresh:shadow-none fresh:hover:bg-slate-100 fresh:disabled:border-slate-200 fresh:disabled:bg-slate-50 fresh:disabled:text-slate-300"
+                    className="h-10 w-10 text-ink-500 disabled:text-ink-300 neo:rounded-none neo:border-black neo:bg-transparent neo:text-black neo:shadow-none neo:hover:bg-black/5 neo:disabled:border-black/20"
                     aria-label="上一页"
                   >
                     <ChevronLeft className="h-4 w-4" />
@@ -368,7 +368,7 @@ const ResumeDashboard = () => {
                     {paginationItems.map((item, index) => item === 'ellipsis' ? (
                       <span
                         key={`ellipsis-${index}`}
-                        className="flex h-10 w-6 items-center justify-center text-sm text-black/50 fresh:text-slate-400"
+                        className="flex h-10 w-6 items-center justify-center text-sm text-ink-400 neo:text-black/50"
                         aria-hidden="true"
                       >
                         …
@@ -381,10 +381,10 @@ const ResumeDashboard = () => {
                         size="icon"
                         disabled={isLoading}
                         onClick={() => changePage(item)}
-                        className={`h-10 w-10 rounded-none border-black shadow-none hover:translate-x-0 hover:translate-y-0 fresh:rounded-lg fresh:font-sans fresh:normal-case fresh:tracking-normal fresh:shadow-none ${
+                        className={`h-10 w-10 neo:rounded-none neo:border-black neo:shadow-none ${
                           item === activePage
-                            ? 'bg-[#4285F4] text-white hover:bg-[#3367D6] fresh:border-blue-500 fresh:bg-[#4285F4] fresh:hover:bg-[#3367D6]'
-                            : 'bg-transparent hover:bg-black/5 fresh:border-slate-200 fresh:bg-white fresh:text-slate-600 fresh:hover:bg-slate-100'
+                            ? 'neo:border-blue-500 neo:bg-[#4285F4] neo:text-white neo:hover:bg-[#3367D6]'
+                            : 'neo:bg-transparent neo:text-black neo:hover:bg-black/5'
                         }`}
                         aria-label={`第 ${item} 页`}
                         aria-current={item === activePage ? 'page' : undefined}
@@ -400,7 +400,7 @@ const ResumeDashboard = () => {
                     size="icon"
                     disabled={isLoading || activePage === totalPages}
                     onClick={() => changePage(activePage + 1)}
-                    className="h-10 w-10 rounded-none border-black bg-transparent shadow-none hover:translate-x-0 hover:translate-y-0 hover:bg-black/5 disabled:border-black/20 disabled:bg-transparent fresh:rounded-lg fresh:border-slate-200 fresh:bg-white fresh:text-slate-600 fresh:shadow-none fresh:hover:bg-slate-100 fresh:disabled:border-slate-200 fresh:disabled:bg-slate-50 fresh:disabled:text-slate-300"
+                    className="h-10 w-10 text-ink-500 disabled:text-ink-300 neo:rounded-none neo:border-black neo:bg-transparent neo:text-black neo:shadow-none neo:hover:bg-black/5 neo:disabled:border-black/20"
                     aria-label="下一页"
                   >
                     <ChevronRight className="h-4 w-4" />

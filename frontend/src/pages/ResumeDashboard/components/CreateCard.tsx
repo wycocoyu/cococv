@@ -19,29 +19,26 @@ export const CreateCard: React.FC<CreateCardProps> = ({ onClick }) => {
     >
       <Card
         className={cn(
-          "resume-dashboard-card relative flex cursor-pointer flex-col overflow-hidden rounded-none border-2 border-dashed border-black transition-[box-shadow,transform,background-color] duration-150 fresh:rounded-md fresh:border fresh:border-slate-300",
-          "bg-[#F2F1EA] fresh:bg-white",
-          "hover:bg-[#E5E5E0] fresh:hover:bg-slate-50 group-hover:shadow-none fresh:group-hover:shadow-md"
+          "resume-dashboard-card relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-dashed border-paper-300 transition-[border-color,box-shadow,background-color] duration-150",
+          "bg-white/60 hover:border-ink-300 hover:bg-white hover:shadow-elev-md",
+          "neo:rounded-none neo:border-2 neo:border-dashed neo:border-black neo:bg-[#F2F1EA] neo:hover:bg-[#E5E5E0] neo:hover:shadow-none"
         )}
       >
-        <CardContent className="flex-1 pt-6 text-center flex flex-col items-center justify-center h-full z-10">
+        <CardContent className="z-10 flex h-full flex-1 flex-col items-center justify-center pt-6 text-center">
           <motion.div
-            className="mb-4 p-3 rounded-none fresh:rounded-md bg-[#4285F4] fresh:bg-blue-600 text-white shadow-[2px_2px_0px_0px_#000000] fresh:shadow-none border-2 fresh:border border-black fresh:border-blue-600"
+            className="mb-4 rounded-xl bg-ink p-3 text-paper neo:rounded-none neo:border-2 neo:border-black neo:bg-[#4285F4] neo:text-white neo:shadow-[2px_2px_0px_0px_#000000]"
           >
-            <Plus className="h-6 w-6 text-white" />
+            <Plus className="h-6 w-6" />
           </motion.div>
 
-          <CardTitle className="text-lg font-sans font-semibold tracking-tight text-black fresh:text-slate-800">
+          <CardTitle className="font-sans text-lg font-semibold tracking-tight text-ink neo:text-black">
             新建简历
           </CardTitle>
 
-          <CardDescription className="mt-2 text-sm font-mono fresh:font-sans text-black/50 fresh:text-slate-500 max-w-[180px]">
+          <CardDescription className="mt-2 max-w-[180px] text-sm text-ink-500 neo:font-mono neo:text-black/50">
             从空白内容开始
           </CardDescription>
         </CardContent>
-
-        {/* 装饰线 */}
-        <div className="absolute bottom-0 left-0 w-full h-1 bg-black fresh:hidden transform translate-y-full group-hover:translate-y-0 transition-transform duration-300" />
       </Card>
     </motion.div>
   )
