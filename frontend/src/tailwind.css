@@ -2,18 +2,24 @@
 @tailwind components;
 @tailwind utilities;
 
-/* chat-* 语义 token 换肤（与 tailwind.config.js 的 var(--chat-*) 对应）。
-   NEO 默认值由 config 的 fallback 提供；清新皮肤在这里改写变量，
-   AI 助手 / 我的简历等所有用 chat-* 类的界面一次生效。 */
-[data-skin='fresh'] {
-  --chat-canvas: #f8fafc; /* slate-50 */
-  --chat-ink: #0f172a; /* slate-900 */
-  --chat-ink-muted: #64748b; /* slate-500 */
-  --chat-accent: #4285f4;
-  --chat-accent-deep: #3367d6;
-  --chat-user-bubble: #dbeafe; /* blue-100 */
-  --chat-surface: #ffffff;
-  --chat-border: #e2e8f0; /* slate-200，替代 NEO 的纯黑边 */
+/* chat-* 语义 token（与 tailwind.config.js 的 var(--chat-*) 对应）。
+   历史上这里只给 fresh 皮肤改写变量；皮肤改名后 fresh 已不存在，
+   改为让 chat-* 整体跟随 --ed-* 皮肤变量，对话页因此自动跟随四套皮肤，
+   无需逐个改组件里的类名。
+   注意 --ed-* 存的是空格分隔的 RGB 通道，这里必须包一层 rgb() 才能当颜色值用。 */
+:root,
+[data-skin='paper'],
+[data-skin='neo'],
+[data-skin='ink'],
+[data-skin='aurora'] {
+  --chat-canvas: rgb(var(--ed-paper));
+  --chat-ink: rgb(var(--ed-ink));
+  --chat-ink-muted: rgb(var(--ed-ink-500));
+  --chat-accent: rgb(var(--ed-brand));
+  --chat-accent-deep: rgb(var(--ed-brand-deep));
+  --chat-user-bubble: rgb(var(--ed-brand-soft));
+  --chat-surface: rgb(var(--ed-paper-50));
+  --chat-border: rgb(var(--ed-hairline));
 }
 
 /* ──────────────────────────────────────────────────────────────
