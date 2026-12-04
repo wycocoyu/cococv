@@ -12,7 +12,7 @@ const Card = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      "rounded-2xl border border-hairline bg-white text-ink shadow-elev-sm",
+      "rounded-2xl border border-hairline bg-paper-50 text-ink shadow-elev-sm",
       "neo:rounded-none neo:border-black neo:shadow-[4px_4px_0px_0px_#000000]",
       className
     )}

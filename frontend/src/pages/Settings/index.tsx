@@ -1,7 +1,7 @@
 import { toast } from '@/lib/toast'
 /**
  * 设置页面：独立界面
- * 包含：AI 与 OCR 服务配置、账号与权限、主题、语言、PDF 导出偏好、快捷键
+ * 包含：AI 与 OCR 服务配置、账号与权限、界面皮肤、主题、语言、PDF 导出偏好、快捷键
  */
 import { useCallback, useEffect, useState } from 'react'
 import {
@@ -20,6 +20,7 @@ import {
   Copy,
   Check,
   ShieldCheck,
+  Sparkles,
 } from 'lucide-react'
 import {
   DeepSeekLogo,
@@ -35,6 +36,14 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useTheme } from '@/hooks/useTheme'
 import type { Theme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
+import {
+  SKINS,
+  SKIN_EVENT,
+  getSkinOrDefault,
+  setStoredSkin,
+  type SkinMeta,
+  type WorkspaceSkin,
+} from '@/lib/skin'
 import { getAuthHeaders } from '@/lib/authHeaders'
 import { canUseAdminFeature, getApiBaseUrl, getRuntimeEnv } from '@/lib/runtimeEnv'
 import {
@@ -138,6 +147,56 @@ const SHORTCUTS = [
   { action: '下载 PDF', keys: ['Ctrl', 'D'] },
 ]
 
+/**
+ * 皮肤缩略示意：用该皮肤真实的 swatches 画一张迷你界面，
+ * 而不是写死预览——新增皮肤时无需改这里。
+ */
+function SkinThumb({ skin }: { skin: SkinMeta }) {
+  const [canvas, card, ink, accent] = skin.swatches
+  const isNeo = skin.id === 'neo'
+  const radius = isNeo ? '0px' : '6px'
+  const border = isNeo ? `2px solid ${ink}` : `1px solid ${ink}22`
+  const shadow = isNeo ? `2px 2px 0 0 ${ink}` : 'none'
+
+  return (
+    <div
+      className="flex h-full flex-col gap-2 p-3"
+      style={{ backgroundColor: canvas }}
+    >
+      <div
+        className="h-2.5 w-16"
+        style={{ backgroundColor: accent, borderRadius: radius }}
+      />
+      <div
+        className="h-4 w-full"
+        style={{
+          backgroundColor: card,
+          border,
+          borderRadius: radius,
+          boxShadow: shadow,
+        }}
+      />
+      <div
+        className="h-4 w-3/4"
+        style={{
+          backgroundColor: card,
+          border,
+          borderRadius: radius,
+          boxShadow: shadow,
+        }}
+      />
+      <div
+        className="mt-auto h-2 w-20"
+        style={{
+          backgroundColor: ink,
+          opacity: 0.85,
+          borderRadius: radius,
+        }}
+      />
+    </div>
+  )
+}
+
 function Card({
   icon,
   title,
@@ -178,6 +237,13 @@ export default function SettingsPage() {
   const roleFromToken = getRoleFromToken()
   const [liveRole, setLiveRole] = useState<string>('')
   const { theme, setTheme } = useTheme()
+  // 当前皮肤：初始读 localStorage，切换时跟着事件同步
+  const [skin, setSkin] = useState<WorkspaceSkin>(() => getSkinOrDefault())
+  useEffect(() => {
+    const sync = () => setSkin(getSkinOrDefault())
+    window.addEventListener(SKIN_EVENT, sync)
+    return () => window.removeEventListener(SKIN_EVENT, sync)
+  }, [])
   // 深色模式功能仅管理员可见/可用
   const canUseDarkMode = isAuthenticated && canUseAdminFeature()
   const canManageKeys =
@@ -989,6 +1055,55 @@ export default function SettingsPage() {
               >
                 {saved ? '已保存' : '保存修改'}
               </button>
+            </div>
+          </Card>
+
+          <Card
+            icon={<Sparkles className="w-4 h-4" />}
+            title="界面皮肤"
+            desc="切换首页与工作台的整体视觉风格。改动立即生效并自动记住。"
+          >
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {SKINS.map((s) => {
+                const active = skin === s.id
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setStoredSkin(s.id)}
+                    aria-pressed={active}
+                    className={cn(
+                      'group rounded-xl border p-3 text-left transition-all',
+                      active
+                        ? 'border-brand ring-2 ring-brand/25'
+                        : 'border-hairline hover:border-paper-300 hover:shadow-elev-sm',
+                    )}
+                  >
+                    <div className="h-24 overflow-hidden rounded-lg border border-hairline">
+                      <SkinThumb skin={s} />
+                    </div>
+                    <div className="mt-3 flex items-center gap-2">
+                      <span className="text-sm font-semibold text-ink">{s.name}</span>
+                      {active && (
+                        <span className="rounded-full bg-brand-soft px-1.5 py-0.5 text-[10px] font-semibold text-brand-deep">
+                          当前
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-ink-500">{s.desc}</p>
+                    {/* 色板：画布 / 卡片 / 文字 / 强调 */}
+                    <div className="mt-2.5 flex items-center gap-1">
+                      {s.swatches.map((c, i) => (
+                        <span
+                          key={i}
+                          className="h-3 w-3 rounded-full border border-hairline"
+                          style={{ backgroundColor: c }}
+                        />
+                      ))}
+                    </div>
+                  </button>
+                )
+              })}
             </div>
           </Card>
 

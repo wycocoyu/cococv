@@ -254,7 +254,7 @@ const ResumeDashboard = () => {
           className="resume-dashboard-canvas relative z-10 mx-auto max-w-[1440px]"
         >
           {/* 按当前断点扣除画布上下留白，保证内容较少时铺满视口且不产生额外滚动。 */}
-          <div className="resume-dashboard-frame rounded-2xl border border-hairline bg-white/85 shadow-elev-md backdrop-blur-sm neo:rounded-none neo:border-black neo:bg-[#F6F3EC] neo:shadow-[8px_8px_0px_0px_#000000] neo:backdrop-blur-none">
+          <div className="resume-dashboard-frame rounded-2xl border border-hairline bg-paper-50/85 shadow-elev-md backdrop-blur-sm neo:rounded-none neo:border-black neo:bg-[#F6F3EC] neo:shadow-[8px_8px_0px_0px_#000000] neo:backdrop-blur-none">
           <motion.div
             className="flex w-full items-center justify-center"
             initial={{ y: 8, opacity: 0 }}

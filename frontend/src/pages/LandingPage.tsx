@@ -200,7 +200,7 @@ function NavIconButton({
       onClick={onClick}
       title={label}
       aria-label={label}
-      className={`flex h-8 items-center justify-center gap-1.5 rounded-lg px-2 text-ink-700 transition-colors hover:bg-paper-200/70 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${className}`}
+      className={`flex h-8 items-center justify-center gap-1.5 rounded-full px-2.5 text-ink-700 transition-colors hover:bg-paper-200/70 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${className}`}
     >
       {children}
     </button>
@@ -236,7 +236,7 @@ function CommandBar() {
           </motion.span>
         </AnimatePresence>
       </div>
-      <span className="hidden shrink-0 items-center gap-1 rounded-md border border-hairline bg-white px-1.5 py-0.5 text-[10px] text-ink-400 sm:inline-flex">
+      <span className="hidden shrink-0 items-center gap-1 rounded-md border border-hairline bg-paper-50 px-1.5 py-0.5 text-[10px] text-ink-400 sm:inline-flex">
         <CornerDownLeft className="h-3 w-3" />
         回车
       </span>
@@ -411,13 +411,13 @@ export default function LandingPage() {
           </div>
 
           <div className="flex items-center gap-2">
-            {/* 次要工具统一收进一个容器，避免每个入口都像主按钮。 */}
-            <div className="flex h-9 items-center gap-0.5 rounded-xl border border-hairline bg-white/90 p-0.5 shadow-elev-xs">
+            {/* 次要工具统一收进一个容器，避免每个入口都像主按钮。胶囊形取自 Anthropic 导航。 */}
+            <div className="flex h-9 items-center gap-0.5 rounded-full border border-hairline bg-paper-50/90 p-0.5 shadow-elev-xs">
               <a
                 href={REPO_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="hidden h-8 items-center gap-1.5 rounded-lg bg-ink px-2 text-paper transition-colors hover:bg-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand md:flex"
+                className="hidden h-8 items-center gap-1.5 rounded-full bg-ink px-2.5 text-paper transition-colors hover:bg-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand md:flex"
                 title="在 GitHub 查看项目"
                 aria-label={githubStars === null ? '在 GitHub 查看项目' : `在 GitHub 查看项目，${githubStars.toLocaleString()} 个 Star`}
               >
@@ -449,7 +449,7 @@ export default function LandingPage() {
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: 8 }}
                       transition={{ duration: 0.15 }}
-                      className="absolute right-0 top-full z-50 mt-2 w-[220px] overflow-hidden rounded-xl border border-hairline bg-white shadow-elev-lg"
+                      className="absolute right-0 top-full z-50 mt-2 w-[220px] overflow-hidden rounded-xl border border-hairline bg-paper-50 shadow-elev-lg"
                     >
                       <div className="border-b border-hairline p-4">
                         <div className="flex items-start justify-between gap-3">
@@ -512,7 +512,7 @@ export default function LandingPage() {
               <button
                 type="button"
                 onClick={handleOpenAgent}
-                className="hidden h-9 items-center gap-2 rounded-xl border border-hairline bg-white px-3 text-sm font-semibold text-ink-700 shadow-elev-xs transition-colors hover:border-paper-300 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand md:flex"
+                className="hidden h-9 items-center gap-2 rounded-full border border-hairline bg-paper-50 px-3.5 text-sm font-semibold text-ink-700 shadow-elev-xs transition-colors hover:border-paper-300 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand md:flex"
               >
                 <Bot className="h-4 w-4 shrink-0 text-brand" />
                 <span>AI 助手</span>
@@ -521,7 +521,7 @@ export default function LandingPage() {
             <button
               type="button"
               onClick={() => navigate('/my-resumes')}
-              className="inline-flex h-9 items-center justify-center gap-2 rounded-xl bg-ink px-3 text-sm font-semibold text-paper shadow-elev-xs transition-colors hover:bg-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 sm:px-4"
+              className="inline-flex h-9 items-center justify-center gap-2 rounded-full bg-ink px-4 text-sm font-semibold text-paper shadow-elev-xs transition-colors hover:bg-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 sm:px-5"
             >
               <FileText className="h-4 w-4 shrink-0" />
               我的简历
@@ -562,7 +562,7 @@ export default function LandingPage() {
             >
               <form
                 onSubmit={handleHeroSubmit}
-                className="relative rounded-2xl border border-hairline bg-white shadow-elev-md transition-all focus-within:border-brand/60 focus-within:shadow-elev-lg"
+                className="relative rounded-2xl border border-hairline bg-paper-50 shadow-elev-md transition-all focus-within:border-brand/60 focus-within:shadow-elev-lg"
               >
                 {heroImages.length > 0 && (
                   <div className="flex flex-wrap gap-2 px-4 pt-4">
@@ -611,7 +611,7 @@ export default function LandingPage() {
                     key={chip}
                     type="button"
                     onClick={() => (chip === JD_OPTIMIZE_CHIP ? startJdOptimize() : startWithText(chip))}
-                    className="rounded-full border border-hairline bg-white/80 px-3.5 py-1.5 text-xs text-ink-700 transition-all hover:border-paper-300 hover:bg-white hover:text-ink"
+                    className="rounded-full border border-hairline bg-paper-50/80 px-3.5 py-1.5 text-xs text-ink-700 transition-all hover:border-paper-300 hover:bg-paper-50 hover:text-ink"
                   >
                     {chip}
                   </button>
@@ -630,7 +630,7 @@ export default function LandingPage() {
                   <button
                     type="button"
                     onClick={() => navigate('/create-new')}
-                    className="inline-flex h-11 min-w-36 items-center justify-center gap-2 rounded-xl border border-hairline bg-white px-5 text-sm font-semibold text-ink shadow-elev-xs transition-all hover:border-paper-300 hover:shadow-elev-sm"
+                    className="inline-flex h-11 min-w-36 items-center justify-center gap-2 rounded-xl border border-hairline bg-paper-50 px-5 text-sm font-semibold text-ink shadow-elev-xs transition-all hover:border-paper-300 hover:shadow-elev-sm"
                   >
                     <Upload className="h-4 w-4" strokeWidth={2.25} />
                     直接导入
@@ -638,7 +638,7 @@ export default function LandingPage() {
                   <button
                     type="button"
                     onClick={() => navigate('/my-resumes')}
-                    className="inline-flex h-11 min-w-36 items-center justify-center gap-2 rounded-xl border border-hairline bg-white px-5 text-sm font-semibold text-ink shadow-elev-xs transition-all hover:border-paper-300 hover:shadow-elev-sm"
+                    className="inline-flex h-11 min-w-36 items-center justify-center gap-2 rounded-xl border border-hairline bg-paper-50 px-5 text-sm font-semibold text-ink shadow-elev-xs transition-all hover:border-paper-300 hover:shadow-elev-sm"
                   >
                     <FileText className="h-4 w-4" strokeWidth={2.25} />
                     选择已有简历
@@ -811,7 +811,7 @@ export default function LandingPage() {
             </h2>
           </motion.div>
 
-          <div className="overflow-hidden rounded-2xl border border-hairline bg-white shadow-elev-sm">
+          <div className="overflow-hidden rounded-2xl border border-hairline bg-paper-50 shadow-elev-sm">
             {FAQ_ITEMS.map((item, i) => {
               const open = openFaq === i
               return (
@@ -870,7 +870,7 @@ export default function LandingPage() {
           <div className="mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row sm:gap-4">
             <button
               onClick={() => navigate('/create-new')}
-              className="inline-flex w-full items-center justify-center rounded-xl bg-paper px-7 py-3.5 text-base font-semibold text-ink transition-all hover:bg-white sm:w-auto"
+              className="inline-flex w-full items-center justify-center rounded-xl bg-paper px-7 py-3.5 text-base font-semibold text-ink transition-all hover:bg-paper-50 sm:w-auto"
             >
               开始创建
               <ChevronRight className="ml-2 h-5 w-5" strokeWidth={2.5} />
@@ -948,7 +948,7 @@ export default function LandingPage() {
           {isAuthenticated ? (
             <div className="relative">
               <div
-                className="flex cursor-pointer items-center gap-2.5 rounded-full border border-hairline bg-white py-1.5 pl-2 pr-4 shadow-elev-sm transition-all hover:border-paper-300 hover:shadow-elev-md"
+                className="flex cursor-pointer items-center gap-2.5 rounded-full border border-hairline bg-paper-50 py-1.5 pl-2 pr-4 shadow-elev-sm transition-all hover:border-paper-300 hover:shadow-elev-md"
                 onClick={() => setShowLogoutMenu(!showLogoutMenu)}
               >
                 <Avatar
@@ -971,7 +971,7 @@ export default function LandingPage() {
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: -10, scale: 0.95 }}
                     transition={{ duration: 0.15 }}
-                    className="absolute bottom-full left-0 mb-2 min-w-[140px] overflow-hidden rounded-xl border border-hairline bg-white shadow-elev-lg"
+                    className="absolute bottom-full left-0 mb-2 min-w-[140px] overflow-hidden rounded-xl border border-hairline bg-paper-50 shadow-elev-lg"
                   >
                     <button
                       type="button"
@@ -992,7 +992,7 @@ export default function LandingPage() {
             <button
               type="button"
               onClick={() => openModal('login')}
-              className="flex items-center gap-2.5 rounded-full border border-hairline bg-white py-1.5 pl-2 pr-5 shadow-elev-sm transition-all hover:border-paper-300 hover:shadow-elev-md"
+              className="flex items-center gap-2.5 rounded-full border border-hairline bg-paper-50 py-1.5 pl-2 pr-5 shadow-elev-sm transition-all hover:border-paper-300 hover:shadow-elev-md"
             >
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink">
                 <LogIn className="h-4 w-4 text-paper" strokeWidth={2.5} />

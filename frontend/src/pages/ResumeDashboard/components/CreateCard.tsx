@@ -20,7 +20,7 @@ export const CreateCard: React.FC<CreateCardProps> = ({ onClick }) => {
       <Card
         className={cn(
           "resume-dashboard-card relative flex cursor-pointer flex-col overflow-hidden rounded-2xl border border-dashed border-paper-300 transition-[border-color,box-shadow,background-color] duration-150",
-          "bg-white/60 hover:border-ink-300 hover:bg-white hover:shadow-elev-md",
+          "bg-paper-50/60 hover:border-ink-300 hover:bg-paper-50 hover:shadow-elev-md",
           "neo:rounded-none neo:border-2 neo:border-dashed neo:border-black neo:bg-[#F2F1EA] neo:hover:bg-[#E5E5E0] neo:hover:shadow-none"
         )}
       >

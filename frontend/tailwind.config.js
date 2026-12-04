@@ -63,28 +63,30 @@ export default {
         ],
       },
       colors: {
-        /* ── 编辑风高级质感调色板(Editorial) ──
-           暖调纸白画布 + 墨黑文字 + 单一强调色,靠留白与层级而非色块堆叠出高级感 */
+        /* ── 编辑风高级质感调色板（Editorial） ──
+           全部走 CSS 变量（--ed-*），皮肤只需在 tailwind.css 覆盖一组变量即可换色，
+           无需再写一套 tailwind 变体类。rgb(var(--x) / <alpha-value>) 写法
+           保留 bg-paper-100/70 这类透明度修饰符的能力。 */
         paper: {
-          DEFAULT: "#FBFAF7",
-          50: "#FDFCFA",
-          100: "#F6F4EF",
-          200: "#ECE9E2",
-          300: "#DDD9D0",
+          DEFAULT: "rgb(var(--ed-paper) / <alpha-value>)",
+          50: "rgb(var(--ed-paper-50) / <alpha-value>)",
+          100: "rgb(var(--ed-paper-100) / <alpha-value>)",
+          200: "rgb(var(--ed-paper-200) / <alpha-value>)",
+          300: "rgb(var(--ed-paper-300) / <alpha-value>)",
         },
         ink: {
-          DEFAULT: "#0C0C0D",
-          900: "#141416",
-          700: "#3A3D42",
-          500: "#646970",
-          400: "#8A8F96",
-          300: "#B4B8BE",
+          DEFAULT: "rgb(var(--ed-ink) / <alpha-value>)",
+          900: "rgb(var(--ed-ink-900) / <alpha-value>)",
+          700: "rgb(var(--ed-ink-700) / <alpha-value>)",
+          500: "rgb(var(--ed-ink-500) / <alpha-value>)",
+          400: "rgb(var(--ed-ink-400) / <alpha-value>)",
+          300: "rgb(var(--ed-ink-300) / <alpha-value>)",
         },
-        hairline: "#E7E4DC",
+        hairline: "rgb(var(--ed-hairline) / <alpha-value>)",
         brand: {
-          DEFAULT: "#4285F4",
-          deep: "#2B6FE0",
-          soft: "#EAF1FE",
+          DEFAULT: "rgb(var(--ed-brand) / <alpha-value>)",
+          deep: "rgb(var(--ed-brand-deep) / <alpha-value>)",
+          soft: "rgb(var(--ed-brand-soft) / <alpha-value>)",
         },
         // chat-* 语义 token 变量化（2026-07-16 皮肤覆盖 AI 助手/我的简历页）：
         // 默认值 = NEO 皮肤原值；[data-skin="fresh"] 在 tailwind.css 里改写
@@ -151,14 +153,15 @@ export default {
         sm: "calc(var(--radius) - 4px)",
       },
       boxShadow: {
-        /* 多层柔和投影:近层定形、远层托举,避免单层阴影的廉价感 */
-        "elev-xs": "0 1px 2px 0 rgba(12, 12, 13, 0.04)",
+        /* 多层柔和投影:近层定形、远层托举,避免单层阴影的廉价感。
+           颜色用 var(--ed-shadow),深色皮肤下自动变深 */
+        "elev-xs": "0 1px 2px 0 rgb(var(--ed-shadow) / 0.04)",
         "elev-sm":
-          "0 1px 2px 0 rgba(12, 12, 13, 0.04), 0 4px 12px -2px rgba(12, 12, 13, 0.05)",
+          "0 1px 2px 0 rgb(var(--ed-shadow) / 0.04), 0 4px 12px -2px rgb(var(--ed-shadow) / 0.05)",
         "elev-md":
-          "0 2px 4px -1px rgba(12, 12, 13, 0.03), 0 12px 32px -4px rgba(12, 12, 13, 0.07)",
+          "0 2px 4px -1px rgb(var(--ed-shadow) / 0.03), 0 12px 32px -4px rgb(var(--ed-shadow) / 0.07)",
         "elev-lg":
-          "0 4px 8px -2px rgba(12, 12, 13, 0.04), 0 24px 64px -12px rgba(12, 12, 13, 0.12)",
+          "0 4px 8px -2px rgb(var(--ed-shadow) / 0.04), 0 24px 64px -12px rgb(var(--ed-shadow) / 0.12)",
         paper: '0 1px 3px 0 rgba(0, 0, 0, 0.05), 0 4px 24px 0 rgba(0, 0, 0, 0.08)',
         'paper-elevated': '0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 10px 30px -3px rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06)',
         floating: '0 8px 32px 0 rgba(0, 0, 0, 0.12), 0 2px 8px 0 rgba(0, 0, 0, 0.06)',

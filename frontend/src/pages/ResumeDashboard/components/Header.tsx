@@ -95,7 +95,7 @@ export const Header: React.FC<HeaderProps> = ({
             variant={isMultiSelectMode ? "default" : "outline"}
             className={`h-11 px-5 ${
               isMultiSelectMode
-                ? "bg-black text-white hover:bg-black"
+                ? "bg-ink text-paper hover:bg-ink-700"
                 : ""
             }`}
           >
@@ -178,7 +178,7 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               onClick={() => setImportMenuOpen((v) => !v)}
               className={cn(
-                "flex h-11 items-center gap-2 rounded-xl border border-hairline bg-white px-5 text-sm font-medium text-ink",
+                "flex h-11 items-center gap-2 rounded-xl border border-hairline bg-paper-50 px-5 text-sm font-medium text-ink",
                 "transition-[border-color,background-color] duration-150 hover:border-paper-300 hover:bg-paper-50",
                 "neo:rounded-none neo:border-black neo:bg-[#F0F0E8] neo:font-mono neo:uppercase neo:tracking-wide neo:text-black neo:shadow-[2px_2px_0px_0px_#000000]",
                 "neo:hover:bg-[#E5E5E0] neo:hover:translate-x-[1px] neo:hover:translate-y-[1px] neo:hover:shadow-none",
@@ -190,7 +190,7 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
 
             {importMenuOpen && (
-              <div className="absolute right-0 top-full z-50 mt-2 w-48 overflow-hidden rounded-xl border border-hairline bg-white shadow-elev-lg neo:rounded-none neo:border-black neo:bg-[#F0F0E8] neo:shadow-[4px_4px_0px_0px_#000000]">
+              <div className="absolute right-0 top-full z-50 mt-2 w-48 overflow-hidden rounded-xl border border-hairline bg-paper-50 shadow-elev-lg neo:rounded-none neo:border-black neo:bg-[#F0F0E8] neo:shadow-[4px_4px_0px_0px_#000000]">
                 {onAIImport && (
                   <button
                     onClick={() => {
