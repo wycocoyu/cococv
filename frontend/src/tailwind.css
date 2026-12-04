@@ -90,6 +90,33 @@
   --ed-dot: 10 10 10;
 }
 
+/* 草稿:取自 NewJeans「Right Now」时期视觉。
+   纪律是只有两色——白 + 一个亮蓝,连红笔也用这个蓝(两色纪律优先于「红色=批改」的语义)。
+   方格纸底不是装饰纹理:简历本来就是写在草稿纸上的,这是主体自带的材料。 */
+[data-skin='draft'] {
+  --ed-paper: 255 255 255;
+  --ed-paper-50: 255 255 255;
+  --ed-paper-100: 244 247 251;
+  --ed-paper-200: 232 238 246;
+  --ed-paper-300: 214 224 238;
+  --ed-ink: 10 10 11;
+  --ed-ink-900: 24 24 26;
+  --ed-ink-700: 58 58 62;
+  --ed-ink-500: 102 102 108;
+  --ed-ink-400: 140 140 147;
+  --ed-ink-300: 184 184 190;
+  --ed-hairline: 216 222 232;
+  --ed-brand: 61 155 233;
+  --ed-brand-deep: 38 128 206;
+  --ed-brand-soft: 226 240 252;
+  --ed-red: 61 155 233;
+  --ed-red-soft: 226 240 252;
+  --ed-shadow: 10 10 11;
+  --ed-mark-bg: 61 155 233;
+  --ed-mark-fg: 255 255 255;
+  --ed-dot: 61 155 233;
+}
+
 /* 墨夜:参考 claude.ai 应用的暖调深色 #191919 */
 [data-skin='ink'] {
   --ed-paper: 25 25 25;
@@ -243,6 +270,17 @@
 
   [data-skin='neo'] .ed-canvas {
     background-color: #f6f3ec;
+  }
+
+  /* 草稿:方格纸。网格线用发丝色,间距 28px,与卡片圆角节奏对齐 */
+  [data-skin='draft'] .ed-canvas {
+    background-image: linear-gradient(
+        to right,
+        rgb(var(--ed-hairline) / 0.7) 1px,
+        transparent 1px
+      ),
+      linear-gradient(to bottom, rgb(var(--ed-hairline) / 0.7) 1px, transparent 1px);
+    background-size: 28px 28px;
   }
 }
 
