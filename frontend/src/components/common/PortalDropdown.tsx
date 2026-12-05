@@ -227,7 +227,7 @@ export default function PortalDropdown({
                     />
                     <button
                       type="button"
-                      className="h-7 px-2 rounded-none border border-black bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900 text-xs font-semibold hover:opacity-90"
+                      className="h-7 px-2 rounded-md border border-brand bg-brand text-white text-xs font-semibold hover:bg-brand-deep neo:rounded-none neo:border-black"
                       onClick={() => {
                         const created = onCreateOption?.(createValue.trim())
                         if (!created) return

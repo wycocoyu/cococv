@@ -58,6 +58,7 @@ describe('Workspace v2 模块重命名、自定义模块配置、排版设置抽
 
   beforeEach(() => {
     localStorage.clear()
+    localStorage.setItem('app-language', 'zh')
     container = document.createElement('div')
     document.body.appendChild(container)
   })
@@ -111,12 +112,12 @@ describe('Workspace v2 模块重命名、自定义模块配置、排版设置抽
       renameEduBtn.click()
     })
 
-    const eduInput = container.querySelector('input[aria-label="编辑模块名称 教育经历"]') as HTMLInputElement
+    const eduInput = container.querySelector('input[aria-label="编辑标题 教育经历"]') as HTMLInputElement
     expect(eduInput).toBeTruthy()
     await act(async () => {
       setNativeInputValue(eduInput, '  ')
     })
-    const confirmBtn = container.querySelector('button[aria-label="确认重命名"]') as HTMLButtonElement
+    const confirmBtn = container.querySelector('button[aria-label="确认"]') as HTMLButtonElement
     await act(async () => {
       confirmBtn.click()
     })
@@ -127,7 +128,7 @@ describe('Workspace v2 模块重命名、自定义模块配置、排版设置抽
     await act(async () => {
       ;(container.querySelector('button[aria-label="重命名 教育经历"]') as HTMLButtonElement).click()
     })
-    const eduInput2 = container.querySelector('input[aria-label="编辑模块名称 教育经历"]') as HTMLInputElement
+    const eduInput2 = container.querySelector('input[aria-label="编辑标题 教育经历"]') as HTMLInputElement
     await act(async () => {
       setNativeInputValue(eduInput2, '学历与科研')
       eduInput2.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
@@ -142,10 +143,10 @@ describe('Workspace v2 模块重命名、自定义模块配置、排版设置抽
     await act(async () => {
       renameCustomBtn.click()
     })
-    const customInput = container.querySelector('input[aria-label="编辑模块名称 竞赛记录"]') as HTMLInputElement
+    const customInput = container.querySelector('input[aria-label="编辑标题 竞赛记录"]') as HTMLInputElement
     await act(async () => {
       setNativeInputValue(customInput, '技术认证')
-      ;(container.querySelector('button[aria-label="确认重命名"]') as HTMLButtonElement).click()
+      ;(container.querySelector('button[aria-label="确认"]') as HTMLButtonElement).click()
     })
     expect(currentSections.find((s) => s.id === 'custom_award_2')?.title).toBe('技术认证')
   })

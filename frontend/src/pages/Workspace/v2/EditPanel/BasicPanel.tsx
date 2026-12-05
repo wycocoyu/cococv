@@ -16,6 +16,7 @@ import { BASIC_INFO_CONTROL_CLASS, BasicInfoField, BasicInfoInput } from './Basi
 import { getAgeFromBirthDate } from '../utils/birthDateDisplay'
 import { resolveFieldMode, fieldTextLabel } from '../utils/fieldDisplayStyle'
 import PortalDropdown from '@/components/common/PortalDropdown'
+import { useLocale } from '@/contexts/LocaleContext'
 
 /** 工作年限下拉选项：value 即简历上的展示文本；空 value = 不展示该字段 */
 const WORK_YEARS_OPTIONS = [
@@ -85,6 +86,16 @@ function PhotoSlider({
 }
 
 const BasicPanel = ({ basic, onUpdate, globalSettings, updateGlobalSettings }: BasicPanelProps) => {
+  const { t } = useLocale()
+  const workYearsOptions = [
+    { value: '', label: t('ws.basic.workYearsHide') },
+    { value: '应届生', label: t('ws.basic.workYearsGrad') },
+    ...Array.from({ length: 9 }, (_, i) => ({
+      value: `${i + 1}年经验`,
+      label: t('ws.basic.workYearsN', { n: i + 1 }),
+    })),
+    { value: '10年以上经验', label: t('ws.basic.workYears10Plus') },
+  ]
   const { isAuthenticated, token } = useAuth()
   const useCloudPhoto = isAuthenticated && Boolean(token)
   const [uploading, setUploading] = useState(false)
@@ -154,10 +165,10 @@ const BasicPanel = ({ basic, onUpdate, globalSettings, updateGlobalSettings }: B
       } else {
         const dataUrl = await readAndCompressPortraitPhoto(file)
         applyPhoto(dataUrl)
-        toast.success('照片已保存到本机浏览器')
+        toast.success(t('ws.basic.photoSavedLocal'))
       }
     } catch (err: any) {
-      toast.error(err?.message || '上传失败')
+      toast.error(err?.message || t('ws.basic.uploadFail'))
     } finally {
       setUploading(false)
     }
@@ -179,8 +190,8 @@ const BasicPanel = ({ basic, onUpdate, globalSettings, updateGlobalSettings }: B
   const birthDateIsInvalid = Boolean(birthDateValue && birthAge === null)
   const birthDateNeedsReview = birthAge !== null && birthAge < 14
   const birthDisplayPreview = birthDateDisplayMode === 'age'
-    ? (birthAge !== null ? `${birthAge} 岁` : '暂无法计算')
-    : (birthDateValue || '尚未填写')
+    ? (birthAge !== null ? t('ws.basic.ageUnit', { n: birthAge }) : t('ws.basic.notCalculated'))
+    : (birthDateValue || t('ws.basic.notFilled'))
 
   // 每字段「显示样式」切换：mode 落 globalSettings.fieldLabelModes（标签 + 值 / 仅值）
   const setFieldMode = (key: string, mode: FieldLabelMode) =>
@@ -210,20 +221,20 @@ const BasicPanel = ({ basic, onUpdate, globalSettings, updateGlobalSettings }: B
         <div className="basic-info-layout-grid">
           <div className="grid min-w-0 grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
             <BasicInfoInput
-              label="姓名"
+              label={t('ws.basic.name')}
               name="name"
               autoComplete="name"
               value={basic?.name || ''}
               onValueChange={(value) => onUpdate({ name: value })}
-              placeholder="请输入姓名"
+              placeholder={t('ws.basic.namePh')}
             />
             <BasicInfoInput
-              label="职位"
+              label={t('ws.basic.title')}
               name="job-title"
               autoComplete="organization-title"
               value={basic?.title || ''}
               onValueChange={(value) => onUpdate({ title: value })}
-              placeholder="请输入目标职位"
+              placeholder={t('ws.basic.titlePh')}
               actions={styleToggle('title')}
             />
 
@@ -235,14 +246,14 @@ const BasicPanel = ({ basic, onUpdate, globalSettings, updateGlobalSettings }: B
                       htmlFor="basic-info-birth-date"
                       className="font-mono fresh:font-sans text-xs fresh:text-sm font-bold fresh:font-medium text-[#444850] fresh:text-slate-600 dark:text-slate-300"
                     >
-                      出生年月
+                      {t('ws.basic.birthDate')}
                     </label>
                   </div>
                   <InlineDatePicker
                     triggerId="basic-info-birth-date"
                     triggerClassName={BASIC_INFO_CONTROL_CLASS}
                     value={birthDateValue || null}
-                    placeholder="请选择出生年月"
+                    placeholder={t('ws.basic.birthDatePh')}
                     maxValue={latestBirthMonth}
                     defaultYearOffset={-22}
                     initialView="year"
@@ -253,18 +264,18 @@ const BasicPanel = ({ basic, onUpdate, globalSettings, updateGlobalSettings }: B
                 <div className="min-w-0 space-y-2">
                   <div className="flex h-8 items-center justify-between gap-2">
                     <span className="font-mono fresh:font-sans text-xs fresh:text-sm font-bold fresh:font-medium text-[#444850] fresh:text-slate-600 dark:text-slate-300">
-                      简历中显示
+                      {t('ws.basic.showInResume')}
                     </span>
                     <div className="shrink-0">{styleToggle('birthDate')}</div>
                   </div>
                   <div
-                    className="grid h-11 grid-cols-2 gap-1 rounded-none fresh:rounded-md border border-black fresh:border-slate-200 bg-[#F1F1EC] fresh:bg-slate-50 p-1 dark:border-white dark:bg-[#171717]"
+                    className="grid h-11 grid-cols-2 gap-1 rounded-xl border border-hairline bg-paper-100 p-1 neo:rounded-none neo:border-black neo:bg-[#F1F1EC] dark:border-white dark:bg-[#171717]"
                     role="group"
-                    aria-label="出生年月展示方式"
+                    aria-label={t('ws.basic.birthModeAria')}
                   >
                     {([
-                      ['age', '年龄'],
-                      ['birthDate', '出生年月'],
+                      ['age', t('ws.basic.age')],
+                      ['birthDate', t('ws.basic.birthDate')],
                     ] as const).map(([mode, label]) => {
                       const active = birthDateDisplayMode === mode
                       return (
@@ -275,10 +286,10 @@ const BasicPanel = ({ basic, onUpdate, globalSettings, updateGlobalSettings }: B
                           disabled={mode === 'age' && birthDateIsInvalid}
                           onClick={() => updateGlobalSettings?.({ birthDateDisplayMode: mode })}
                           className={cn(
-                            'min-w-0 rounded-none fresh:rounded-[3px] px-2 text-xs font-bold fresh:font-medium transition-[background-color,color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-40',
+                            'min-w-0 rounded-lg px-2 text-xs font-semibold transition-[background-color,color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-40 neo:rounded-none neo:font-bold neo:focus-visible:ring-blue-500',
                             active
-                              ? 'bg-[#4285F4] text-white shadow-[1px_1px_0_0_#000] fresh:bg-blue-50 fresh:text-blue-700 fresh:ring-1 fresh:ring-inset fresh:ring-blue-200 fresh:shadow-none dark:bg-[#4285F4] dark:text-white dark:shadow-[1px_1px_0_0_#fff] fresh:dark:bg-blue-950/50 fresh:dark:text-blue-300 fresh:dark:ring-blue-800'
-                              : 'bg-transparent text-slate-600 fresh:hover:bg-white dark:text-slate-300 dark:fresh:hover:bg-slate-800'
+                              ? 'bg-brand text-white neo:bg-[#4285F4] neo:text-white neo:shadow-[1px_1px_0_0_#000] dark:bg-[#4285F4] dark:text-white dark:shadow-[1px_1px_0_0_#fff]'
+                              : 'bg-transparent text-ink-500 hover:bg-paper-50 hover:text-ink neo:text-slate-600 neo:hover:bg-white dark:text-slate-300 dark:hover:bg-slate-800'
                           )}
                         >
                           {label}
@@ -300,21 +311,21 @@ const BasicPanel = ({ basic, onUpdate, globalSettings, updateGlobalSettings }: B
                   role={birthDateIsInvalid ? 'alert' : undefined}
                 >
                   {birthDateIsInvalid
-                    ? '出生年月不能晚于当前月份，请重新选择。'
+                    ? t('ws.basic.birthInvalid')
                     : birthDateNeedsReview
-                      ? `当前计算为 ${birthAge} 岁，请确认出生年份是否正确。`
-                      : `当前预览：${birthDisplayPreview}`}
+                      ? t('ws.basic.birthConfirmAge', { n: birthAge ?? 0 })
+                      : t('ws.basic.birthPreview', { v: birthDisplayPreview })}
                 </div>
               </div>
             </div>
 
-            <BasicInfoField label="工作年限" actions={styleToggle('workYears')}>
+            <BasicInfoField label={t('ws.basic.workYears')} actions={styleToggle('workYears')}>
               {(controlId) => (
                 <PortalDropdown
                   triggerId={controlId}
                   value={basic?.workYears || ''}
-                  options={WORK_YEARS_OPTIONS}
-                  placeholder="选择工作年限"
+                  options={workYearsOptions}
+                  placeholder={t('ws.basic.workYearsPh')}
                   onSelect={(value) => onUpdate({ workYears: value ?? '' })}
                   triggerClassName={BASIC_INFO_CONTROL_CLASS}
                   triggerLabelClassName="text-[15px] font-normal"
@@ -324,17 +335,17 @@ const BasicPanel = ({ basic, onUpdate, globalSettings, updateGlobalSettings }: B
             </BasicInfoField>
 
             <BasicInfoInput
-              label="地址"
+              label={t('ws.basic.location')}
               name="location"
               autoComplete="address-level2"
               value={basic?.location || ''}
               onValueChange={(value) => onUpdate({ location: value })}
-              placeholder="请输入所在城市"
+              placeholder={t('ws.basic.locationPh')}
               actions={styleToggle('location')}
             />
 
             <BasicInfoInput
-              label="邮箱"
+              label={t('ws.basic.email')}
               name="email"
               type="email"
               inputMode="email"
@@ -342,23 +353,23 @@ const BasicPanel = ({ basic, onUpdate, globalSettings, updateGlobalSettings }: B
               spellCheck={false}
               value={basic?.email || ''}
               onValueChange={(value) => onUpdate({ email: value })}
-              placeholder="请输入邮箱"
+              placeholder={t('ws.basic.emailPh')}
               actions={styleToggle('email')}
             />
             <BasicInfoInput
-              label="电话"
+              label={t('ws.basic.phone')}
               name="phone"
               type="tel"
               inputMode="tel"
               autoComplete="tel"
               value={basic?.phone || ''}
               onValueChange={(value) => onUpdate({ phone: value })}
-              placeholder="请输入电话"
+              placeholder={t('ws.basic.phonePh')}
               actions={styleToggle('phone')}
             />
 
             <BasicInfoInput
-              label="博客/GitHub"
+              label={t('ws.basic.blog')}
               name="website"
               type="url"
               inputMode="url"
@@ -366,7 +377,7 @@ const BasicPanel = ({ basic, onUpdate, globalSettings, updateGlobalSettings }: B
               spellCheck={false}
               value={basic?.blog || ''}
               onValueChange={(value) => onUpdate({ blog: value })}
-              placeholder="如：https://github.com/you"
+              placeholder={t('ws.basic.blogPh')}
               actions={styleToggle('blog')}
               fieldClassName="sm:col-span-2"
             />
@@ -378,17 +389,17 @@ const BasicPanel = ({ basic, onUpdate, globalSettings, updateGlobalSettings }: B
             transition={{ duration: 0.25, delay: 7 * 0.04, ease: 'easeOut' }}
             className="w-full min-w-0"
           >
-            <div className="rounded-none fresh:rounded-md border-2 fresh:border border-black fresh:border-slate-200 bg-gradient-to-br from-white to-slate-50 p-4 shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm dark:shadow-[2px_2px_0px_0px_#ffffff]">
+            <div className="rounded-xl border border-hairline bg-paper-50 p-4 shadow-elev-xs neo:rounded-none neo:border-2 neo:border-black neo:bg-white neo:shadow-[2px_2px_0px_0px_#000000] dark:shadow-[2px_2px_0px_0px_#ffffff]">
               <div className="flex items-center justify-between mb-3">
-                <div className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-                  照片（可选）
+                <div className="text-sm font-semibold text-ink neo:text-slate-800 dark:text-slate-100">
+                  {t('ws.basic.photoTitle')}
                 </div>
                 {hasPhoto && (
                   <button
                     type="button"
                     onClick={() => onUpdate({ photo: '' })}
                     className="flex items-center gap-1 text-xs text-rose-500 hover:text-rose-600"
-                    title="移除照片"
+                    title={t('ws.basic.photoRemove')}
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -407,16 +418,17 @@ const BasicPanel = ({ basic, onUpdate, globalSettings, updateGlobalSettings }: B
                 onClick={handleSelectPhoto}
                 disabled={uploading}
                 className={cn(
-                  'w-full h-40 rounded-none fresh:rounded-md border-2 fresh:border border-dashed flex flex-col items-center justify-center gap-2 transition-[border-color,color,background-color,opacity]',
-                  'border-black fresh:border-slate-200 text-slate-400 hover:border-slate-400 hover:text-slate-600 hover:bg-slate-50/60',
+                  'flex h-40 w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed transition-[border-color,color,background-color,opacity]',
+                  'border-paper-300 text-ink-400 hover:border-ink-300 hover:bg-paper-100 hover:text-ink-700',
+                  'neo:rounded-none neo:border-2 neo:border-black neo:text-slate-400 neo:hover:border-slate-400 neo:hover:bg-slate-50/60 neo:hover:text-slate-600',
                   uploading && 'opacity-60'
                 )}
-                title={useCloudPhoto ? '上传照片' : '上传照片（保存在本机）'}
+                title={useCloudPhoto ? t('ws.basic.photoUpload') : t('ws.basic.photoUploadLocal')}
               >
                 {hasPhoto ? (
                   <img
                     src={basic.photo}
-                    alt="照片"
+                    alt={t('ws.basic.photoAlt')}
                     className="w-full h-full object-contain rounded-none fresh:rounded-md bg-white"
                   />
                 ) : (
@@ -427,7 +439,7 @@ const BasicPanel = ({ basic, onUpdate, globalSettings, updateGlobalSettings }: B
                       <Upload className="w-6 h-6" />
                     )}
                     <span className="text-xs font-medium">
-                      {useCloudPhoto ? '上传照片' : '上传照片（保存在本机）'}
+                      {useCloudPhoto ? t('ws.basic.photoUpload') : t('ws.basic.photoUploadLocal')}
                     </span>
                   </>
                 )}
@@ -438,20 +450,20 @@ const BasicPanel = ({ basic, onUpdate, globalSettings, updateGlobalSettings }: B
                 <button
                   type="button"
                   onClick={handleToggleGallery}
-                  className="mt-2 w-full py-1.5 rounded-none fresh:rounded-md border border-black fresh:border-slate-200 bg-white text-xs font-mono fresh:font-sans font-bold text-slate-700 hover:bg-slate-50 transition-colors"
+                  className="mt-2 w-full rounded-xl border border-hairline bg-paper-50 py-1.5 text-xs font-semibold text-ink-700 transition-colors hover:bg-paper-100 neo:rounded-none neo:border-black neo:bg-white neo:font-mono neo:font-bold neo:text-slate-700 neo:hover:bg-slate-50"
                 >
-                  {galleryOpen ? '收起已上传照片' : '从已上传照片中选择'}
+                  {galleryOpen ? t('ws.basic.photoGalleryOpen') : t('ws.basic.photoGalleryChoose')}
                 </button>
               )}
 
               {galleryOpen && (
-                <div className="mt-2 rounded-none fresh:rounded-md border-2 fresh:border border-black fresh:border-slate-200 p-2">
+                <div className="mt-2 rounded-xl border border-hairline p-2 neo:rounded-none neo:border-2 neo:border-black">
                   {galleryLoading ? (
-                    <div className="flex items-center justify-center gap-2 py-4 text-xs text-slate-500">
-                      <Loader2 className="w-4 h-4 animate-spin" /> 加载中…
+                    <div className="flex items-center justify-center gap-2 py-4 text-xs text-ink-500 neo:text-slate-500">
+                      <Loader2 className="w-4 h-4 animate-spin" /> {t('common.loading')}
                     </div>
                   ) : galleryPhotos.length === 0 ? (
-                    <div className="py-4 text-center text-xs text-slate-400">还没有上传过照片</div>
+                    <div className="py-4 text-center text-xs text-ink-400 neo:text-slate-400">{t('ws.basic.photoGalleryEmpty')}</div>
                   ) : (
                     <div className="grid grid-cols-3 gap-2">
                       {galleryPhotos.map((p) => {
@@ -465,14 +477,14 @@ const BasicPanel = ({ basic, onUpdate, globalSettings, updateGlobalSettings }: B
                               setGalleryOpen(false)
                             }}
                             className={cn(
-                              'aspect-square rounded-none fresh:rounded-md border-2 fresh:border overflow-hidden bg-white transition-all',
+                              'aspect-square overflow-hidden rounded-lg border bg-paper-50 transition-all neo:rounded-none neo:border-2',
                               active
-                                ? 'border-blue-700 shadow-[2px_2px_0px_0px_#1d4ed8] fresh:shadow-sm'
-                                : 'border-black fresh:border-slate-200 hover:shadow-[2px_2px_0px_0px_#000000]'
+                                ? 'border-brand shadow-elev-sm neo:border-blue-700 neo:shadow-[2px_2px_0px_0px_#1d4ed8]'
+                                : 'border-hairline hover:border-paper-300 neo:border-black'
                             )}
-                            title="使用这张照片"
+                            title={t('ws.basic.photoUseThis')}
                           >
-                            <img src={p.url} alt="已上传照片" className="w-full h-full object-cover" />
+                            <img src={p.url} alt={t('ws.basic.photoUploadedAlt')} className="w-full h-full object-cover" />
                           </button>
                         )
                       })}
@@ -484,8 +496,8 @@ const BasicPanel = ({ basic, onUpdate, globalSettings, updateGlobalSettings }: B
               {hasPhoto && (
                 <div className="mt-4 space-y-4">
                   <PhotoSlider
-                    label="左右位置"
-                    hint="往右拖、照片向右移"
+                    label={t('ws.basic.photoOffsetX')}
+                    hint={t('ws.basic.photoOffsetXHint')}
                     min={-6}
                     max={6}
                     value={photoOffsetX}
@@ -493,8 +505,8 @@ const BasicPanel = ({ basic, onUpdate, globalSettings, updateGlobalSettings }: B
                     onChange={(v) => onUpdate({ photoOffsetX: v })}
                   />
                   <PhotoSlider
-                    label="上下位置"
-                    hint="往右拖、照片向上移"
+                    label={t('ws.basic.photoOffsetY')}
+                    hint={t('ws.basic.photoOffsetYHint')}
                     min={-4}
                     max={8}
                     value={photoOffsetYDisplay}
@@ -502,7 +514,7 @@ const BasicPanel = ({ basic, onUpdate, globalSettings, updateGlobalSettings }: B
                     onChange={(v) => onUpdate({ photoOffsetY: normalizeDecimal(v - 2, 2) })}
                   />
                   <PhotoSlider
-                    label="照片宽度"
+                    label={t('ws.basic.photoWidth')}
                     min={1.2}
                     max={5}
                     value={photoWidthCm}
@@ -510,7 +522,7 @@ const BasicPanel = ({ basic, onUpdate, globalSettings, updateGlobalSettings }: B
                     onChange={(v) => onUpdate({ photoWidthCm: v })}
                   />
                   <PhotoSlider
-                    label="照片高度"
+                    label={t('ws.basic.photoHeight')}
                     min={1.2}
                     max={6}
                     value={photoHeightCm}
@@ -518,14 +530,14 @@ const BasicPanel = ({ basic, onUpdate, globalSettings, updateGlobalSettings }: B
                     onChange={(v) => onUpdate({ photoHeightCm: v })}
                   />
                   <p className="text-[10px] text-slate-400">
-                    位置和大小调整仅对 Classic LaTeX 模板生效、调整后预览会自动刷新
+                    {t('ws.basic.photoLatexHint')}
                   </p>
                 </div>
               )}
 
               {!useCloudPhoto && (
                 <div className="mt-3 text-xs text-slate-400">
-                  照片仅保存在当前浏览器本地，不会上传云端图库
+                  {t('ws.basic.photoLocalHint')}
                 </div>
               )}
             </div>

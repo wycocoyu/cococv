@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { Check, ChevronDown, ChevronUp, X, SkipForward } from 'lucide-react'
 import { useOptionalResumeContext, type PendingPatch } from '../../contexts/ResumeContext'
+import { useLocale } from '@/contexts/LocaleContext'
 import { formatPatchDiffSide, getPatchDiffDisplay } from '../../utils/resumePatch'
 import { AgentSpecialCard } from './AgentSpecialCard'
 import DiffRichContent from './DiffRichContent'
@@ -58,6 +59,7 @@ function ResolvedPatchCard({
   icon: React.ReactNode
   label: string
 }) {
+  const { t } = useLocale()
   const [detailsExpanded, setDetailsExpanded] = useState(false)
   const [contentExpanded, setContentExpanded] = useState(false)
   const styles = resolvedVariantStyles[variant]
@@ -77,12 +79,12 @@ function ResolvedPatchCard({
         >
           {detailsExpanded ? (
             <>
-              收起
+              {t('chat.diff.collapse')}
               <ChevronUp className="h-3.5 w-3.5" />
             </>
           ) : (
             <>
-              展开
+              {t('chat.diff.expand')}
               <ChevronDown className="h-3.5 w-3.5" />
             </>
           )}
@@ -111,6 +113,7 @@ function PatchDiffGrid({
   expanded: boolean
   onToggleExpand?: () => void
 }) {
+  const { t } = useLocale()
   const beforeDisplay = getPatchDiffDisplay(patch.paths, patch.before)
   const afterDisplay = getPatchDiffDisplay(patch.paths, patch.after)
   const beforeText = formatPatchDiffSide(patch.paths, patch.before)
@@ -128,9 +131,9 @@ function PatchDiffGrid({
             className="flex items-center gap-1 text-xs text-chat-accent-deep transition-colors hover:text-chat-accent"
           >
             {expanded ? (
-              <>收起 <ChevronUp className="h-3.5 w-3.5" /></>
+              <>{t('chat.diff.collapse')} <ChevronUp className="h-3.5 w-3.5" /></>
             ) : (
-              <>展开全部 <ChevronDown className="h-3.5 w-3.5" /></>
+              <>{t('chat.diff.expandAll')} <ChevronDown className="h-3.5 w-3.5" /></>
             )}
           </button>
         </div>
@@ -138,7 +141,7 @@ function PatchDiffGrid({
       <div className="grid grid-cols-2 divide-x divide-chat-border/70">
         <div className="pr-4">
           <div className="mb-2 text-xs font-medium uppercase tracking-wide text-chat-ink-muted">
-            修改前
+            {t('chat.diff.before')}
           </div>
           <div className={`${!showFull ? 'relative max-h-48 overflow-hidden' : ''}`}>
             <DiffRichContent display={beforeDisplay} variant="before" />
@@ -149,7 +152,7 @@ function PatchDiffGrid({
         </div>
         <div className="bg-blue-50/40 pl-4 dark:bg-blue-950/20">
           <div className="mb-2 text-xs font-medium uppercase tracking-wide text-blue-700">
-            修改后
+            {t('chat.diff.after')}
           </div>
           <div className={`${!showFull ? 'relative max-h-48 overflow-hidden' : ''}`}>
             <DiffRichContent display={afterDisplay} variant="after" />
@@ -165,6 +168,7 @@ function PatchDiffGrid({
 
 /** 「全部应用」条：同一批 ≥2 个待确认 patch 时显示，一键全部合并写回简历。置顶常驻（sticky），滚动浏览卡片时不消失。 */
 export function ApplyAllPatchesBar({ patches }: { patches: PendingPatch[] }) {
+  const { t } = useLocale()
   // 用可选 context：ResumeProvider 缺失时（HMR context 失配、Provider 外渲染
   // 如历史快照）优雅返回 null，而非抛错崩掉整棵卡片子树。
   const ctx = useOptionalResumeContext()
@@ -177,12 +181,13 @@ export function ApplyAllPatchesBar({ patches }: { patches: PendingPatch[] }) {
       className="sticky top-2 z-10 mb-1 flex w-full items-center justify-center gap-1.5 rounded-none fresh:rounded-lg border-2 fresh:border border-black fresh:border-slate-200 fresh:border-slate-200 bg-blue-600 py-2.5 text-sm font-semibold text-white shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm transition-all hover:bg-blue-700 hover:shadow-none hover:translate-x-[1px] hover:translate-y-[1px]"
     >
       <Check className="h-4 w-4" />
-      全部应用（{pending.length} 处）
+      {t('chat.diff.applyAll', { n: pending.length })}
     </button>
   )
 }
 
 export function ResumeDiffCard({ patch, defaultCollapsed = false }: { patch: PendingPatch; defaultCollapsed?: boolean }) {
+  const { t } = useLocale()
   // 可选 context：缺失时卡片仍渲染（可读 diff），应用/拒绝按钮 no-op，
   // 不抛错崩溃（对齐 ConversationArtifactStack 的 useOptionalResumeContext）。
   const ctx = useOptionalResumeContext()
@@ -197,7 +202,7 @@ export function ResumeDiffCard({ patch, defaultCollapsed = false }: { patch: Pen
         patch={patch}
         variant="success"
         icon={<Check className="h-4 w-4" />}
-        label="已应用"
+        label={t('chat.diff.applied')}
       />
     )
   }
@@ -207,7 +212,7 @@ export function ResumeDiffCard({ patch, defaultCollapsed = false }: { patch: Pen
         patch={patch}
         variant="default"
         icon={<X className="h-4 w-4" />}
-        label="已拒绝"
+        label={t('chat.diff.rejected')}
       />
     )
   }
@@ -217,7 +222,7 @@ export function ResumeDiffCard({ patch, defaultCollapsed = false }: { patch: Pen
         patch={patch}
         variant="muted"
         icon={<SkipForward className="h-4 w-4" />}
-        label="已跳过"
+        label={t('chat.diff.skipped')}
       />
     )
   }
@@ -236,7 +241,7 @@ export function ResumeDiffCard({ patch, defaultCollapsed = false }: { patch: Pen
               {renderPatchSummary(patch.summary)}
             </span>
             <span className="inline-flex shrink-0 items-center gap-0.5 text-xs text-chat-accent-deep">
-              看修改 <ChevronDown className="h-3.5 w-3.5" />
+              {t('chat.diff.viewChange')} <ChevronDown className="h-3.5 w-3.5" />
             </span>
           </button>
           <button
@@ -245,13 +250,13 @@ export function ResumeDiffCard({ patch, defaultCollapsed = false }: { patch: Pen
             className="inline-flex shrink-0 items-center gap-1 rounded-none fresh:rounded-lg border border-black fresh:border-slate-200 bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white transition-all hover:bg-blue-700"
           >
             <Check className="h-3.5 w-3.5" />
-            应用
+            {t('chat.diff.apply')}
           </button>
           <button
             type="button"
             onClick={() => rejectPatch?.(patch.patch_id)}
             className="inline-flex shrink-0 items-center rounded-none fresh:rounded-lg border border-black fresh:border-slate-200 bg-white px-2 py-1 text-xs text-chat-ink transition-all hover:bg-chat-canvas dark:bg-slate-800 dark:hover:bg-slate-700"
-            title="拒绝"
+            title={t('chat.diff.reject')}
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -278,9 +283,9 @@ export function ResumeDiffCard({ patch, defaultCollapsed = false }: { patch: Pen
                 className="flex items-center gap-1 text-xs text-chat-accent-deep transition-colors hover:text-chat-accent"
               >
                 {expanded ? (
-                  <>收起 <ChevronUp className="h-3.5 w-3.5" /></>
+                  <>{t('chat.diff.collapse')} <ChevronUp className="h-3.5 w-3.5" /></>
                 ) : (
-                  <>展开全部 <ChevronDown className="h-3.5 w-3.5" /></>
+                  <>{t('chat.diff.expandAll')} <ChevronDown className="h-3.5 w-3.5" /></>
                 )}
               </button>
             )}
@@ -290,7 +295,7 @@ export function ResumeDiffCard({ patch, defaultCollapsed = false }: { patch: Pen
                 onClick={() => setCollapsed(true)}
                 className="flex items-center gap-1 text-xs text-chat-ink-muted transition-colors hover:text-chat-ink"
               >
-                收起卡片 <ChevronUp className="h-3.5 w-3.5" />
+                {t('chat.diff.collapseCard')} <ChevronUp className="h-3.5 w-3.5" />
               </button>
             )}
           </div>
@@ -304,7 +309,7 @@ export function ResumeDiffCard({ patch, defaultCollapsed = false }: { patch: Pen
             className="flex-1 rounded-none fresh:rounded-lg border-2 fresh:border border-black fresh:border-slate-200 fresh:border-slate-200 bg-blue-600 py-2.5 text-sm font-semibold text-white shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm transition-all hover:bg-blue-700 hover:shadow-none hover:translate-x-[1px] hover:translate-y-[1px]"
           >
             <Check className="-mt-0.5 mr-1 inline-block h-4 w-4" />
-            应用
+            {t('chat.diff.apply')}
           </button>
           <button
             type="button"
@@ -312,7 +317,7 @@ export function ResumeDiffCard({ patch, defaultCollapsed = false }: { patch: Pen
             className="flex-1 rounded-none fresh:rounded-lg border-2 fresh:border border-black fresh:border-slate-200 fresh:border-slate-200 bg-white dark:bg-slate-800 py-2.5 text-sm font-medium text-chat-ink shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm transition-all hover:bg-chat-canvas hover:shadow-none hover:translate-x-[1px] hover:translate-y-[1px] dark:hover:bg-slate-700"
           >
             <X className="-mt-0.5 mr-1 inline-block h-4 w-4" />
-            拒绝
+            {t('chat.diff.reject')}
           </button>
         </div>
       }

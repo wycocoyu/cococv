@@ -96,6 +96,7 @@ describe('SharePage auth toggle & workspace continuation', () => {
   let root: Root
 
   beforeEach(() => {
+    localStorage.setItem('app-language', 'zh')
     vi.useFakeTimers()
     container = document.createElement('div')
     document.body.appendChild(container)

@@ -8,6 +8,7 @@
 import { type ReactNode } from 'react'
 import { Tag, Minus, Github } from 'lucide-react'
 import { cn } from '../../../../lib/utils'
+import { useLocale } from '@/contexts/LocaleContext'
 import type { FieldLabelMode } from '../types'
 
 interface FieldStyleToggleProps {
@@ -45,7 +46,7 @@ function Tip({ label, children }: { label: string; children: ReactNode }) {
       {children}
       <span
         role="tooltip"
-        className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-none fresh:rounded-md border border-black fresh:border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 opacity-0 shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm dark:shadow-[2px_2px_0px_0px_#ffffff] transition-opacity duration-150 group-hover/tip:opacity-100 group-focus-within/tip:opacity-100 dark:border-white dark:bg-slate-800 dark:text-slate-200"
+        className="pointer-events-none absolute bottom-full left-1/2 z-30 mb-1.5 -translate-x-1/2 whitespace-nowrap rounded-lg border border-hairline bg-paper-50 px-2 py-1 text-xs text-ink-700 opacity-0 shadow-elev-sm transition-opacity duration-150 group-hover/tip:opacity-100 group-focus-within/tip:opacity-100 neo:rounded-none neo:border-black neo:bg-white neo:shadow-[2px_2px_0px_0px_#000000] dark:border-white dark:bg-slate-800 dark:text-slate-200 dark:shadow-[2px_2px_0px_0px_#ffffff]"
       >
         {label}
       </span>
@@ -59,11 +60,24 @@ export default function FieldStyleToggle({
   allowIcon = false,
   fieldLabel,
 }: FieldStyleToggleProps) {
-  const baseOptions = buildBaseOptions(fieldLabel)
-  const options = allowIcon ? [ICON_OPTION, ...baseOptions] : baseOptions
+  const { t } = useLocale()
+  const baseOptions: { mode: FieldLabelMode; Icon: typeof Tag; title: string }[] = [
+    {
+      mode: 'text',
+      Icon: Tag,
+      title: fieldLabel ? t('ws.field.styleTag', { label: fieldLabel }) : t('ws.field.styleTagDefault'),
+    },
+    { mode: 'none', Icon: Minus, title: t('ws.field.styleNone') },
+  ]
+  const iconOption: { mode: FieldLabelMode; Icon: typeof Tag; title: string } = {
+    mode: 'icon',
+    Icon: Github,
+    title: t('ws.field.styleIcon'),
+  }
+  const options = allowIcon ? [iconOption, ...baseOptions] : baseOptions
   return (
     <div className="flex items-center gap-1">
-      <div className="inline-flex items-center rounded-none fresh:rounded-md border border-black fresh:border-slate-200 dark:border-white bg-[#F1F2F5] dark:bg-[#2A2A2A] p-0.5">
+      <div className="inline-flex items-center rounded-lg border border-hairline bg-paper-100 p-0.5 neo:rounded-none neo:border-black neo:bg-[#F1F2F5] dark:border-white dark:bg-[#2A2A2A]">
         {options.map(({ mode: m, Icon, title }) => (
           <Tip key={m} label={title}>
             <button
@@ -72,10 +86,10 @@ export default function FieldStyleToggle({
               aria-label={title}
               aria-pressed={mode === m}
               className={cn(
-                'inline-flex h-6 w-6 items-center justify-center rounded-none fresh:rounded-md transition-[transform,box-shadow,background-color,color] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-1',
+                'inline-flex h-6 w-6 items-center justify-center rounded-md transition-[transform,box-shadow,background-color,color] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-1 neo:rounded-none neo:focus-visible:ring-blue-500',
                 mode === m
-                  ? 'bg-white dark:bg-[#2A2A2A] text-blue-600 dark:text-blue-400 shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm dark:shadow-[2px_2px_0px_0px_#ffffff]'
-                  : 'text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300',
+                  ? 'bg-paper-50 text-brand-deep shadow-elev-xs neo:bg-white neo:text-blue-600 neo:shadow-[2px_2px_0px_0px_#000000] dark:bg-[#2A2A2A] dark:text-blue-400 dark:shadow-[2px_2px_0px_0px_#ffffff]'
+                  : 'text-ink-400 hover:text-ink-700 neo:text-slate-400 neo:hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300',
               )}
             >
               <Icon aria-hidden="true" className="h-3.5 w-3.5" strokeWidth={2.25} />

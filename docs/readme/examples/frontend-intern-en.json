@@ -1,0 +1,97 @@
+{
+  "section_order": [
+    "education",
+    "internships",
+    "projects",
+    "opensource",
+    "skills"
+  ],
+  "resume": {
+    "name": "Evan Wang (Frontend Example)",
+    "objective": "Frontend / Cross-Platform Engineer",
+    "blog": "https://github.com/wycocoyu",
+    "contact": {
+      "phone": "+1 (415) ***-0000",
+      "email": "demo@cococv.cn",
+      "location": "Hangzhou"
+    },
+    "globalSettings": {
+      "baseFontSize": 10,
+      "pageMargin": "compact",
+      "lineSpacing": 1.0,
+      "experienceListType": "none",
+      "projectLinkDisplay": "icon",
+      "openSourceRepoDisplay": "inline",
+      "openSourceRepoLabel": "GitHub",
+      "fieldLabelModes": {
+        "blog": "icon"
+      }
+    },
+    "sectionTitles": {
+      "education": "Education",
+      "internships": "Internship Experience",
+      "projects": "Selected Projects",
+      "openSource": "Open Source & PRs",
+      "skills": "Technical Skills"
+    },
+    "education": [
+      {
+        "school": "Harbin Institute of Technology",
+        "major": "Software Engineering",
+        "degree": "B.S. (GPA 3.84 / 4.0 · Top 10%)",
+        "date": "2022.09 - 2026.06",
+        "logo": "哈尔滨工业大学",
+        "details": "Coursework: Data Structures, Software Architecture, Computer Graphics, HCI; 2x National Inspirational Scholarship"
+      }
+    ],
+    "internships": [
+      {
+        "title": "Meituan",
+        "subtitle": "In-Store Business · Frontend Engineer Intern",
+        "date": "2025.05 - 2025.09",
+        "logo": "meituan",
+        "highlights": [
+          "<ul><li><strong>Merchant Console Performance:</strong> Led virtual scrolling and route-level lazy loading with <strong>Web Worker offline filter indexing</strong>, cutting FCP from 2.4s to 0.9s while keeping 50k-row tables at 60fps.</li><li><strong>Micro-Frontend Sandbox Isolation:</strong> Standardized cross-app event bus and CSS scoping rules, eliminating style leaks and memory retention across parallel releases.</li><li><strong>Component Library & Velocity:</strong> Built 18 reusable filter/table components with Storybook docs and Vitest coverage, shortening new campaign delivery cycles by 30%.</li></ul>"
+        ]
+      },
+      {
+        "title": "Ant Group",
+        "subtitle": "Experience Tech · Frontend Engineer Intern",
+        "date": "2024.11 - 2025.03",
+        "logo": "antgroup",
+        "highlights": [
+          "<ul><li><strong>Low-Code Canvas State Engine:</strong> Implemented an immutable Undo/Redo command stack with JSON Patch delta persistence, cutting history snapshot RAM footprint by 74%.</li><li><strong>1k+ Node Rendering & A11y CI:</strong> Scoped fine-grained subscriptions with RAF batching to sustain 58+ fps dragging, and shipped keyboard nav, ARIA semantics, and Playwright visual diff CI.</li></ul>"
+        ]
+      }
+    ],
+    "projects": [
+      {
+        "name": "MotionCanvas Collaborative Whiteboard",
+        "role": "Sole Author",
+        "date": "2024.07 - 2024.12",
+        "link": "https://github.com/wycocoyu/agy-context-dashboard",
+        "highlights": [
+          "<strong>Real-Time CRDT Sync:</strong> Built millisecond state sync and conflict-free offline merges using Yjs + WebSocket, supporting 20+ concurrent cursors and seamless reconnect catch-up.",
+          "<strong>Offscreen Canvas2D Pipeline:</strong> Introduced quadtree spatial indexing and dirty-rect partial redraws for smooth 60fps pan/zoom across 10k+ shapes.",
+          "<strong>Vector Export & Crash Recovery:</strong> Added one-click high-DPI PNG / SVG and JSON snapshot export with IndexedDB incremental persistence."
+        ]
+      }
+    ],
+    "openSource": [
+      {
+        "name": "wycocoyu/agy-context-dashboard",
+        "role": "Author & Maintainer",
+        "date": "2025.01 - Present",
+        "repo": "https://github.com/wycocoyu/agy-context-dashboard",
+        "description": "<ul><li><strong>Cross-Client Memory Governance (<a href='https://github.com/wycocoyu/agy-context-dashboard/pull/177'>PR #177</a>):</strong> Bounded desktop, IDE, and CLI cache footprints to eliminate GC pauses, DOM observer leaks, and redundant I/O.</li><li><strong>Usage Panel UX Polish (<a href='https://github.com/wycocoyu/agy-context-dashboard/pull/181'>PR #181</a>):</strong> Refined chart tooltip anchoring and collapsible high-density model rows to prevent viewport occlusion.</li></ul>"
+      }
+    ],
+    "skillContent": "<ul><li><strong>Frontend Core: </strong>Proficient in <strong>TypeScript, React 18, Next.js</strong>; deep understanding of Fiber scheduling, Hooks internals, and browser rendering</li><li><strong>Graphics & QA: </strong>Experienced with <strong>Canvas2D / WebGL</strong> optimization, CRDT real-time sync, and Playwright / Vitest automated regression testing</li><li><strong>Engineering & Desktop: </strong>Skilled in Vite / Webpack tuning, pnpm Monorepo, Micro-Frontends, Electron desktop apps, and Core Web Vitals</li></ul>",
+    "skills": [
+      {
+        "category": "",
+        "details": "<ul><li><strong>Frontend Core: </strong>Proficient in <strong>TypeScript, React 18, Next.js</strong>; deep understanding of Fiber scheduling, Hooks internals, and browser rendering</li><li><strong>Graphics & QA: </strong>Experienced with <strong>Canvas2D / WebGL</strong> optimization, CRDT real-time sync, and Playwright / Vitest automated regression testing</li><li><strong>Engineering & Desktop: </strong>Skilled in Vite / Webpack tuning, pnpm Monorepo, Micro-Frontends, Electron desktop apps, and Core Web Vitals</li></ul>"
+      }
+    ]
+  }
+}

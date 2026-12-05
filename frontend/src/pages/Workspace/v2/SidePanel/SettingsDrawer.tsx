@@ -9,6 +9,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { ChevronDown, Check, Minus, Plus, RotateCcw, X } from 'lucide-react'
 import { cn } from '../../../../lib/utils'
 import { useOptionalResumeContext } from '@/contexts/ResumeContext'
+import { useLocale } from '@/contexts/LocaleContext'
 import {
   DEFAULT_MENU_SECTIONS,
   type GlobalSettings,
@@ -171,6 +172,7 @@ const LINE_SPACING_WITH_CUSTOM = [
 ]
 
 function FontSizeControl({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  const { t } = useLocale()
   const normalizedValue = Math.min(MAX_FONT_SIZE, Math.max(MIN_FONT_SIZE, Math.round(value || DEFAULT_FONT_SIZE)))
   const [draftValue, setDraftValue] = useState(String(normalizedValue))
 
@@ -198,14 +200,14 @@ function FontSizeControl({ value, onChange }: { value: number; onChange: (v: num
     <div>
       <div className="mb-1.5 flex items-center justify-between gap-3">
         <label className="font-mono fresh:font-sans text-xs font-bold text-[#444850] fresh:text-gray-600 dark:text-slate-300">
-          字体大小
+          {t('ws.drawer.fontSizeLabel')}
         </label>
         <span className="font-mono fresh:font-sans text-[11px] text-slate-400 tabular-nums">8–12 pt</span>
       </div>
       <div className="flex h-10 overflow-hidden rounded-none fresh:rounded-md border border-black fresh:border-slate-200 bg-white focus-within:ring-2 focus-within:ring-[#1a73e8] fresh:focus-within:border-blue-400">
         <button
           type="button"
-          aria-label="减小字体"
+          aria-label={t('ws.drawer.decFontAria')}
           disabled={normalizedValue <= MIN_FONT_SIZE}
           onClick={() => adjustValue(-1)}
           className="grid w-11 shrink-0 place-items-center border-r border-black fresh:border-slate-200 text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-white"
@@ -219,7 +221,7 @@ function FontSizeControl({ value, onChange }: { value: number; onChange: (v: num
             max={MAX_FONT_SIZE}
             step={1}
             inputMode="numeric"
-            aria-label="字体大小，单位 pt"
+            aria-label={t('ws.drawer.fontSizeAria')}
             value={draftValue}
             onChange={(event) => {
               const nextDraft = event.target.value
@@ -242,7 +244,7 @@ function FontSizeControl({ value, onChange }: { value: number; onChange: (v: num
         </div>
         <button
           type="button"
-          aria-label="增大字体"
+          aria-label={t('ws.drawer.incFontAria')}
           disabled={normalizedValue >= MAX_FONT_SIZE}
           onClick={() => adjustValue(1)}
           className="grid w-11 shrink-0 place-items-center border-l border-black fresh:border-slate-200 text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:cursor-not-allowed disabled:text-slate-300 disabled:hover:bg-white"
@@ -250,24 +252,35 @@ function FontSizeControl({ value, onChange }: { value: number; onChange: (v: num
           <Plus className="h-4 w-4" />
         </button>
       </div>
-      <p className="mt-1.5 text-[11px] leading-snug text-slate-400">影响整份 PDF 的基础字号，默认 11pt</p>
+      <p className="mt-1.5 text-[11px] leading-snug text-slate-400">{t('ws.drawer.fontSizeHint')}</p>
     </div>
   )
 }
 
 // 行间距控件：自定义下拉 + 自定义输入
 function LineSpacingControl({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  const { t } = useLocale()
+  const lineSpacingWithCustom = [
+    { value: 0.9, label: t('ws.drawer.lsTight') },
+    { value: 1.0, label: t('ws.drawer.lsDefault') },
+    { value: 1.1, label: '1.1' },
+    { value: 1.15, label: '1.15' },
+    { value: 1.2, label: '1.2' },
+    { value: 1.3, label: '1.3' },
+    { value: 1.5, label: t('ws.drawer.lsRelaxed') },
+    { value: LINE_SPACING_CUSTOM_VALUE as number, label: t('ws.drawer.lsCustom') },
+  ]
   const isPreset = LINE_SPACING_OPTIONS.some((opt) => opt.value === value)
   const [customMode, setCustomMode] = useState(!isPreset)
   const dropdownValue = customMode ? LINE_SPACING_CUSTOM_VALUE : value
 
   return (
     <div>
-      <label className={labelClass}>行间距</label>
+      <label className={labelClass}>{t('ws.drawer.lineSpacingLabel')}</label>
       <div className="flex gap-2">
         <div className="flex-1 min-w-0">
           <DropdownSelect<number>
-            options={LINE_SPACING_WITH_CUSTOM}
+            options={lineSpacingWithCustom}
             value={dropdownValue}
             onChange={(v) => {
               if (v === LINE_SPACING_CUSTOM_VALUE) {
@@ -372,7 +385,7 @@ function LargeTemplateCard({
     >
       {recommended && (
         <span className="absolute top-1.5 left-1.5 z-10 rounded-none fresh:rounded-md border border-black fresh:border-slate-200 bg-[#4285F4] px-1.5 py-0.5 text-[9px] font-mono fresh:font-sans font-bold uppercase fresh:normal-case tracking-wide fresh:tracking-normalr fresh:tracking-normal text-white">
-          推荐
+          {useLocale().t('ws.drawer.recommended')}
         </span>
       )}
       {active && (
@@ -430,7 +443,7 @@ function AccentColorPicker({
   label,
   value,
   onChange,
-  defaultLabel = '模板默认',
+  defaultLabel,
   includeDefault = true,
   ariaPrefix = '配色',
 }: {
@@ -441,6 +454,8 @@ function AccentColorPicker({
   includeDefault?: boolean
   ariaPrefix?: string
 }) {
+  const { t } = useLocale()
+  const resolvedDefaultLabel = defaultLabel ?? t('ws.drawer.templateDefault')
   const normalized = normalizeCssColor(value)
   const [hexDraft, setHexDraft] = useState(normalized || '')
 
@@ -460,16 +475,16 @@ function AccentColorPicker({
         {includeDefault && (
           <button
             type="button"
-            aria-label={`${ariaPrefix}-${defaultLabel}`}
+            aria-label={`${ariaPrefix}-${resolvedDefaultLabel}`}
             onClick={() => onChange(undefined)}
             className={cn(
               'px-2.5 py-1 text-xs border rounded-none fresh:rounded-md transition-colors',
               !normalized
-                ? 'border-black bg-slate-900 text-white font-semibold'
+                ? 'border-brand bg-brand text-white font-semibold neo:border-black'
                 : 'border-slate-300 bg-white text-slate-700 hover:border-black',
             )}
           >
-            {defaultLabel}
+            {resolvedDefaultLabel}
           </button>
         )}
         {THEME_COLOR_PRESETS.map((preset) => {
@@ -534,8 +549,16 @@ function ModuleStyleOverrideCard({
   globalSettings: GlobalSettings
   updateGlobalSettings: (settings: Partial<GlobalSettings>) => void
 }) {
+  const { t } = useLocale()
   const resumeCtx = useOptionalResumeContext()
   const [expanded, setExpanded] = useState(true)
+  const moduleLayoutStyles: { value: ModuleLayoutStyle; label: string }[] = [
+    { value: 'default', label: t('ws.drawer.styleDefault') },
+    { value: 'card', label: t('ws.drawer.styleCard') },
+    { value: 'timeline', label: t('ws.drawer.styleTimeline') },
+    { value: 'minimal', label: t('ws.drawer.styleMinimal') },
+    { value: 'compact', label: t('ws.drawer.styleCompact') },
+  ]
 
   const sectionsList = useMemo(() => {
     const base = (resumeCtx?.resume?.menuSections?.length
@@ -594,11 +617,11 @@ function ModuleStyleOverrideCard({
       <div className="flex items-center justify-between gap-2">
         <div>
           <span className="font-mono fresh:font-sans text-xs font-bold text-slate-800 dark:text-slate-200">
-            单模块样式覆盖
+            {t('ws.drawer.moduleOverrideTitle')}
           </span>
           {configuredCount > 0 && (
             <span className="ml-2 px-1.5 py-0.5 text-[10px] font-mono bg-blue-100 text-blue-700 rounded">
-              已定制 {configuredCount} 个
+              {t('ws.drawer.moduleCustomizedCount', { n: configuredCount })}
             </span>
           )}
         </div>
@@ -606,7 +629,7 @@ function ModuleStyleOverrideCard({
           type="button"
           onClick={() => setExpanded((v) => !v)}
           className="p-1 text-slate-500 hover:text-slate-900"
-          aria-label={expanded ? '收起单模块样式' : '展开单模块样式'}
+          aria-label={expanded ? t('ws.drawer.collapseModule') : t('ws.drawer.expandModule')}
         >
           <ChevronDown className={cn('w-4 h-4 transition-transform', expanded && 'rotate-180')} />
         </button>
@@ -625,20 +648,20 @@ function ModuleStyleOverrideCard({
             <button
               type="button"
               onClick={resetCurrentSection}
-              title="恢复该模块默认样式"
-              aria-label="重置当前模块样式"
+              title={t('ws.drawer.resetModuleTitle')}
+              aria-label={t('ws.drawer.resetModuleAria')}
               className="px-2.5 py-2 text-xs border border-slate-300 bg-white hover:border-black rounded-none fresh:rounded-md inline-flex items-center gap-1 shrink-0"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              <span>重置</span>
+              <span>{t('ws.drawer.reset')}</span>
             </button>
           </div>
 
           {/* 模块视觉风格 */}
           <div>
-            <label className={labelClass}>模块视觉风格</label>
+            <label className={labelClass}>{t('ws.drawer.moduleStyleLabel')}</label>
             <div className="flex flex-wrap gap-1.5">
-              {MODULE_LAYOUT_STYLES.map((opt) => {
+              {moduleLayoutStyles.map((opt) => {
                 const active = (currentOverride.style || 'default') === opt.value
                 return (
                   <button
@@ -651,7 +674,7 @@ function ModuleStyleOverrideCard({
                     className={cn(
                       'px-2.5 py-1 text-xs border rounded-none fresh:rounded-md',
                       active
-                        ? 'border-black bg-slate-900 text-white font-semibold'
+                        ? 'border-brand bg-brand text-white font-semibold neo:border-black'
                         : 'border-slate-300 bg-white text-slate-700 hover:border-black',
                     )}
                   >
@@ -663,24 +686,24 @@ function ModuleStyleOverrideCard({
           </div>
 
           <AccentColorPicker
-            label="模块强调色（标题/分割线/链接）"
+            label={t('ws.drawer.moduleAccentLabel')}
             value={currentOverride.accentColor}
             onChange={(accentColor) => patchSectionStyle({ accentColor })}
-            defaultLabel="继承全局"
+            defaultLabel={t('ws.drawer.inheritGlobal')}
             ariaPrefix="模块强调色"
           />
 
           <AccentColorPicker
-            label="模块正文颜色"
+            label={t('ws.drawer.moduleTextLabel')}
             value={currentOverride.textColor}
             onChange={(textColor) => patchSectionStyle({ textColor })}
-            defaultLabel="继承全局"
+            defaultLabel={t('ws.drawer.inheritGlobal')}
             ariaPrefix="模块正文色"
           />
 
           {/* 模块字体 */}
           <div>
-            <label className={labelClass}>模块字体覆盖</label>
+            <label className={labelClass}>{t('ws.drawer.moduleFontLabel')}</label>
             <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
@@ -688,11 +711,11 @@ function ModuleStyleOverrideCard({
                 className={cn(
                   'px-2.5 py-1 text-xs border rounded-none fresh:rounded-md',
                   !currentOverride.fontFamily
-                    ? 'border-black bg-slate-900 text-white font-semibold'
+                    ? 'border-brand bg-brand text-white font-semibold neo:border-black'
                     : 'border-slate-300 bg-white text-slate-700 hover:border-black',
                 )}
               >
-                继承全局
+                {t('ws.drawer.inheritGlobal')}
               </button>
               {FONT_FAMILY_PRESETS.map((fp) => {
                 const active = currentOverride.fontFamily === fp.bodyFont
@@ -704,7 +727,7 @@ function ModuleStyleOverrideCard({
                     className={cn(
                       'px-2.5 py-1 text-xs border rounded-none fresh:rounded-md',
                       active
-                        ? 'border-black bg-slate-900 text-white font-semibold'
+                        ? 'border-brand bg-brand text-white font-semibold neo:border-black'
                         : 'border-slate-300 bg-white text-slate-700 hover:border-black',
                     )}
                   >
@@ -718,12 +741,12 @@ function ModuleStyleOverrideCard({
           {/* 模块字号（标题 / 条目名 / 正文） */}
           <div className="grid grid-cols-3 gap-2">
             <div>
-              <label className="block text-[11px] font-medium text-slate-600 mb-1">标题字号(px)</label>
+              <label className="block text-[11px] font-medium text-slate-600 mb-1">{t('ws.drawer.titlePx')}</label>
               <input
                 type="number"
                 min={12}
                 max={32}
-                placeholder="默认"
+                placeholder={t('ws.drawer.defaultShort')}
                 aria-label="模块标题字号"
                 value={currentOverride.titleFontSize ?? ''}
                 onChange={(e) => {
@@ -734,12 +757,12 @@ function ModuleStyleOverrideCard({
               />
             </div>
             <div>
-              <label className="block text-[11px] font-medium text-slate-600 mb-1">机构/项字号(px)</label>
+              <label className="block text-[11px] font-medium text-slate-600 mb-1">{t('ws.drawer.itemPx')}</label>
               <input
                 type="number"
                 min={11}
                 max={28}
-                placeholder="默认"
+                placeholder={t('ws.drawer.defaultShort')}
                 aria-label="模块条目字号"
                 value={currentOverride.itemTitleFontSize ?? ''}
                 onChange={(e) => {
@@ -750,12 +773,12 @@ function ModuleStyleOverrideCard({
               />
             </div>
             <div>
-              <label className="block text-[11px] font-medium text-slate-600 mb-1">正文字号(px)</label>
+              <label className="block text-[11px] font-medium text-slate-600 mb-1">{t('ws.drawer.bodyPx')}</label>
               <input
                 type="number"
                 min={10}
                 max={22}
-                placeholder="默认"
+                placeholder={t('ws.drawer.defaultShort')}
                 aria-label="模块正文字号"
                 value={currentOverride.bodyFontSize ?? ''}
                 onChange={(e) => {
@@ -784,6 +807,7 @@ export function TemplateTab({
   onSelectTemplate: (selection: TemplateSelection) => void
   updateGlobalSettings?: (settings: Partial<GlobalSettings>) => void
 }) {
+  const { t: tr } = useLocale()
   const builderSettings = withSettingsDefaults(globalSettings.builderSettings)
   const isCustomBaseActive =
     templateType === 'html' && builderSettings.presetMode === 'custom-base'
@@ -794,19 +818,19 @@ export function TemplateTab({
       <div>
         <div className="flex items-center gap-1.5 mb-1">
           <span className="font-mono fresh:font-sans text-[11px] font-bold uppercase fresh:normal-case tracking-wide fresh:tracking-normalr fresh:tracking-normal text-black dark:text-white">
-            原生精排 · LaTeX
+            {tr('ws.drawer.latexGroupTitle')}
           </span>
           {templateType !== 'html' && <span className="w-1.5 h-1.5 bg-blue-700 shrink-0" />}
         </div>
         <p className="mb-3 font-mono fresh:font-sans text-[10px] text-[#878E99] dark:text-neutral-400">
-          服务端 XeLaTeX 精确排版 · 支持字体/配色/单模块覆盖 · 导出矢量 PDF
+          {tr('ws.drawer.latexGroupDesc')}
         </p>
         <div className="grid grid-cols-2 gap-3">
           <LargeTemplateCard
             active={templateType !== 'html'}
             recommended
             name="Classic LaTeX"
-            description="经典模板：服务端 XeLaTeX 精确排版，支持风格、字体与配色覆盖"
+            description={tr('ws.drawer.latexClassicDesc')}
             thumbnailType="latex"
             onClick={() => onSelectTemplate({ type: 'latex' })}
           />
@@ -817,20 +841,20 @@ export function TemplateTab({
       <div>
         <div className="flex items-center gap-1.5 mb-1">
           <span className="font-mono fresh:font-sans text-[11px] font-bold uppercase fresh:normal-case tracking-wide fresh:tracking-normalr fresh:tracking-normal text-black dark:text-white">
-            在线模板 · HTML
+            {tr('ws.drawer.htmlGroupTitle')}
           </span>
           {templateType === 'html' && <span className="w-1.5 h-1.5 bg-blue-700 shrink-0" />}
         </div>
         <p className="mb-3 font-mono fresh:font-sans text-[10px] text-[#878E99] dark:text-neutral-400">
-          实时预览 · 不锁样式与模块命名 · 支持单模块风格与纯黑配色
+          {tr('ws.drawer.htmlGroupDesc')}
         </p>
         <div className="grid grid-cols-2 gap-3">
           {/* 自由定制基础模板预设：纯黑中性底版，解锁所有命名/样式/字体/单模块设置 */}
           <LargeTemplateCard
             active={isCustomBaseActive}
             recommended
-            name="自由基础模板"
-            description="干净纯黑可定制基础模板：不锁模块命名、字体与配色，支持全模块样式覆盖"
+            name={tr('ws.drawer.customBaseName')}
+            description={tr('ws.drawer.customBaseDesc')}
             thumbnailType="asu-tech"
             onClick={() => {
               onSelectTemplate({ type: 'html', template: 'asu-tech' })
@@ -873,7 +897,41 @@ export function FormatTab({
   globalSettings: GlobalSettings
   updateGlobalSettings: (settings: Partial<GlobalSettings>) => void
 }) {
+  const { t } = useLocale()
   const [headerGapExpanded, setHeaderGapExpanded] = useState(true)
+  const pageMarginOptions: { value: 'tight' | 'compact' | 'standard' | 'relaxed' | 'wide'; label: string }[] = [
+    { value: 'tight', label: t('ws.drawer.marginTight') },
+    { value: 'compact', label: t('ws.drawer.marginCompact') },
+    { value: 'standard', label: t('ws.drawer.marginStandard') },
+    { value: 'relaxed', label: t('ws.drawer.marginRelaxed') },
+    { value: 'wide', label: t('ws.drawer.marginWide') },
+  ]
+  const experienceGapOptions = [
+    { value: 0, label: t('ws.drawer.gapNone') },
+    { value: 1, label: '1ex' },
+    { value: 1.2, label: '1.2ex' },
+    { value: 1.5, label: '1.5ex' },
+    { value: 2, label: t('ws.drawer.gapWide') },
+  ]
+  const pagePaddingOptions = [
+    { value: 15, label: t('ws.drawer.pad15') },
+    { value: 20, label: t('ws.drawer.pad20') },
+    { value: 30, label: t('ws.drawer.pad30') },
+    { value: 40, label: t('ws.drawer.pad40') },
+    { value: 50, label: t('ws.drawer.pad50') },
+  ]
+  const latexStylePresetOptions: { value: NonNullable<GlobalSettings['latexStylePreset']>; label: string }[] = [
+    { value: 'classic', label: t('ws.drawer.presetClassic') },
+    { value: 'modern', label: t('ws.drawer.presetModern') },
+    { value: 'minimal', label: t('ws.drawer.presetMinimal') },
+    { value: 'academic', label: t('ws.drawer.presetAcademic') },
+  ]
+  const latexFontFamilyOptions: { value: NonNullable<GlobalSettings['latexFontFamily']>; label: string }[] = [
+    { value: 'classic', label: t('ws.drawer.fontClassic') },
+    { value: 'sans', label: t('ws.drawer.fontSans') },
+    { value: 'song', label: t('ws.drawer.fontSong') },
+    { value: 'kai', label: t('ws.drawer.fontKai') },
+  ]
 
   if (templateType === 'html') {
     const builderSettings = withSettingsDefaults(globalSettings.builderSettings)
@@ -950,18 +1008,18 @@ export function FormatTab({
         {/* 主题色与字体自由覆盖（解锁 ASu-Tech / ASu-01..18 / 所有 HTML 模板） */}
         <div className="rounded-none fresh:rounded-md border border-black fresh:border-slate-200 bg-white dark:bg-slate-800/40 p-3 space-y-4">
           <div className="text-xs font-bold font-mono fresh:font-sans text-slate-800 dark:text-slate-100">
-            主题配色与字体解锁（全模板通用）
+            {t('ws.drawer.htmlThemeSection')}
           </div>
 
           <AccentColorPicker
-            label="全局主题强调色（含纯黑 #151515）"
+            label={t('ws.drawer.htmlAccentLabel')}
             value={activeThemeColor}
             onChange={handleHtmlThemeColorChange}
             ariaPrefix="HTML主题色"
           />
 
           <AccentColorPicker
-            label="正文文字颜色"
+            label={t('ws.drawer.textColorLabel')}
             value={builderSettings.customTextColor}
             onChange={(customTextColor) =>
               updateGlobalSettings({
@@ -975,7 +1033,7 @@ export function FormatTab({
           />
 
           <div className="space-y-2">
-            <label className={labelClass}>正文字体方案</label>
+            <label className={labelClass}>{t('ws.drawer.fontSchemeLabel')}</label>
             <div className="flex flex-wrap gap-1.5">
               <button
                 type="button"
@@ -983,11 +1041,11 @@ export function FormatTab({
                 className={cn(
                   'px-2.5 py-1 text-xs border rounded-none fresh:rounded-md',
                   !activeFont
-                    ? 'border-black bg-slate-900 text-white font-semibold'
+                    ? 'border-brand bg-brand text-white font-semibold neo:border-black'
                     : 'border-slate-300 bg-white text-slate-700 hover:border-black',
                 )}
               >
-                模板默认
+                {t('ws.drawer.templateDefault')}
               </button>
               {FONT_FAMILY_PRESETS.map((preset) => {
                 const isActive = activeFont === preset.value
@@ -999,7 +1057,7 @@ export function FormatTab({
                     className={cn(
                       'px-2.5 py-1 text-xs border rounded-none fresh:rounded-md',
                       isActive
-                        ? 'border-black bg-slate-900 text-white font-semibold'
+                        ? 'border-brand bg-brand text-white font-semibold neo:border-black'
                         : 'border-slate-300 bg-white text-slate-700 hover:border-black',
                     )}
                   >
@@ -1010,9 +1068,9 @@ export function FormatTab({
             </div>
             <input
               type="text"
-              aria-label="自定义字体名称"
+              aria-label={t('ws.drawer.customFontAria')}
               value={activeFont}
-              placeholder='可填字体名，如 PingFang SC / Georgia'
+              placeholder={t('ws.drawer.customFontPh')}
               onChange={(e) => handleHtmlFontChange(e.target.value || undefined)}
               className={cn(inputBaseClass, 'py-1.5 text-xs')}
             />
@@ -1020,12 +1078,12 @@ export function FormatTab({
 
           <div className="flex items-center gap-3">
             <div className="flex-1">
-              <label className={labelClass}>全局字号微调 (px)</label>
+              <label className={labelClass}>{t('ws.drawer.baseFontPx')}</label>
               <input
                 type="number"
                 min={10}
                 max={22}
-                placeholder="默认 (10.5pt)"
+                placeholder={t('ws.drawer.defaultBaseFontPh')}
                 aria-label="HTML全局正文字号"
                 value={builderSettings.customBaseFontSizePx ?? ''}
                 onChange={(e) => {
@@ -1040,7 +1098,7 @@ export function FormatTab({
               onClick={() => handleHtmlBaseFontPxChange(undefined)}
               className="mt-5 px-2.5 py-1.5 text-xs border border-slate-300 bg-white hover:border-black rounded-none fresh:rounded-md"
             >
-              恢复默认字号
+              {t('ws.drawer.resetFontPx')}
             </button>
           </div>
         </div>
@@ -1088,22 +1146,22 @@ export function FormatTab({
       {/* LaTeX 风格预设 / 字体 / 配色解锁 */}
       <div className="rounded-none fresh:rounded-md border border-black fresh:border-slate-200 bg-white dark:bg-slate-800/40 p-3 space-y-4">
         <div className="text-xs font-bold font-mono fresh:font-sans text-slate-800 dark:text-slate-100">
-          LaTeX 风格、字体与配色
+          {t('ws.drawer.latexSectionTitle')}
         </div>
 
         <div>
-          <label className={labelClass}>排版风格预设</label>
+          <label className={labelClass}>{t('ws.drawer.latexPresetLabel')}</label>
           <DropdownSelect
-            options={LATEX_STYLE_PRESET_OPTIONS}
+            options={latexStylePresetOptions}
             value={globalSettings.latexStylePreset || 'classic'}
             onChange={(v) => updateGlobalSettings({ latexStylePreset: v })}
           />
         </div>
 
         <div>
-          <label className={labelClass}>中文字体方案</label>
+          <label className={labelClass}>{t('ws.drawer.latexFontLabel')}</label>
           <DropdownSelect
-            options={LATEX_FONT_FAMILY_OPTIONS}
+            options={latexFontFamilyOptions}
             value={
               (globalSettings.latexFontFamily as NonNullable<GlobalSettings['latexFontFamily']>) ||
               'classic'
@@ -1113,7 +1171,7 @@ export function FormatTab({
         </div>
 
         <AccentColorPicker
-          label="章节标题与分割线配色（含纯黑 #151515）"
+          label={t('ws.drawer.latexAccentLabel')}
           value={globalSettings.latexAccentColor || globalSettings.themeColor}
           onChange={(latexAccentColor) =>
             updateGlobalSettings({
@@ -1125,7 +1183,7 @@ export function FormatTab({
         />
 
         <AccentColorPicker
-          label="正文文字颜色"
+          label={t('ws.drawer.textColorLabel')}
           value={globalSettings.latexTextColor}
           onChange={(latexTextColor) => updateGlobalSettings({ latexTextColor })}
           ariaPrefix="LaTeX正文色"
@@ -1139,9 +1197,9 @@ export function FormatTab({
 
       {/* 页面边距 */}
       <div>
-        <label className={labelClass}>页面边距</label>
+        <label className={labelClass}>{t('ws.drawer.pageMarginLabel')}</label>
         <DropdownSelect
-          options={PAGE_MARGIN_OPTIONS}
+          options={pageMarginOptions}
           value={globalSettings.latexMargin || 'standard'}
           onChange={(v) => updateGlobalSettings({ latexMargin: v })}
         />
@@ -1155,18 +1213,18 @@ export function FormatTab({
 
       {/* 经历项间距 */}
       <div>
-        <label className={labelClass}>多段实习经历之间的间距</label>
+        <label className={labelClass}>{t('ws.drawer.expGapLabel')}</label>
         <DropdownSelect
-          options={EXPERIENCE_GAP_OPTIONS}
+          options={experienceGapOptions}
           value={globalSettings.experienceGap ?? 1}
           onChange={(v) => updateGlobalSettings({ experienceGap: v })}
         />
       </div>
 
       <div>
-        <label className={labelClass}>多段项目经历之间的间距</label>
+        <label className={labelClass}>{t('ws.drawer.projGapLabel')}</label>
         <DropdownSelect
-          options={EXPERIENCE_GAP_OPTIONS}
+          options={experienceGapOptions}
           value={globalSettings.projectExperienceGap ?? 1}
           onChange={(v) => updateGlobalSettings({ projectExperienceGap: v })}
         />
@@ -1174,9 +1232,9 @@ export function FormatTab({
 
       {/* 页面内边距 */}
       <div>
-        <label className={labelClass}>页面内边距</label>
+        <label className={labelClass}>{t('ws.drawer.pagePaddingLabel')}</label>
         <DropdownSelect
-          options={PAGE_PADDING_OPTIONS}
+          options={pagePaddingOptions}
           value={globalSettings.pagePadding ?? 40}
           onChange={(v) => updateGlobalSettings({ pagePadding: v })}
         />
@@ -1192,16 +1250,16 @@ export function FormatTab({
       <div className="rounded-none fresh:rounded-md bg-blue-50/50 dark:bg-slate-800/50 border border-blue-100/50 p-3 space-y-4">
         <div className="flex items-center justify-between gap-2">
           <div>
-            <label className="text-sm font-medium text-slate-700 dark:text-slate-300">头部间距</label>
+            <label className="text-sm font-medium text-slate-700 dark:text-slate-300">{t('ws.drawer.headerGapTitle')}</label>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-              调整姓名、联系方式区域上下的留白
+              {t('ws.drawer.headerGapHint')}
             </p>
           </div>
           <button
             type="button"
             onClick={() => setHeaderGapExpanded((v) => !v)}
             className="p-1 rounded hover:bg-blue-100/50 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 transition-colors shrink-0"
-            title={headerGapExpanded ? '收起' : '展开'}
+            title={headerGapExpanded ? t('ws.side.collapse') : t('ws.side.expand')}
           >
             <ChevronDown className={cn('w-4 h-4 transition-transform', headerGapExpanded && 'rotate-180')} />
           </button>
@@ -1209,20 +1267,20 @@ export function FormatTab({
         {headerGapExpanded && (
           <>
             <HeaderGapControl
-              label="顶部空白"
-              hint="姓名区域到页面最顶端的空白、往左拖更贴顶"
+              label={t('ws.drawer.topGap')}
+              hint={t('ws.drawer.topGapHint')}
               value={normalizeDecimal((globalSettings.latexHeaderTopGapPx ?? HEADER_TOP_GAP_BASELINE) - HEADER_TOP_GAP_BASELINE)}
               onChange={(v) => updateGlobalSettings({ latexHeaderTopGapPx: normalizeDecimal(HEADER_TOP_GAP_BASELINE + v) })}
             />
             <HeaderGapControl
-              label="姓名与联系信息间距"
-              hint="姓名和下方邮箱/电话之间的距离"
+              label={t('ws.drawer.nameContactGap')}
+              hint={t('ws.drawer.nameContactGapHint')}
               value={normalizeDecimal((globalSettings.latexHeaderNameContactGapPx ?? HEADER_NAME_CONTACT_GAP_BASELINE) - HEADER_NAME_CONTACT_GAP_BASELINE)}
               onChange={(v) => updateGlobalSettings({ latexHeaderNameContactGapPx: normalizeDecimal(HEADER_NAME_CONTACT_GAP_BASELINE + v) })}
             />
             <HeaderGapControl
-              label="联系信息下方空白"
-              hint="邮箱/电话到下一模块（如教育经历）之间的距离"
+              label={t('ws.drawer.bottomGap')}
+              hint={t('ws.drawer.bottomGapHint')}
               value={normalizeDecimal((globalSettings.latexHeaderBottomGapPx ?? HEADER_BOTTOM_GAP_BASELINE) - HEADER_BOTTOM_GAP_BASELINE)}
               onChange={(v) => updateGlobalSettings({ latexHeaderBottomGapPx: normalizeDecimal(HEADER_BOTTOM_GAP_BASELINE + v) })}
             />
@@ -1231,7 +1289,7 @@ export function FormatTab({
       </div>
 
       <p className="text-xs text-slate-500 dark:text-slate-400 pt-1">
-        调整后简历会自动重新渲染
+        {t('ws.drawer.autoRerenderHint')}
       </p>
     </div>
   )
@@ -1271,6 +1329,11 @@ export default function SettingsDrawer({
   onSelectTemplate,
   updateGlobalSettings,
 }: SettingsDrawerProps) {
+  const { t: tr } = useLocale()
+  const tabMeta: { key: SettingsDrawerTab; label: string }[] = [
+    { key: 'template', label: tr('ws.side.tabTemplate') },
+    { key: 'format', label: tr('ws.side.tabFormat') },
+  ]
   // 抽屉右缘从轨道右缘（trackWidth）滑出到 DRAWER_WIDTH，初始位移为负
   const slideOffset = trackWidth - DRAWER_WIDTH
 
@@ -1300,7 +1363,7 @@ export default function SettingsDrawer({
             {/* 抽屉头部：tab（原 segmented）+ 关闭 */}
             <div className="flex items-center justify-between gap-2 px-4 py-3 border-b border-slate-200 dark:border-slate-700 shrink-0">
               <div className="flex items-center border border-black fresh:border-slate-200 dark:border-slate-100 shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm dark:shadow-[2px_2px_0px_0px_#ffffff]">
-                {TAB_META.map((t) => {
+                {tabMeta.map((t) => {
                   const isActive = activeTab === t.key
                   return (
                     <button
@@ -1323,7 +1386,7 @@ export default function SettingsDrawer({
                 type="button"
                 onClick={onClose}
                 className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 transition-colors"
-                title="收起"
+                title={tr('ws.side.collapse')}
               >
                 <X className="w-5 h-5" />
               </button>

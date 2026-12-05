@@ -1,33 +1,39 @@
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import {
   ChevronRight,
   LogIn,
   LogOut,
   Github,
-  Bot,
   Sun,
   Moon,
   X,
   FileText,
-  Wand2,
-  Target,
-  BarChart3,
-  Download,
-  ScanLine,
-  Star,
-  ArrowUpRight,
-  CornerDownLeft,
-  Clock,
-  Frown,
   Upload,
   Palette,
   LayoutGrid,
+  Clock,
+  ArrowRight,
+  ArrowUp,
+  Plus,
+  Sparkles,
+  Target,
+  Wand2,
+  MessageSquareText,
+  ScanSearch,
+  SlidersHorizontal,
+  Terminal,
 } from 'lucide-react'
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useState, useRef, useMemo } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Avatar } from '@/components/Avatar'
-import { BetaBadge } from '@/components/BetaBadge'
+import { BrandLogo } from '@/components/BrandLogo'
+import { AiSparkIcon, MyResumesIcon } from '@/components/icons/NavIcons'
+import { LanguageToggle } from '@/components/LanguageSwitch'
+import { BrushFilter, BrushStroke } from '@/components/BrushStroke'
+import { TemplateThumbnail } from '@/pages/Builder/components/TemplateSelector'
+import { useLocale } from '@/contexts/LocaleContext'
+import type { DictKey } from '@/i18n/dict'
 import { useAuth } from '@/contexts/AuthContext'
 import { useTheme } from '@/hooks/useTheme'
 import { canUseAdminFeature, useRuntimeFeatures } from '@/lib/runtimeEnv'
@@ -43,228 +49,189 @@ function WechatIcon({ className }: { className?: string }) {
   )
 }
 
-// 刷新时标题/副标题轻微淡入上浮（防 spring 黑框闪烁：走 tween，不用 scale）
-const popIn = {
-  initial: { opacity: 0, y: 8 },
-  animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.45, ease: [0.16, 1, 0.3, 1] as const }
-}
-
 const REPO_URL = 'https://github.com/wycocoyu/cococv'
 
-// 首屏输入框下方的示例快捷入口：一点即进对话（降低冷启动，并埋「按岗位改一版」的高频钩子）
+// 首屏输入框下方的示例快捷入口：一点即进对话（降低冷启动）
 // 「按 JD 改简历」chip 特殊处理：进对话后打开结构化 JD 优化交互卡（而非发文字给 Agent）
 const JD_OPTIMIZE_CHIP = '按目标岗位 JD 帮我改简历'
-const HERO_CHIPS = [
-  '我是应届生、帮我做一份简历',
-  // 暂时下掉这两个入口（前端先不展示），代码保留方便以后恢复
-  // JD_OPTIMIZE_CHIP,
-  // '帮我把经历写得更专业',
-]
 
-// 简历制作核心能力（均为现有产品功能，不含面试类）
-const CAPABILITIES = [
-  {
-    icon: FileText,
-    title: '自然语言生成',
-    desc: '一句话描述经历、自动生成结构化、可直接编辑的简历。',
-    span: 'lg:col-span-3',
-    variant: 'command'
-  },
-  {
-    icon: Wand2,
-    title: '划词润色改写',
-    desc: '选中任意一段、一键润色、量化、换强动词。',
-    span: 'lg:col-span-3',
-    variant: 'standard'
-  },
-  {
-    icon: Target,
-    title: 'JD 岗位匹配',
-    desc: '对照目标岗位诊断缺口、缺失关键词可一键融入经历。',
-    span: 'lg:col-span-2',
-    variant: 'standard'
-  },
-  {
-    icon: ScanLine,
-    title: '智能解析导入',
-    desc: 'PDF 或文本简历一键解析为可编辑结构。',
-    span: 'lg:col-span-2',
-    variant: 'standard'
-  },
-  {
-    icon: BarChart3,
-    title: '简历质量评分',
-    desc: '完整性、表达、匹配度多维打分并给出修改建议。',
-    span: 'lg:col-span-2',
-    variant: 'standard'
-  },
-  {
-    icon: Download,
-    title: '像素级 PDF 导出',
-    desc: 'LaTeX 排版引擎、一键导出干净精美的 PDF。',
-    span: 'lg:col-span-6',
-    variant: 'pdf'
-  }
-] as const
-
-// 痛点区：说出求职者正在经历的麻烦（对应 Landing"解决我正在烦的问题"这一职）
-const PAIN_POINTS = [
-  {
-    icon: Moon,
-    title: '改到半夜还是没底',
-    desc: '一句话经历不知道怎么写成简历、反复删改、仍然不确定写得够不够好。'
-  },
-  {
-    icon: Frown,
-    title: '投了几十份没回音',
-    desc: '不知道简历到底卡在哪、缺了什么关键词、也没人帮你对照岗位诊断。'
-  },
-  {
-    icon: Clock,
-    title: '时间全耗在排版上',
-    desc: 'Word 调格式、对齐、换字体、真正该打磨的内容反而没精力顾。'
-  }
-] as const
-
-// 使用流程：输入 -> 处理 -> 得到结果（对应"买时间"链路里的体验环节）
-const STEPS = [
-  {
-    icon: ScanLine,
-    title: '输入或导入',
-    desc: '一句话描述经历、或上传已有 PDF / 文本简历一键解析为可编辑结构。'
-  },
-  {
-    icon: Wand2,
-    title: 'AI 协助打磨',
-    desc: '划词润色、按 JD 补缺口、多维评分给建议、对话式改到满意为止。'
-  },
-  {
-    icon: Download,
-    title: '导出投递',
-    desc: 'LaTeX 排版实时预览、一键导出干净无水印的 A4 PDF、直接投递。'
-  }
-] as const
-
-// FAQ：解释免费开放、格式、隐私与可靠性，承接页脚法务页
-const FAQ_ITEMS: { q: string; a: ReactNode }[] = [
-  {
-    q: '这个产品收费吗？',
-    a: '核心简历编辑、全部模板与 PDF 导出功能均免费使用，且不限制导出次数；AI 对话助手支持站内直接体验，也支持配置自有 API Key。'
-  },
-  {
-    q: '支持导入哪些简历格式？',
-    a: '支持 PDF 与纯文本简历，上传后会自动解析为可编辑的结构化内容。'
-  },
-  {
-    q: '我的简历数据安全吗？',
-    a: (
-      <>
-        我们仅在为你提供功能所必需的范围内处理简历数据，具体收集与使用方式见{' '}
-        <Link to="/privacy" className="text-blue-600 dark:text-blue-400 hover:underline">
-          隐私政策
-        </Link>
-        。
-      </>
-    )
-  },
-  {
-    q: 'AI 生成的内容可靠吗？',
-    a: (
-      <>
-        AI 生成的文本与建议仅供参考，可能存在不准确之处，请在采用前自行核对，详见{' '}
-        <Link to="/terms" className="text-blue-600 dark:text-blue-400 hover:underline">
-          服务条款
-        </Link>
-        。
-      </>
-    )
-  }
-]
-
-// 自然语言生成卡内的小型"命令条"预览（real component preview，非 fake screenshot）
-function CommandBar() {
-  const phrases = [
-    '一段在字节做推荐算法的实习，整理成简历条目',
-    '把大二做的课程设计包装成项目经历',
-    '把项目经历按 STAR 法则重写'
-  ]
-  const [idx, setIdx] = useState(0)
-  useEffect(() => {
-    const t = setInterval(() => setIdx((i) => (i + 1) % phrases.length), 3200)
-    return () => clearInterval(t)
-  }, [])
+/** 顶栏图标按钮 */
+function NavIconButton({
+  children,
+  label,
+  onClick,
+  className = '',
+}: {
+  children: ReactNode
+  label: string
+  onClick?: () => void
+  className?: string
+}) {
   return (
-    <div className="relative mt-4 border-2 fresh:border border-black fresh:border-slate-200 bg-white px-3.5 py-2.5 flex items-center gap-2.5">
-      <span className="inline-block h-2 w-2 bg-[#1a73e8] shrink-0" />
-      <div className="flex-1 min-w-0 relative h-5 overflow-hidden">
-        <AnimatePresence mode="wait">
-          <motion.span
-            key={idx}
-            initial={{ y: 12, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: -12, opacity: 0 }}
-            transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-            className="absolute inset-0 text-[13px] text-slate-700 truncate"
-          >
-            {phrases[idx]}
-          </motion.span>
-        </AnimatePresence>
+    <button
+      type="button"
+      onClick={onClick}
+      title={label}
+      aria-label={label}
+      className={`flex h-8 items-center justify-center gap-1.5 rounded-md px-2 text-ink-500 transition-colors hover:bg-paper-100 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${className}`}
+    >
+      {children}
+    </button>
+  )
+}
+
+/** 首屏右侧的 A4 纸：叠层纸张质感 + LaTeX 精排节选 + 红笔批改痕迹 */
+function ResumeSheet({ t }: { t: (k: DictKey) => string }) {
+  return (
+    <div className="relative mx-auto w-full max-w-[460px]">
+      {/* 柔和氛围背光：让白纸与画布产生真实层次感 */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -inset-6 rounded-3xl bg-[radial-gradient(circle_at_50%_40%,rgb(var(--ed-brand)/0.09),transparent_68%)]"
+      />
+      {/* 叠层底纸：轻微偏转营造桌面实体 A4 纸张堆叠感 */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 translate-x-2.5 translate-y-2.5 rotate-[1.2deg] rounded-2xl border border-hairline/90 bg-paper-100/90 shadow-elev-xs neo:rounded-none neo:border-black"
+      />
+      {/* 草稿皮肤：一道笔刷压过纸的右下角 */}
+      <BrushStroke className="pointer-events-none absolute -bottom-10 -right-16 hidden h-64 w-[28rem] -rotate-12 text-brand opacity-95 draft:block" />
+
+      <div className="relative overflow-hidden rounded-2xl border border-hairline bg-paper-50 px-7 py-7 shadow-[0_18px_45px_-20px_rgba(10,10,11,0.16),0_2px_6px_rgba(10,10,11,0.04)] sm:px-9 sm:py-8 neo:rounded-none neo:border-2 neo:border-black neo:shadow-[6px_6px_0px_0px_#000000]">
+        {/* 顶部纸张微标 */}
+        <div className="mb-5 flex items-center justify-between text-[10px] font-medium tracking-[0.08em] text-ink-400">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-1.5 w-1.5 rounded-full bg-brand" />
+            {t('sheet.footerLeft')}
+          </span>
+          <span className="rounded-full border border-hairline bg-paper-100 px-2 py-0.5 text-[10px] text-ink-500">
+            {t('sheet.footerRight')}
+          </span>
+        </div>
+
+        {/* 抬头 */}
+        <div className="border-b-[1.5px] border-ink pb-3.5">
+          <div className="flex items-baseline justify-between gap-2">
+            <div className="font-serif text-[26px] font-bold leading-tight tracking-tight text-ink">
+              {t('sheet.name')}
+            </div>
+            <span className="text-[11px] font-medium text-ink-500">{t('sheet.grade')}</span>
+          </div>
+          <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-ink-500">
+            <span className="font-medium text-ink-700">{t('sheet.role')}</span>
+            <span aria-hidden="true" className="text-ink-300">·</span>
+            <span>zhangsan@example.com</span>
+          </div>
+        </div>
+
+        {/* 工作经历 */}
+        <div className="mt-5">
+          <div className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-ink-500">
+            {t('sheet.work')}
+          </div>
+          <div className="mt-2.5 flex items-baseline justify-between gap-2 text-[12.5px]">
+            <span className="font-semibold text-ink">{t('sheet.company')}</span>
+            <span className="shrink-0 font-mono text-[11px] tabular-nums text-ink-400">2025.06 — 2025.09</span>
+          </div>
+
+          {/* 对比批改区：红笔划掉原句 + 柔和亮显改写句 */}
+          <div className="mt-2.5 space-y-2 rounded-xl border border-hairline/80 bg-paper-100/65 p-3">
+            <p className="pen-strike text-[12px] leading-relaxed">
+              {t('sheet.before')}
+            </p>
+            <p className="border-l-2 border-brand pl-2.5 text-[12.5px] font-medium leading-relaxed text-ink">
+              {t('sheet.after')}
+            </p>
+            <p className="pen-note flex items-center gap-1.5 pt-0.5 text-[11px] font-medium leading-snug">
+              <span aria-hidden="true">↑</span>
+              <span>{t('sheet.note')}</span>
+            </p>
+          </div>
+        </div>
+
+        {/* 项目经历 */}
+        <div className="mt-5">
+          <div className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-ink-500">
+            {t('sheet.project')}
+          </div>
+          <div className="mt-2 flex items-baseline justify-between gap-2 text-[12.5px]">
+            <span className="font-semibold text-ink">{t('sheet.projName')}</span>
+            <span className="shrink-0 font-mono text-[11px] tabular-nums text-ink-400">2025.02 — 2025.05</span>
+          </div>
+          <p className="mt-1.5 text-[12.5px] leading-relaxed text-ink-700">
+            {t('sheet.projDesc')}
+          </p>
+        </div>
+
+        {/* 专业技能：补足真实 A4 简历的视觉完整度 */}
+        <div className="mt-5 border-t border-hairline pt-4">
+          <div className="text-[10.5px] font-bold uppercase tracking-[0.12em] text-ink-500">
+            {t('sheet.skills')}
+          </div>
+          <p className="mt-1.5 text-[12px] leading-relaxed text-ink-700">
+            {t('sheet.skillsVal')}
+          </p>
+        </div>
       </div>
-      <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-mono fresh:font-sans text-slate-500 border border-black fresh:border-slate-200 px-1.5 py-0.5 shrink-0">
-        <CornerDownLeft className="w-3 h-3" />
-        回车
-      </span>
     </div>
   )
 }
 
-// PDF 导出卡内的迷你简历预览条（结构化 hairline 简历骨架，非 div fake screenshot）
-function PdfPreview() {
+/** 「改」的示例卡片：原句 → 改后，红笔批注，三列并排对比 */
+function RewriteExample({
+  index,
+  kind,
+  before,
+  after,
+  note,
+  beforeTag,
+  afterTag,
+}: {
+  index: number
+  kind: string
+  before: string
+  after: string
+  note: string
+  beforeTag: string
+  afterTag: string
+}) {
   return (
-    <div className="mt-5 border-2 fresh:border border-black fresh:border-slate-200 bg-white p-4">
-      <div className="grid grid-cols-12 gap-x-4 gap-y-3 text-slate-700">
-        <div className="col-span-12 flex items-end justify-between border-b border-black fresh:border-slate-200 pb-3">
-          <div>
-            <div className="h-3 w-28 bg-black" />
-            <div className="mt-1.5 h-2 w-20 bg-slate-400" />
+    <article className="flex h-full flex-col rounded-2xl border border-hairline bg-paper-50 p-6 shadow-elev-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-paper-300 hover:shadow-elev-md neo:rounded-none neo:border-2 neo:border-black neo:shadow-[4px_4px_0px_0px_#000000]">
+      <div className="flex items-center justify-between gap-2">
+        <span className="inline-flex items-center gap-2 text-xs font-semibold text-ink">
+          <span className="font-mono text-[11px] text-brand">0{index + 1}</span>
+          <span>{kind}</span>
+        </span>
+      </div>
+
+      <div className="mt-5 space-y-3 flex-1">
+        <div className="rounded-xl bg-paper-100/80 px-3.5 py-3">
+          <div className="mb-1 text-[10px] font-medium uppercase tracking-wider text-ink-400">
+            {beforeTag}
           </div>
-          <div className="flex items-center gap-1.5 text-[10px] font-mono fresh:font-sans text-slate-500">
-            <span className="inline-block h-1.5 w-1.5 bg-[#1a73e8]" />
-            A4 · 1 页
-          </div>
+          <p className="pen-strike text-[13.5px] leading-relaxed">{before}</p>
         </div>
-        <div className="col-span-12 mt-1">
-          <div className="h-1.5 w-12 bg-[#1a73e8] mb-2" />
-          <div className="space-y-1.5">
-            <div className="h-1.5 w-full bg-slate-300" />
-            <div className="h-1.5 w-[92%] bg-slate-300" />
-            <div className="h-1.5 w-[78%] bg-slate-300" />
+
+        <div className="rounded-xl border border-brand/20 bg-brand-soft/40 px-3.5 py-3">
+          <div className="mb-1 text-[10px] font-semibold uppercase tracking-wider text-brand-deep">
+            {afterTag}
           </div>
-        </div>
-        <div className="col-span-7">
-          <div className="h-1.5 w-16 bg-[#1a73e8] mb-2" />
-          <div className="space-y-1.5">
-            <div className="h-1.5 w-[88%] bg-slate-300" />
-            <div className="h-1.5 w-[70%] bg-slate-300" />
-          </div>
-        </div>
-        <div className="col-span-5">
-          <div className="h-1.5 w-12 bg-[#1a73e8] mb-2" />
-          <div className="flex flex-wrap gap-1">
-            <span className="h-3 w-10 bg-slate-300" />
-            <span className="h-3 w-14 bg-slate-300" />
-            <span className="h-3 w-8 bg-slate-300" />
-            <span className="h-3 w-12 bg-slate-300" />
-          </div>
+          <p className="text-[14px] font-medium leading-relaxed text-ink">{after}</p>
         </div>
       </div>
-    </div>
+
+      <p className="pen-note mt-4 flex items-start gap-1.5 border-t border-hairline pt-3.5 text-xs leading-snug">
+        <span aria-hidden="true" className="mt-px">↑</span>
+        <span>{note}</span>
+      </p>
+    </article>
   )
 }
 
 export default function LandingPage() {
   const navigate = useNavigate()
+  const { t, locale } = useLocale()
+  const imgSuffix = locale === 'en' ? '-en' : ''
   const { isAuthenticated, user, logout, openModal } = useAuth()
   const { isDark, setTheme } = useTheme()
   const { agentEnabled, authEnabled } = useRuntimeFeatures()
@@ -279,6 +246,7 @@ export default function LandingPage() {
   const [openFaq, setOpenFaq] = useState<number | null>(0)
   const [heroInput, setHeroInput] = useState('')
   const [heroImages, setHeroImages] = useState<File[]>([])
+  const [previewExample, setPreviewExample] = useState<{ src: string; title: string; sub: string } | null>(null)
   const logoutMenuRef = useRef<HTMLDivElement>(null)
   const wechatMenuRef = useRef<HTMLDivElement>(null)
 
@@ -319,7 +287,7 @@ export default function LandingPage() {
   }
 
   // 粘贴截图：从剪贴板取图片文件，挂到 hero（最多 2 张），阻止默认的图片/文件名文本粘贴
-  const handleHeroPaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+  const handleHeroPaste = (e: React.ClipboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const files = Array.from(e.clipboardData?.items || [])
       .filter((it) => it.kind === 'file' && it.type.startsWith('image/'))
       .map((it) => it.getAsFile())
@@ -361,205 +329,258 @@ export default function LandingPage() {
     }
   }, [showLogoutMenu, showWechatCard])
 
-  // 进入视口时的轻量上浮（尊重 prefers-reduced-motion）
-  const reveal = {
-    initial: reduceMotion ? false : { opacity: 0, y: 24 },
-    whileInView: { opacity: 1, y: 0 },
-    viewport: { once: true, amount: 0.3 },
-    transition: { duration: 0.6, ease: [0.16, 1, 0.3, 1] as const }
-  }
+  // 文案随语言变化，用 useMemo 避免每次渲染重建
+  const heroChips = useMemo(
+    () => [
+      { label: t('landing.chipFreshman'), action: 'text' as const },
+      { label: t('landing.chipJd'), action: 'jd' as const },
+      { label: t('landing.chipQuantify'), action: 'text' as const },
+    ],
+    [t],
+  )
+  const rewrites = useMemo(
+    () =>
+      (['1', '2', '3'] as const).map((n) => ({
+        kind: t(`rewrite.kind${n}` as DictKey),
+        before: t(`rewrite.before${n}` as DictKey),
+        after: t(`rewrite.after${n}` as DictKey),
+        note: t(`rewrite.note${n}` as DictKey),
+      })),
+    [t],
+  )
+  const outputSpec = useMemo(
+    () =>
+      (['engine', 'tpl', 'export', 'price'] as const).map((k) => ({
+        label: t(`output.${k}.label` as DictKey),
+        value: t(`output.${k}.value` as DictKey),
+        hint: t(`output.${k}.hint` as DictKey),
+      })),
+    [t],
+  )
+  const faqItems: { q: string; a: ReactNode }[] = useMemo(
+    () => [
+      {
+        q: t('faq.q1'),
+        a: (
+          <div className="space-y-3">
+            <div className="flex flex-wrap gap-2">
+              {(['faq.a1Pill1', 'faq.a1Pill2', 'faq.a1Pill3', 'faq.a1Pill4', 'faq.a1Pill5'] as const).map((k) => (
+                <span
+                  key={k}
+                  className="inline-flex items-center rounded-full border border-hairline bg-paper-100/90 px-3 py-1 text-xs font-medium text-ink-700"
+                >
+                  {t(k)}
+                </span>
+              ))}
+            </div>
+            <p className="whitespace-pre-wrap">{t('faq.a1')}</p>
+          </div>
+        ),
+      },
+      { q: t('faq.q2'), a: t('faq.a2') },
+      {
+        q: t('faq.q3'),
+        a: (
+          <>
+            {t('faq.a3')}{' '}
+            <Link to="/privacy" className="text-brand-deep underline underline-offset-2">
+              {t('faq.q3link')}
+            </Link>
+            .
+          </>
+        ),
+      },
+      {
+        q: t('faq.q4'),
+        a: (
+          <>
+            {t('faq.a4')}{' '}
+            <Link to="/terms" className="text-brand-deep underline underline-offset-2">
+              {t('faq.q4link')}
+            </Link>
+            .
+          </>
+        ),
+      },
+    ],
+    [t],
+  )
+
+  // 只给首屏标题用一次入场，其余章节不做统一淡入（避免 M1「所有元素同一套淡入」）
+  const heroIn = reduceMotion
+    ? {}
+    : {
+        initial: { opacity: 0, y: 10 },
+        animate: { opacity: 1, y: 0 },
+        transition: { duration: 0.5, ease: [0.16, 1, 0.3, 1] as const },
+      }
 
   return (
-    <div className="min-h-screen bg-[#F6F3EC] fresh:bg-slate-50 bg-[linear-gradient(rgba(10,10,10,0.05)_1px,transparent_1px),linear-gradient(90deg,rgba(10,10,10,0.05)_1px,transparent_1px)] fresh:bg-none bg-[size:32px_32px] text-slate-900 font-hero antialiased selection:bg-[#D7E7FF] selection:text-[#0a0a0a]">
-      {/* 顶部导航 - neo-brutalist 风格 */}
-      <nav className={`fixed top-0 left-0 right-0 z-50 bg-[#F6F3EC] fresh:bg-slate-50 border-b-[1.5px] fresh:border-b border-black fresh:border-slate-200 transition-all duration-300`}>
-        <div className="max-w-7xl mx-auto px-6 flex items-center justify-between h-14">
-          <div className="flex items-center gap-2.5 cursor-pointer group shrink-0 min-w-0" onClick={() => navigate('/')}>
-            <div className="w-9 h-9 bg-[#4285F4] flex items-center justify-center border border-black fresh:border-slate-200 shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm group-hover:translate-x-[1px] group-hover:translate-y-[1px] group-hover:shadow-none transition-all shrink-0">
-              <span className="text-white font-mono fresh:font-sans font-black text-sm italic">CV</span>
-            </div>
-            <span className="text-black font-mono fresh:font-sans font-bold text-base uppercase fresh:normal-case tracking-wide fresh:tracking-normal">CocoCV</span>
-            <BetaBadge className="-ml-1 translate-y-[-6px]" />
-          </div>
+    <div className="ed-canvas min-h-screen font-hero text-ink antialiased selection:bg-brand-soft selection:text-ink">
+      <BrushFilter />
+      {/* 顶部导航 */}
+      <nav className="fixed left-0 right-0 top-0 z-50 border-b border-hairline/70 bg-paper/90 backdrop-blur-md">
+        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-6">
+          <button
+            type="button"
+            className="group flex min-w-0 shrink-0 cursor-pointer items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            onClick={() => navigate('/')}
+          >
+            <BrandLogo size="md" />
+          </button>
 
-          <div className="flex items-center gap-2">
-            {/* 次要工具统一收进一个容器，避免每个入口都像主按钮。 */}
-            <div className="flex h-10 items-center gap-0.5 border-2 fresh:border border-black fresh:border-slate-200 bg-white p-0.5 shadow-[2px_2px_0px_0px_#000000] fresh:rounded-lg fresh:shadow-sm">
-              <a
-                href={REPO_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="hidden h-8 items-center gap-1.5 bg-black px-2 text-white transition-colors hover:bg-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4285F4] fresh:rounded-md md:flex"
-                title="在 GitHub 查看项目"
-                aria-label={githubStars === null ? '在 GitHub 查看项目' : `在 GitHub 查看项目，${githubStars.toLocaleString()} 个 Star`}
-              >
-                <Github className="h-4 w-4 shrink-0" />
-                {githubStars !== null && (
-                  <span className="tabular-nums text-xs font-mono fresh:font-sans font-semibold tracking-tight">{githubStars.toLocaleString()}</span>
-                )}
-              </a>
-              {canUseDarkMode && (
-                <button
-                  type="button"
-                  onClick={() => setTheme(isDark ? 'light' : 'dark')}
-                  className="flex h-8 items-center justify-center gap-1.5 px-2 text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4285F4] fresh:rounded-md"
-                  title={isDark ? '切换到浅色模式' : '切换到深色模式'}
-                  aria-label={isDark ? '切换到浅色模式' : '切换到深色模式'}
-                >
-                  {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-                  <span className="hidden text-xs font-medium lg:inline">{isDark ? '浅色' : '深色'}</span>
-                </button>
+          <div className="flex items-center gap-1">
+            <a
+              href={REPO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hidden h-8 items-center gap-1.5 rounded-md px-2 text-ink-500 transition-colors hover:bg-paper-100 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand md:flex"
+              title={t('nav.githubTitle')}
+              aria-label={githubStars === null ? t('nav.githubTitle') : t('nav.githubStars', { n: githubStars.toLocaleString() })}
+            >
+              <Github className="h-4 w-4 shrink-0" />
+              {githubStars !== null && (
+                <span className="text-xs font-medium tabular-nums">
+                  {githubStars.toLocaleString()}
+                </span>
               )}
-              <div className="relative hidden md:block" ref={wechatMenuRef}>
-                <button
-                  type="button"
-                  onClick={() => setShowWechatCard((prev) => !prev)}
-                  className="flex h-8 items-center justify-center gap-1.5 px-2 text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4285F4] fresh:rounded-md"
-                  title="联系我"
-                  aria-label="联系我"
-                >
-                  <WechatIcon className="h-4 w-4 shrink-0 text-[#07C160]" />
-                  <span className="hidden text-xs font-medium lg:inline">联系</span>
-                </button>
-                <AnimatePresence>
-                  {showWechatCard && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 8 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: 8 }}
-                      transition={{ duration: 0.15 }}
-                      className="absolute right-0 top-full z-50 mt-2 w-[220px] border-2 fresh:border border-black fresh:border-slate-200 bg-white shadow-[4px_4px_0px_0px_#000000] fresh:shadow-md"
-                    >
-                      <div className="p-4 border-b-2 border-black fresh:border-slate-200">
-                        <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <div className="text-sm font-bold">联系我</div>
-                            <div className="mt-1 text-xs text-slate-500">微信扫码、直接沟通</div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => setShowWechatCard(false)}
-                            className="rounded p-1 text-slate-400 hover:bg-slate-100 transition-colors"
-                            aria-label="关闭联系卡片"
-                          >
-                            <X className="h-4 w-4" />
-                          </button>
+            </a>
+            {canUseDarkMode && (
+              <NavIconButton
+                label={isDark ? t('nav.toLight') : t('nav.toDark')}
+                onClick={() => setTheme(isDark ? 'light' : 'dark')}
+              >
+                {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+                <span className="hidden text-xs font-medium lg:inline">{isDark ? t('nav.lightMode') : t('nav.darkMode')}</span>
+              </NavIconButton>
+            )}
+            <div className="relative hidden md:block" ref={wechatMenuRef}>
+              <NavIconButton label={t('nav.contactTitle')} onClick={() => setShowWechatCard((prev) => !prev)}>
+                <WechatIcon className="h-4 w-4 shrink-0 text-[#07C160]" />
+                <span className="hidden text-xs font-medium lg:inline">{t('nav.contact')}</span>
+              </NavIconButton>
+              <AnimatePresence>
+                {showWechatCard && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: 6 }}
+                    transition={{ duration: 0.14 }}
+                    className="absolute right-0 top-full z-50 mt-2 w-[220px] overflow-hidden rounded-lg border border-hairline bg-paper-50 shadow-elev-lg"
+                  >
+                    <div className="border-b border-hairline p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <div className="text-sm font-semibold text-ink">{t('nav.contactTitle')}</div>
+                          <div className="mt-1 text-xs text-ink-500">{t('nav.contactDesc')}</div>
                         </div>
+                        <button
+                          type="button"
+                          onClick={() => setShowWechatCard(false)}
+                          className="rounded p-1 text-ink-400 transition-colors hover:bg-paper-100 hover:text-ink"
+                          aria-label={t('common.close')}
+                        >
+                          <X className="h-4 w-4" />
+                        </button>
                       </div>
-                      <div className="p-4">
-                        <img
-                          src="/contact-wechat-qr.jpg"
-                          alt="微信二维码"
-                          className="w-full object-cover"
-                        />
-                        <div className="mt-3 text-center text-[11px] text-slate-400">
-                          扫码后备注：简历站
-                        </div>
+                    </div>
+                    <div className="p-4">
+                      <img
+                        src="/contact-wechat-qr.jpg"
+                        alt="WeChat QR"
+                        className="w-full rounded object-cover"
+                      />
+                      <div className="mt-3 text-center text-[11px] text-ink-400">
+                        {t('nav.contactNote')}
                       </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-              {/* 界面皮肤:点击弹出选择框(Landing 与 Workspace 共用同一 localStorage + <html> data-skin) */}
-              <button
-                type="button"
-                onClick={() => setShowSkinPicker(true)}
-                className="flex h-8 items-center justify-center gap-1.5 px-2 text-slate-700 transition-colors hover:bg-[#D7E7FF] hover:text-[#1a73e8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4285F4] fresh:rounded-md"
-                title="选择界面皮肤"
-                aria-label="界面皮肤"
-              >
-                <Palette className="h-4 w-4 shrink-0" />
-                <span className="hidden text-xs font-medium lg:inline">皮肤</span>
-              </button>
-              <SkinPickerModal
-                open={showSkinPicker}
-                onPicked={() => setShowSkinPicker(false)}
-                onClose={() => setShowSkinPicker(false)}
-              />
-              <button
-                type="button"
-                onClick={() => navigate('/templates')}
-                className="hidden h-8 items-center justify-center gap-1.5 px-2 text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4285F4] fresh:rounded-md md:flex"
-                title="浏览 21 套免费简历模板"
-                aria-label="浏览模板广场"
-              >
-                <LayoutGrid className="w-4 h-4 shrink-0" />
-                <span className="hidden text-xs font-medium lg:inline">模板</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate('/changelog')}
-                className="hidden h-8 items-center justify-center gap-1.5 px-2 text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4285F4] fresh:rounded-md md:flex"
-                title="查看更新日志"
-                aria-label="查看更新日志"
-              >
-                <Clock className="w-4 h-4 shrink-0" />
-                <span className="hidden text-xs font-medium lg:inline">更新</span>
-              </button>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
             </div>
+            {/* 界面皮肤:点击弹出选择框(Landing 与 Workspace 共用同一 localStorage + <html> data-skin) */}
+            <NavIconButton label={t('nav.skinTitle')} onClick={() => setShowSkinPicker(true)}>
+              <Palette className="h-4 w-4 shrink-0" />
+              <span className="hidden text-xs font-medium lg:inline">{t('nav.skin')}</span>
+            </NavIconButton>
+            <SkinPickerModal
+              open={showSkinPicker}
+              onPicked={() => setShowSkinPicker(false)}
+              onClose={() => setShowSkinPicker(false)}
+            />
+            <NavIconButton
+              label={t('nav.templatesTitle')}
+              onClick={() => navigate('/templates')}
+              className="hidden md:flex"
+            >
+              <LayoutGrid className="h-4 w-4 shrink-0" />
+              <span className="hidden text-xs font-medium lg:inline">{t('nav.templates')}</span>
+            </NavIconButton>
+            <NavIconButton
+              label={t('nav.changelogTitle')}
+              onClick={() => navigate('/changelog')}
+              className="hidden md:flex"
+            >
+              <Clock className="h-4 w-4 shrink-0" />
+              <span className="hidden text-xs font-medium lg:inline">{t('nav.changelog')}</span>
+            </NavIconButton>
+
+            <LanguageToggle className="hidden sm:flex" />
+
+            <span className="mx-1.5 hidden h-4 w-px bg-hairline sm:block" />
+
             {agentEnabled && (
               <button
                 type="button"
                 onClick={handleOpenAgent}
-                className="hidden h-10 items-center gap-2 border-2 fresh:border border-black fresh:border-slate-200 bg-white px-3 text-sm font-bold text-slate-800 shadow-[2px_2px_0px_0px_#000000] transition-colors hover:bg-[#D7E7FF] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4285F4] fresh:rounded-lg fresh:font-sans fresh:shadow-sm md:flex"
+                className="hidden h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-ink-700 transition-colors hover:bg-paper-100 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand md:flex"
               >
-                <Bot className="h-4 w-4 shrink-0 text-[#4285F4]" />
-                <span>AI 助手</span>
+                <AiSparkIcon active className="h-[17px] w-[17px] text-brand" />
+                <span>{t('nav.agent')}</span>
               </button>
             )}
             <button
               type="button"
               onClick={() => navigate('/my-resumes')}
-              className="inline-flex h-10 items-center justify-center gap-2 border-2 fresh:border border-black fresh:border-[#356fd6] bg-[#4285F4] px-3 text-sm font-bold text-white shadow-[2px_2px_0px_0px_#000000] transition-colors hover:bg-[#3478e5] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4285F4] focus-visible:ring-offset-2 fresh:rounded-lg fresh:font-sans fresh:shadow-sm sm:px-4"
+              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full bg-brand px-4 text-xs font-medium text-white shadow-sm transition-colors hover:bg-brand-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 neo:rounded-none"
             >
-              <FileText className="h-4 w-4 shrink-0" />
-              我的简历
+              <MyResumesIcon active className="h-[15px] w-[15px]" />
+              {t('nav.myResumes')}
             </button>
           </div>
         </div>
       </nav>
 
-      {/* Hero 区域 */}
-      <section className="relative px-6 pb-14 pt-24 sm:pt-28">
-        <div className="max-w-4xl mx-auto text-center">
-          {/* 超大 serif 标题 + mono 标签 */}
-          <motion.div {...popIn} className="border-2 fresh:border border-black fresh:border-slate-200 bg-[#fffdf8] fresh:bg-white p-8 sm:p-10 shadow-[6px_6px_0px_0px_#000000] fresh:rounded-2xl fresh:shadow-[0_12px_32px_rgba(15,23,42,0.08)] dark:border-white dark:bg-slate-900 dark:shadow-[6px_6px_0px_0px_#ffffff]">
-            <div className="mb-5 inline-flex bg-[#D7E7FF] px-2 py-1 text-[10px] font-black uppercase fresh:rounded-full fresh:normal-case tracking-[0.06em] text-[#1a73e8]">
-              // AI RESUME PLATFORM
-            </div>
-            <motion.h1
-              {...popIn}
-              transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1], delay: 0.08 }}
-              className="text-4xl sm:text-5xl lg:text-6xl font-serif font-bold tracking-tight leading-[1.1] text-black dark:text-white"
-            >
-              帮你把经历<span className="text-[#4285F4]">聊成</span>一份好简历
-            </motion.h1>
-            <motion.p
-              {...popIn}
-              transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1], delay: 0.16 }}
-              className="mt-5 text-base sm:text-lg text-slate-600 dark:text-slate-400 leading-relaxed"
-            >
-              说一句你的经历、AI 陪你把它理成条理清晰、对得上岗位的简历。
-            </motion.p>
-          </motion.div>
+      {/* 首屏：参考 Clico / ToneBird 的居中工作室首屏——轻盈无压、一眼入戏 */}
+      <section className="relative overflow-hidden px-6 pb-20 pt-28 sm:pt-32 lg:pb-24 lg:pt-36">
+        <div className="relative mx-auto max-w-6xl">
+          <motion.div {...heroIn} className="mx-auto max-w-3xl text-center">
+            <h1 className="font-serif text-[2.45rem] font-normal leading-[1.14] tracking-[-0.03em] text-ink sm:text-[3.25rem] lg:text-[3.6rem]">
+              {t('landing.title1')}
+              {t('landing.title2') ? (
+                <>
+                  <br />
+                  {t('landing.title2')}
+                </>
+              ) : null}
+            </h1>
 
-          {agentEnabled ? (
-            <motion.div
-              {...popIn}
-              transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1], delay: 0.24 }}
-              className="mx-auto mt-5 max-w-3xl"
-            >
-              <form onSubmit={handleHeroSubmit} className="relative border-2 fresh:border border-black fresh:border-slate-200 bg-white shadow-[4px_4px_0px_0px_#000000] fresh:rounded-xl fresh:shadow-sm focus-within:shadow-[2px_2px_0px_0px_#000000] fresh:focus-within:border-blue-400 fresh:focus-within:shadow-[0_8px_24px_rgba(59,130,246,0.12)] focus-within:translate-x-[2px] fresh:focus-within:translate-x-0 focus-within:translate-y-[2px] fresh:focus-within:translate-y-0 transition-all dark:border-white dark:bg-slate-900 dark:shadow-[4px_4px_0px_0px_#ffffff] dark:focus-within:shadow-[2px_2px_0px_0px_#ffffff] dark:focus-within:translate-x-[2px] dark:focus-within:translate-y-[2px]">
+            <p className="mx-auto mt-4 max-w-2xl whitespace-pre-wrap text-[15px] leading-relaxed text-ink-500 sm:text-[16px]">
+              {t('landing.sub')}
+            </p>
+
+            {agentEnabled ? (
+              <div className="mx-auto mt-7 max-w-[640px]">
                 {heroImages.length > 0 && (
-                  <div className="flex flex-wrap gap-2 px-4 pt-4">
+                  <div className="mb-2.5 flex flex-wrap justify-center gap-2">
                     {heroImages.map((file, i) => (
-                      <div key={i} className="relative h-16 w-16 overflow-hidden border border-black fresh:border-slate-200 dark:border-white">
+                      <div key={i} className="relative h-14 w-14 overflow-hidden rounded-xl border border-hairline shadow-elev-xs">
                         <img src={URL.createObjectURL(file)} alt="粘贴的简历截图" className="h-full w-full object-cover" />
                         <button
                           type="button"
-                          aria-label="移除图片"
+                          aria-label={t('common.close')}
                           onClick={() => removeHeroImage(i)}
-                          className="absolute right-0.5 top-0.5 flex h-4 w-4 items-center justify-center border border-black fresh:border-slate-200 bg-white text-black hover:bg-red-500 hover:text-white dark:border-white dark:bg-slate-900 dark:text-white dark:hover:bg-red-500"
+                          className="absolute right-0.5 top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-ink text-paper transition-colors hover:bg-red-600"
                         >
                           <X className="h-2.5 w-2.5" />
                         </button>
@@ -567,244 +588,482 @@ export default function LandingPage() {
                     ))}
                   </div>
                 )}
-                <textarea
-                  value={heroInput}
-                  onChange={(e) => setHeroInput(e.target.value)}
-                  onPaste={handleHeroPaste}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                      e.preventDefault()
-                      startWithText(heroInput)
-                    }
-                  }}
-                  rows={3}
-                  placeholder="说说你做过什么，我来帮你写成简历（也可以直接粘贴简历截图）"
-                  className="w-full resize-none bg-transparent px-5 py-4 pr-16 text-base text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none"
-                />
-                <button
-                  type="submit"
-                  aria-label="开始"
-                  disabled={!heroInput.trim() && heroImages.length === 0}
-                  className="absolute right-3 bottom-3 h-11 w-11 flex items-center justify-center border-2 fresh:border border-black fresh:border-blue-500 bg-[#D7E7FF] fresh:bg-[#4285F4] text-black fresh:text-white hover:bg-[#bcdaff] fresh:hover:bg-[#3478e5] disabled:opacity-40 disabled:cursor-not-allowed transition-all fresh:rounded-lg active:translate-x-[1px] fresh:active:translate-x-0 active:translate-y-[1px] fresh:active:translate-y-0 active:shadow-none dark:border-white"
+
+                {/* Clico 风格居中药丸输入条 */}
+                <form
+                  onSubmit={handleHeroSubmit}
+                  className="flex items-center gap-2 rounded-full border border-hairline bg-paper-50 p-1.5 pl-2.5 shadow-[0_8px_30px_-14px_rgba(15,23,42,0.14),0_1px_3px_rgba(15,23,42,0.04)] transition-all focus-within:border-[#4454E8]/60 focus-within:ring-4 focus-within:ring-[#4454E8]/10 neo:rounded-none neo:border-2 neo:border-black neo:shadow-[4px_4px_0px_0px_#000000]"
                 >
-                  <ArrowUpRight className="w-5 h-5" strokeWidth={2.5} />
-                </button>
-              </form>
-
-              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-                {HERO_CHIPS.map((chip) => (
-                  <button
-                    key={chip}
-                    type="button"
-                    onClick={() => (chip === JD_OPTIMIZE_CHIP ? startJdOptimize() : startWithText(chip))}
-                    className="px-3.5 py-1.5 border-2 fresh:border border-black fresh:border-slate-200 bg-white text-xs font-mono fresh:font-sans text-slate-700 hover:bg-slate-100 active:translate-x-[1px] fresh:active:translate-x-0 active:translate-y-[1px] fresh:active:translate-y-0 active:shadow-none transition-all shadow-[2px_2px_0px_0px_#000000] fresh:rounded-full fresh:shadow-none dark:border-white dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:shadow-[2px_2px_0px_0px_#ffffff]"
-                  >
-                    {chip}
-                  </button>
-                ))}
-              </div>
-
-              <div className="mt-6">
-                <div className="mb-3 flex items-center justify-center gap-3">
-                  <span className="h-px w-8 bg-slate-300 dark:bg-slate-600" />
-                  <span className="text-xs font-mono fresh:font-sans font-bold tracking-wide fresh:tracking-normal text-slate-400 dark:text-slate-500">
-                    已有简历？也可以直接开始
-                  </span>
-                  <span className="h-px w-8 bg-slate-300 dark:bg-slate-600" />
-                </div>
-                <div className="flex flex-wrap items-center justify-center gap-3">
                   <button
                     type="button"
                     onClick={() => navigate('/create-new')}
-                    className="inline-flex h-12 min-w-36 items-center justify-center gap-2 px-5 border-2 fresh:border border-black fresh:border-slate-200 bg-white text-slate-900 font-bold text-sm hover:bg-[#D7E7FF] active:translate-x-[2px] fresh:active:translate-x-0 active:translate-y-[2px] fresh:active:translate-y-0 active:shadow-none transition-all shadow-[4px_4px_0px_0px_#000000] fresh:rounded-lg fresh:shadow-sm dark:border-white dark:bg-slate-900 dark:text-white dark:hover:bg-slate-800 dark:shadow-[4px_4px_0px_0px_#ffffff]"
+                    title={t('landing.importExisting')}
+                    aria-label={t('landing.importExisting')}
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-400 transition-colors hover:bg-paper-100 hover:text-ink"
                   >
-                    <Upload className="w-5 h-5" strokeWidth={2.5} />
-                    直接导入
+                    <Plus className="h-4 w-4" strokeWidth={2} />
+                  </button>
+                  <input
+                    type="text"
+                    value={heroInput}
+                    onChange={(e) => setHeroInput(e.target.value)}
+                    onPaste={handleHeroPaste}
+                    placeholder={t('landing.placeholder')}
+                    className="h-10 min-w-0 flex-1 bg-transparent px-1 text-[15px] text-ink placeholder:text-ink-400 focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    aria-label={t('landing.start')}
+                    disabled={!heroInput.trim() && heroImages.length === 0}
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#4454E8] text-white shadow-sm transition-all hover:bg-[#3544D6] disabled:cursor-not-allowed disabled:opacity-40 neo:rounded-none"
+                  >
+                    <ArrowUp className="h-4 w-4" strokeWidth={2.25} />
+                  </button>
+                </form>
+
+                {/* 横向轻盈能力快捷条（单行居中不折行） */}
+                <div className="mt-5 -mx-20 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-[13px] text-ink-500 sm:flex-nowrap sm:gap-x-4">
+                  <button
+                    type="button"
+                    onClick={() => startWithText(heroChips[0]?.label || t('landing.chipFreshman'))}
+                    className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-1 transition-colors hover:bg-paper-100 hover:text-ink"
+                  >
+                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-ink-400" />
+                    <span>{t('landing.stripBuild')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/create-new')}
+                    className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-1 transition-colors hover:bg-paper-100 hover:text-ink"
+                  >
+                    <Upload className="h-3.5 w-3.5 shrink-0 text-ink-400" />
+                    <span>{t('landing.stripImport')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={startJdOptimize}
+                    className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-1 transition-colors hover:bg-paper-100 hover:text-ink"
+                  >
+                    <Target className="h-3.5 w-3.5 shrink-0 text-ink-400" />
+                    <span>{t('landing.stripJd')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => startWithText(t('landing.chipQuantify'))}
+                    className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-1 transition-colors hover:bg-paper-100 hover:text-ink"
+                  >
+                    <Wand2 className="h-3.5 w-3.5 shrink-0 text-ink-400" />
+                    <span>{t('landing.stripQuantify')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/templates')}
+                    className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-1 transition-colors hover:bg-paper-100 hover:text-ink"
+                  >
+                    <LayoutGrid className="h-3.5 w-3.5 shrink-0 text-ink-400" />
+                    <span>{t('landing.stripTemplates')}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => navigate('/my-resumes')}
-                    className="inline-flex h-12 min-w-36 items-center justify-center gap-2 px-5 border-2 fresh:border border-black fresh:border-slate-200 bg-white text-slate-900 font-bold text-sm hover:bg-[#D7E7FF] active:translate-x-[2px] fresh:active:translate-x-0 active:translate-y-[2px] fresh:active:translate-y-0 active:shadow-none transition-all shadow-[4px_4px_0px_0px_#000000] fresh:rounded-lg fresh:shadow-sm dark:border-white dark:bg-slate-900 dark:text-white dark:hover:bg-slate-800 dark:shadow-[4px_4px_0px_0px_#ffffff]"
+                    className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-1 transition-colors hover:bg-paper-100 hover:text-ink"
                   >
-                    <FileText className="w-5 h-5" strokeWidth={2.5} />
-                    选择已有简历
+                    <FileText className="h-3.5 w-3.5 shrink-0 text-ink-400" />
+                    <span>{t('landing.stripLatex')}</span>
                   </button>
                 </div>
               </div>
-            </motion.div>
-          ) : (
-            <motion.div
-              {...popIn}
-              transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1], delay: 0.24 }}
-              className="mt-9 flex items-center justify-center"
+            ) : (
+              <div className="mt-8 flex justify-center">
+                <button
+                  onClick={() => navigate('/create-new')}
+                  className="inline-flex h-11 items-center rounded-full bg-[#4454E8] px-7 text-sm font-medium text-white transition-colors hover:bg-[#3544D6]"
+                >
+                  {t('landing.startCreate')}
+                </button>
+              </div>
+            )}
+          </motion.div>
+
+          {/* 真实 XeLaTeX 高清一页纸实拍陈列台（随中英文切换对应实拍图 + 灵动漂浮与手绘引导细节） */}
+          <div className="relative mt-14 pt-6">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -inset-x-8 bottom-0 top-12 bg-[conic-gradient(rgb(var(--ed-ink)/0.028)_90deg,transparent_90deg_180deg,rgb(var(--ed-ink)/0.028)_180deg_270deg,transparent_270deg)] [background-size:28px_28px] [mask-image:radial-gradient(ellipse_82%_78%_at_50%_60%,black,transparent_88%)]"
+            />
+
+            {/* Clico 风格轻盈手绘弧线箭头：从左上轻指向中央精选简历 */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 110 56"
+              fill="none"
+              className="pointer-events-none absolute -top-2 left-[26%] z-20 hidden h-11 w-24 text-[#4454E8]/75 lg:block"
             >
-              <button
-                onClick={() => navigate('/create-new')}
-                className="px-7 py-3.5 border-2 fresh:border border-black fresh:border-slate-200 bg-[#D7E7FF] text-black font-bold text-base hover:bg-[#bcdaff] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all shadow-[4px_4px_0px_0px_#000000] fresh:shadow-md"
-              >
-                开始创建
-                <ChevronRight className="inline w-5 h-5 ml-2" strokeWidth={2.5} />
-              </button>
-            </motion.div>
-          )}
+              <motion.path
+                d="M6 12C34 4 68 8 98 34"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeDasharray="3 4"
+                initial={reduceMotion ? false : { pathLength: 0, opacity: 0 }}
+                animate={{ pathLength: 1, opacity: 1 }}
+                transition={{ duration: 0.9, delay: 0.25, ease: 'easeOut' }}
+              />
+              <motion.path
+                d="M90 36L100 35L97 25"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                initial={reduceMotion ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.3, delay: 0.9 }}
+              />
+            </svg>
 
-          <motion.a
-            {...popIn}
-            transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1], delay: 0.32 }}
-            href={REPO_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="mt-4 inline-flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400 hover:text-[#1a73e8] dark:hover:text-[#4285F4] transition-colors"
-          >
-            <Star className="w-4 h-4" />
-            觉得有用、欢迎在 GitHub 点个 Star
-          </motion.a>
-        </div>
-      </section>
-
-      {/* 痛点区 */}
-      <section className="px-6 pt-12 pb-16 bg-[#EFE9F8] border-y-[1.5px] border-black fresh:border-slate-200">
-        <div className="max-w-5xl mx-auto">
-          <motion.div {...reveal} className="max-w-2xl mb-10">
-            <div className="mb-3 inline-flex bg-[#D7E7FF] px-2 py-1 text-[10px] font-black uppercase fresh:normal-case tracking-[0.06em] text-[#1a73e8]">
-              // PAIN POINTS
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-serif font-bold tracking-tight text-black dark:text-white">
-              写简历的累・你应该最懂
-            </h2>
-            <p className="mt-3 text-base text-slate-600 dark:text-slate-400 leading-relaxed">
-              不是你不会写，是没人陪你把零散经历理清楚、对着岗位改到位。
-            </p>
-          </motion.div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-0">
-            {PAIN_POINTS.map((pain, i) => {
-              const Icon = pain.icon
-              return (
+            <div className="relative mx-auto grid max-w-6xl items-end gap-6 md:grid-cols-3 lg:gap-7">
+              {([
+                {
+                  src: `/examples/latex-example-backend${imgSuffix}.png`,
+                  title: t('landing.ex1Title'),
+                  sub: t('landing.ex1Sub'),
+                  featured: false,
+                  baseRotate: -2.2,
+                  floatY: [0, -5, 0],
+                  floatDuration: 5.4,
+                  delay: 0.08,
+                },
+                {
+                  src: `/examples/latex-example-ai-agent${imgSuffix}.png`,
+                  title: t('landing.ex2Title'),
+                  sub: t('landing.ex2Sub'),
+                  featured: true,
+                  baseRotate: 0,
+                  floatY: [0, -7, 0],
+                  floatDuration: 4.8,
+                  delay: 0,
+                },
+                {
+                  src: `/examples/latex-example-frontend${imgSuffix}.png`,
+                  title: t('landing.ex3Title'),
+                  sub: t('landing.ex3Sub'),
+                  featured: false,
+                  baseRotate: 2.2,
+                  floatY: [0, -5, 0],
+                  floatDuration: 5.8,
+                  delay: 0.16,
+                },
+              ]).map((ex) => (
                 <motion.div
-                  key={pain.title}
-                  initial={reduceMotion ? false : { opacity: 0, y: 24 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.3 }}
-                  transition={{ duration: 0.55, delay: i * 0.08, ease: [0.16, 1, 0.3, 1] }}
-                  className="border border-black fresh:border-slate-200 bg-white p-6 dark:border-white dark:bg-slate-900"
+                  key={ex.src}
+                  initial={reduceMotion ? false : { opacity: 0, y: 20, rotate: ex.baseRotate }}
+                  animate={
+                    reduceMotion
+                      ? { opacity: 1, y: ex.featured ? 0 : 12, rotate: ex.baseRotate }
+                      : {
+                          opacity: 1,
+                          y: ex.featured ? ex.floatY : ex.floatY.map((v) => v + 14),
+                          rotate: ex.baseRotate,
+                        }
+                  }
+                  transition={
+                    reduceMotion
+                      ? { duration: 0.2 }
+                      : {
+                          opacity: { duration: 0.55, delay: ex.delay },
+                          y: {
+                            duration: ex.floatDuration,
+                            repeat: Infinity,
+                            ease: 'easeInOut',
+                            delay: ex.delay,
+                          },
+                        }
+                  }
+                  whileHover={reduceMotion ? undefined : { y: ex.featured ? -10 : 2, rotate: 0, scale: 1.015 }}
+                  className={`relative ${ex.featured ? 'z-10' : ''}`}
                 >
-                  <div className="flex items-center justify-center w-10 h-10 border-2 fresh:border border-black fresh:border-slate-200 bg-slate-100 mb-4 dark:border-white dark:bg-slate-800">
-                    <Icon className="w-5 h-5 text-slate-600 dark:text-slate-300" />
-                  </div>
-                  <h3 className="text-base font-bold text-black dark:text-white">{pain.title}</h3>
-                  <p className="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed">{pain.desc}</p>
-                </motion.div>
-              )
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* 能力区域 - bento 网格 */}
-      <section className="px-6 pt-16 pb-16 bg-[#EAF8E0] border-y-[1.5px] border-black fresh:border-slate-200">
-        <div className="max-w-5xl mx-auto">
-          <motion.div {...reveal} className="max-w-2xl mb-10">
-            <div className="mb-3 inline-flex bg-[#D7E7FF] px-2 py-1 text-[10px] font-black uppercase fresh:normal-case tracking-[0.06em] text-[#1a73e8]">
-              // CAPABILITIES
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-serif font-bold tracking-tight text-black dark:text-white">
-              一份简历・从写到投・都帮你想到了
-            </h2>
-            <p className="mt-3 text-base text-slate-600 dark:text-slate-400 leading-relaxed">
-              围绕简历制作的全流程能力，每一步都由 AI 协助。
-            </p>
-          </motion.div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-6 gap-0">
-            {CAPABILITIES.map((cap, i) => {
-              const Icon = cap.icon
-              const isHero = cap.variant === 'command' || cap.variant === 'pdf'
-              return (
-                <motion.div
-                  key={cap.title}
-                  initial={reduceMotion ? false : { opacity: 0, y: 24 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.3 }}
-                  transition={{ duration: 0.55, delay: i * 0.05, ease: [0.16, 1, 0.3, 1] }}
-                  className={`${cap.span} border border-black fresh:border-slate-200 p-6 bg-white dark:border-white dark:bg-slate-900 ${
-                    isHero ? 'bg-[#D7E7FF] dark:bg-[#D7E7FF]/80' : ''
-                  }`}
-                >
-                  <div className={`flex items-center justify-center w-10 h-10 border-2 fresh:border border-black fresh:border-slate-200 mb-4 ${
-                    isHero ? 'bg-[#4285F4] text-white border-black fresh:bg-[#4285F4] fresh:text-white fresh:border-slate-200' : 'bg-[#4285F4] text-white border-black fresh:border-slate-200'
-                  }`}>
-                    <Icon className="w-5 h-5" strokeWidth={2.5} />
-                  </div>
-                  <h3 className={`text-base font-bold ${isHero ? 'text-black' : 'text-black dark:text-white'}`}>{cap.title}</h3>
-                  <p className={`mt-2 text-sm leading-relaxed ${isHero ? 'text-[#1b3a66]' : 'text-slate-600 dark:text-slate-400'}`}>{cap.desc}</p>
-                  {cap.variant === 'command' && <CommandBar />}
-                  {cap.variant === 'pdf' && <PdfPreview />}
-                </motion.div>
-              )
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* 使用流程区：三步 */}
-      <section className="px-6 py-16 bg-[#fffdf8] border-y-[1.5px] border-black fresh:border-slate-200 dark:border-white">
-        <div className="max-w-5xl mx-auto">
-          <motion.div {...reveal} className="max-w-2xl mb-10">
-            <div className="mb-3 inline-flex bg-[#D7E7FF] px-2 py-1 text-[10px] font-black uppercase fresh:normal-case tracking-[0.06em] text-[#1a73e8]">
-              // WORKFLOW
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-serif font-bold tracking-tight text-black dark:text-white">
-              三步：把零散经历变成能投的简历
-            </h2>
-            <p className="mt-3 text-base text-slate-600 dark:text-slate-400 leading-relaxed">
-              从输入到导出，全程 AI 协助，不需要排版，不需要纠结措辞。
-            </p>
-          </motion.div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-0">
-            {STEPS.map((step, i) => {
-              const Icon = step.icon
-              return (
-                <motion.div
-                  key={step.title}
-                  initial={reduceMotion ? false : { opacity: 0, y: 24 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, amount: 0.3 }}
-                  transition={{ duration: 0.55, delay: i * 0.08, ease: [0.16, 1, 0.3, 1] }}
-                  className="border border-black fresh:border-slate-200 bg-white p-6 dark:border-white dark:bg-slate-900"
-                >
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center justify-center w-11 h-11 border-2 fresh:border border-black fresh:border-slate-200 bg-[#D7E7FF] text-black dark:border-white">
-                      <Icon className="w-5 h-5" strokeWidth={2.5} />
+                  {ex.featured && (
+                    <motion.span
+                      animate={reduceMotion ? undefined : { y: [0, -3, 0] }}
+                      transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
+                      className="pointer-events-none absolute -top-3.5 left-1/2 z-20 inline-flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full bg-[#4454E8] px-3 py-1 text-[11px] font-medium text-white shadow-md"
+                    >
+                      <Sparkles className="h-3 w-3" />
+                      {t('landing.showcaseTag')}
+                    </motion.span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setPreviewExample({ src: ex.src, title: ex.title, sub: ex.sub })}
+                    title={t('landing.previewHint')}
+                    className={`group block w-full overflow-hidden rounded-2xl border bg-paper-50 text-left transition-all duration-300 neo:rounded-none neo:border-2 neo:border-black ${
+                      ex.featured
+                        ? 'border-[#4454E8]/35 shadow-[0_24px_56px_-22px_rgba(68,84,232,0.28),0_4px_12px_rgba(15,23,42,0.06)] ring-1 ring-[#4454E8]/10'
+                        : 'border-hairline shadow-[0_18px_40px_-20px_rgba(15,23,42,0.16)] hover:border-[#4454E8]/40'
+                    }`}
+                  >
+                    <div className="relative aspect-[210/274] w-full overflow-hidden bg-white">
+                      <img
+                        src={ex.src}
+                        alt={ex.title}
+                        loading="eager"
+                        className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.02]"
+                      />
                     </div>
-                    <span className="text-4xl font-serif font-black text-[#1a73e8] leading-none select-none" style={{ WebkitTextStroke: '1.5px #0a0a0a' }}>
-                      {i + 1}
-                    </span>
-                  </div>
-                  <h3 className="text-base font-bold text-black dark:text-white">{step.title}</h3>
-                  <p className="mt-2 text-sm text-slate-600 dark:text-slate-400 leading-relaxed">{step.desc}</p>
+                    <div className="border-t border-hairline/80 bg-paper-50 px-4 py-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-semibold text-ink group-hover:text-[#4454E8]">
+                          {ex.title}
+                        </span>
+                        <span className="rounded-full bg-paper-100 px-2 py-0.5 text-[10px] font-medium text-ink-500">
+                          XeLaTeX · 1P
+                        </span>
+                      </div>
+                      <p className="mt-0.5 truncate text-xs text-ink-500">{ex.sub}</p>
+                    </div>
+                  </button>
                 </motion.div>
-              )
-            })}
+              ))}
+            </div>
+
+            {/* Clico 风格首屏底部灵动主按钮 + 虚线外框与手绘弧线 */}
+            <div className="relative mt-12 flex items-center justify-center">
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 84 48"
+                fill="none"
+                className="pointer-events-none mr-3 hidden h-10 w-16 text-ink-400 sm:block"
+              >
+                <path
+                  d="M6 6C16 28 42 36 74 34"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M66 28L75 34L67 41"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <button
+                type="button"
+                onClick={() => navigate('/create-new')}
+                className="group inline-flex items-center gap-2.5 rounded-2xl border border-dashed border-[#4454E8]/45 bg-[#4454E8] px-7 py-3.5 text-base font-medium text-white shadow-[0_14px_32px_-12px_rgba(68,84,232,0.55)] ring-4 ring-[#4454E8]/10 transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#3544D6] hover:shadow-[0_18px_38px_-12px_rgba(68,84,232,0.65)] neo:rounded-none"
+              >
+                <span>{t('landing.tryNowCta')}</span>
+                <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
+              </button>
+            </div>
+          </div>
+
+          {/* 真实 XeLaTeX 高清实拍放大预览 Lightbox */}
+          <AnimatePresence>
+            {previewExample && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.16 }}
+                className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm sm:p-6"
+                onClick={() => setPreviewExample(null)}
+              >
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.96, y: 8 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.96, y: 8 }}
+                  transition={{ duration: 0.18 }}
+                  className="relative flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-hairline bg-paper-50 shadow-2xl"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="flex items-center justify-between gap-4 border-b border-hairline px-5 py-3.5">
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-semibold text-ink">{previewExample.title}</div>
+                      <div className="truncate text-xs text-ink-500">{previewExample.sub}</div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPreviewExample(null)
+                          navigate('/templates')
+                        }}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#4454E8] px-3.5 text-xs font-medium text-white transition-colors hover:bg-[#3544D6]"
+                      >
+                        <span>{t('landing.useTemplate')}</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewExample(null)}
+                        aria-label={t('common.close')}
+                        className="rounded-full p-1.5 text-ink-400 transition-colors hover:bg-paper-100 hover:text-ink"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex-1 overflow-y-auto bg-paper-100/80 p-4 sm:p-6">
+                    <img
+                      src={previewExample.src}
+                      alt={previewExample.title}
+                      className="mx-auto w-full max-w-[680px] rounded-lg border border-hairline bg-white shadow-md"
+                    />
+                  </div>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      </section>
+
+      {/* 「改」：三组真实原句 → 改后，柔和灰底三列卡片对比 */}
+      <section className="border-y border-hairline bg-paper-100/65 px-6 py-20 sm:py-24">
+        <div className="mx-auto max-w-6xl">
+          <div className="max-w-2xl">
+            <h2 className="font-serif text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+              {t('rewrite.title')}
+            </h2>
+            <p className="mt-3 whitespace-pre-wrap text-base leading-relaxed text-ink-500">
+              {t('rewrite.desc')}
+            </p>
+          </div>
+
+          <div className="mt-10 grid gap-5 md:grid-cols-3">
+            {rewrites.map((item, idx) => (
+              <RewriteExample
+                key={item.kind}
+                index={idx}
+                {...item}
+                beforeTag={t('rewrite.beforeTag')}
+                afterTag={t('rewrite.afterTag')}
+              />
+            ))}
           </div>
         </div>
       </section>
 
-      {/* FAQ 区 */}
-      <section className="px-6 py-16">
-        <div className="max-w-3xl mx-auto">
-          <motion.div {...reveal} className="mb-10">
-            <div className="mb-3 inline-flex bg-[#D7E7FF] px-2 py-1 text-[10px] font-black uppercase fresh:normal-case tracking-[0.06em] text-[#1a73e8]">
-              // FAQ
-            </div>
-            <h2 className="text-3xl sm:text-4xl font-serif font-bold tracking-tight text-black dark:text-white">
-              常见问题
+      {/* 核心能力矩阵（源自 README 六大模块） */}
+      <section className="px-6 py-20 sm:py-24">
+        <div className="mx-auto max-w-6xl">
+          <div className="max-w-2xl">
+            <h2 className="font-serif text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+              {t('cap.title')}
             </h2>
-          </motion.div>
+            <p className="mt-3 whitespace-pre-wrap text-base leading-relaxed text-ink-500">
+              {t('cap.desc')}
+            </p>
+          </div>
 
-          <div className="border-2 fresh:border border-black fresh:border-slate-200 dark:border-white">
-            {FAQ_ITEMS.map((item, i) => {
+          <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {([
+              { key: '1', Icon: Sparkles },
+              { key: '2', Icon: MessageSquareText },
+              { key: '3', Icon: ScanSearch },
+              { key: '4', Icon: Wand2 },
+              { key: '5', Icon: SlidersHorizontal },
+              { key: '6', Icon: Terminal },
+            ] as const).map(({ key, Icon }) => (
+              <div
+                key={key}
+                className="group rounded-2xl border border-hairline bg-paper-50 p-6 shadow-elev-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#4454E8]/35 hover:shadow-elev-md neo:rounded-none neo:border-2 neo:border-black"
+              >
+                <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#EEF0FF] text-[#4454E8] transition-transform duration-200 group-hover:scale-105 neo:rounded-none">
+                  <Icon className="h-5 w-5" strokeWidth={1.85} />
+                </div>
+                <h3 className="mt-4 text-[15.5px] font-semibold text-ink">
+                  {t(`cap.${key}.title` as DictKey)}
+                </h3>
+                <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-ink-500">
+                  {t(`cap.${key}.desc` as DictKey)}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 「出」：左侧产出规格 2x2 卡片 + 右侧真实模板微缩画廊 */}
+      <section className="border-t border-hairline px-6 py-20 sm:py-24">
+        <div className="mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
+          <div>
+            <h2 className="font-serif text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+              {t('output.title')}
+            </h2>
+            <p className="mt-3 max-w-lg text-base leading-relaxed text-ink-500">
+              {t('output.desc')}
+            </p>
+
+            <dl className="mt-8 grid gap-4 sm:grid-cols-2">
+              {outputSpec.map((row) => (
+                <div
+                  key={row.label}
+                  className="rounded-xl border border-hairline bg-paper-50 p-4 shadow-elev-xs neo:rounded-none neo:border-2 neo:border-black"
+                >
+                  <dt className="text-xs font-medium text-ink-400">{row.label}</dt>
+                  <dd className="mt-1.5 font-serif text-xl font-bold text-ink">{row.value}</dd>
+                  <dd className="mt-1 text-xs leading-relaxed text-ink-500">{row.hint}</dd>
+                </div>
+              ))}
+            </dl>
+
+            <div className="mt-7">
+              <button
+                type="button"
+                onClick={() => navigate('/templates')}
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-brand-deep transition-colors hover:text-brand"
+              >
+                <span>{t('landing.browseTemplates')}</span>
+                <ArrowRight className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* 真实模板缩略图展台 */}
+          <div className="rounded-2xl border border-hairline bg-paper-100/70 p-6 sm:p-8 neo:rounded-none neo:border-2 neo:border-black">
+            <div className="grid grid-cols-3 gap-4">
+              {([
+                { type: 'latex' as const, label: t('landing.tplLatex'), active: true },
+                { type: 'asu-tech' as const, label: t('landing.tplTech'), active: false },
+                { type: 'swiss-single' as const, label: t('landing.tplMinimal'), active: false },
+              ]).map((tpl) => (
+                <button
+                  key={tpl.type}
+                  type="button"
+                  onClick={() => navigate('/templates')}
+                  className="group flex flex-col items-center rounded-xl border border-hairline bg-paper-50 px-3 py-5 shadow-elev-xs transition-all duration-200 hover:-translate-y-1 hover:border-brand/50 hover:shadow-elev-md neo:rounded-none neo:border-black"
+                >
+                  <div className="flex h-[132px] items-center justify-center overflow-hidden">
+                    <div className="scale-[1.65] origin-center transition-transform duration-200 group-hover:scale-[1.72]">
+                      <TemplateThumbnail type={tpl.type} isActive={tpl.active} />
+                    </div>
+                  </div>
+                  <span className="mt-3 text-xs font-medium text-ink-700 group-hover:text-brand-deep">
+                    {tpl.label}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* FAQ 区：双栏平衡排版 */}
+      <section className="border-t border-hairline bg-paper-100/45 px-6 py-20 sm:py-24">
+        <div className="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[300px_1fr] lg:gap-16">
+          <div>
+            <h2 className="font-serif text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+              {t('faq.title')}
+            </h2>
+            <p className="mt-3 text-sm leading-relaxed text-ink-500">
+              {t('landing.faqHint')}
+            </p>
+          </div>
+
+          <div className="divide-y divide-hairline overflow-hidden rounded-2xl border border-hairline bg-paper-50 neo:rounded-none neo:border-2 neo:border-black">
+            {faqItems.map((item, i) => {
               const open = openFaq === i
               return (
                 <div key={item.q}>
@@ -812,13 +1071,13 @@ export default function LandingPage() {
                     type="button"
                     onClick={() => setOpenFaq(open ? null : i)}
                     aria-expanded={open}
-                    className="w-full flex items-center justify-between gap-4 py-5 px-6 text-left border-b border-black fresh:border-slate-200 dark:border-white last:border-b-0 hover:bg-slate-50 dark:hover:bg-slate-900 transition-colors"
+                    className="flex w-full items-center justify-between gap-4 px-6 py-5 text-left transition-colors hover:bg-paper-100/60"
                   >
-                    <span className="text-[15px] sm:text-base font-bold text-black dark:text-white">
+                    <span className="text-[15px] font-medium text-ink sm:text-base">
                       {item.q}
                     </span>
                     <ChevronRight
-                      className={`w-5 h-5 shrink-0 text-slate-400 transition-transform ${open ? 'rotate-90' : ''}`}
+                      className={`h-4 w-4 shrink-0 text-ink-400 transition-transform duration-200 ${open ? 'rotate-90 text-brand' : ''}`}
                     />
                   </button>
                   <AnimatePresence initial={false}>
@@ -827,12 +1086,12 @@ export default function LandingPage() {
                         initial={{ height: 0, opacity: 0 }}
                         animate={{ height: 'auto', opacity: 1 }}
                         exit={{ height: 0, opacity: 0 }}
-                        transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+                        transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
                         className="overflow-hidden"
                       >
-                        <p className="pb-5 px-6 text-[15px] leading-relaxed text-slate-600 dark:text-slate-400">
+                        <div className="px-6 pb-5 text-[14.5px] leading-relaxed text-ink-500">
                           {item.a}
-                        </p>
+                        </div>
                       </motion.div>
                     )}
                   </AnimatePresence>
@@ -843,115 +1102,102 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 结尾 CTA 区块 */}
-      <section className="px-6 pb-16">
-        <motion.div
-          {...reveal}
-          className="max-w-5xl mx-auto border-2 fresh:border border-black fresh:border-slate-200 bg-[#D7E7FF] shadow-[6px_6px_0px_0px_#000000] fresh:shadow-lg"
-        >
-          <div className="p-10 sm:p-14 text-center">
-            <div className="mb-3 inline-flex bg-white px-2 py-1 text-[10px] font-bold uppercase fresh:normal-case tracking-[0.06em] text-blue-700 border border-slate-200">
-              // READY?
+      {/* 结尾 CTA：克制的圆角卡片横排收束 */}
+      <section className="px-6 py-20 sm:py-24">
+        <div className="mx-auto max-w-6xl">
+          <div className="flex flex-col items-start justify-between gap-6 rounded-2xl border border-hairline bg-paper-100/80 px-7 py-10 sm:px-12 sm:py-12 lg:flex-row lg:items-center neo:rounded-none neo:border-2 neo:border-black neo:shadow-[4px_4px_0px_0px_#000000]">
+            <div>
+              <h2 className="font-serif text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+                {t('cta.title')}
+              </h2>
+              <p className="mt-2.5 max-w-xl text-base leading-relaxed text-ink-500">
+                {t('cta.desc')}
+              </p>
             </div>
-            <h2 className="text-3xl sm:text-4xl font-serif font-bold tracking-tight text-black">
-              开始制作你的简历
-            </h2>
-            <p className="mt-4 text-base text-[#1b3a66] max-w-md mx-auto leading-relaxed font-semibold">
-              打开就能写，专业排版一键导出。
-            </p>
-            <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4">
+            <div className="flex shrink-0 flex-wrap items-center gap-3">
               <button
                 onClick={() => navigate('/create-new')}
-                className="w-full sm:w-auto px-7 py-3.5 border-2 fresh:border border-black fresh:border-slate-200 bg-black text-white font-bold text-base hover:bg-slate-800 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all shadow-[4px_4px_0px_0px_#0a0a0a] fresh:shadow-md"
+                className="inline-flex h-11 items-center gap-2 rounded-lg bg-brand px-6 text-sm font-medium text-white shadow-sm transition-colors hover:bg-brand-deep neo:rounded-none"
               >
-                开始创建
-                <ChevronRight className="inline w-5 h-5 ml-2" strokeWidth={2.5} />
+                <span>{t('landing.startCreate')}</span>
+                <ArrowRight className="h-4 w-4" />
               </button>
               <a
                 href={REPO_URL}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full sm:w-auto px-7 py-3.5 border-2 fresh:border border-black fresh:border-slate-200 bg-white text-black font-bold text-base hover:bg-slate-100 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all shadow-[4px_4px_0px_0px_#0a0a0a] fresh:shadow-md"
+                className="inline-flex h-11 items-center gap-2 rounded-lg border border-hairline bg-paper-50 px-5 text-sm font-medium text-ink transition-colors hover:border-paper-300 hover:bg-paper-100 neo:rounded-none neo:border-black"
               >
-                <Github className="inline w-5 h-5 mr-2" />
-                GitHub 点个 Star
+                <Github className="h-4 w-4" />
+                {t('cta.github')}
               </a>
             </div>
           </div>
-        </motion.div>
+        </div>
       </section>
 
       {/* 底部信息 */}
-      <footer className="border-t-[1.5px] border-black fresh:border-slate-200 dark:border-white px-6 py-8 bg-[#F6F3EC] fresh:bg-slate-50">
-        <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 bg-[#4285F4] flex items-center justify-center border border-black fresh:border-slate-200 shrink-0">
-              <span className="text-white font-mono fresh:font-sans font-black text-xs italic">CV</span>
-            </div>
-            <span className="text-sm font-mono fresh:font-sans font-bold text-black dark:text-white">CocoCV</span>
-            <BetaBadge className="-ml-0.5 translate-y-[-5px]" />
-            <span className="text-sm text-slate-500 dark:text-slate-400">公益 AI 简历制作</span>
+      <footer className="border-t border-hairline px-6 py-10">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 sm:flex-row">
+          <div className="flex items-center gap-3">
+            <BrandLogo size="sm" />
+            <span className="text-sm text-ink-400">·</span>
+            <span className="text-sm text-ink-500">{t('footer.tagline')}</span>
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2">
+          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2">
             <Link
               to="/terms"
-              className="text-sm font-mono fresh:font-sans text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white transition-colors"
+              className="text-sm text-ink-500 transition-colors hover:text-ink"
             >
-              服务条款
+              {t('footer.terms')}
             </Link>
             <Link
               to="/privacy"
-              className="text-sm font-mono fresh:font-sans text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white transition-colors"
+              className="text-sm text-ink-500 transition-colors hover:text-ink"
             >
-              隐私政策
+              {t('footer.privacy')}
             </Link>
             <a
               href={REPO_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 text-sm font-mono fresh:font-sans text-slate-500 dark:text-slate-400 hover:text-black dark:hover:text-white transition-colors"
+              className="inline-flex items-center gap-2 text-sm text-ink-500 transition-colors hover:text-ink"
             >
-              <Github className="w-4 h-4" />
-              开源于 GitHub
+              <Github className="h-4 w-4" />
+              {t('cta.github')}
             </a>
           </div>
         </div>
         {/* ICP 备案号（工信部合规要求：首页底部展示并链接至备案官网） */}
-        <div className="max-w-5xl mx-auto mt-4 text-center sm:text-right">
+        <div className="mx-auto mt-4 max-w-6xl text-center sm:text-right">
           <a
             href="https://beian.miit.gov.cn"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-xs font-mono fresh:font-sans text-slate-400 dark:text-slate-500 hover:text-black dark:hover:text-white transition-colors"
+            className="text-xs text-ink-400 transition-colors hover:text-ink"
           >
-            粤ICP备2026011127号-2
+            {t('footer.icp')}
           </a>
         </div>
       </footer>
 
       {/* 左下角登录按钮 */}
       {(isAuthenticated || authEnabled) && (
-        <motion.div
-          ref={logoutMenuRef}
-          initial={{ opacity: 0, x: -20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: 0.5 }}
-          className="fixed bottom-6 left-6 z-50"
-        >
+        <div ref={logoutMenuRef} className="fixed bottom-6 left-6 z-50">
           {isAuthenticated ? (
             <div className="relative">
               <div
-                className="flex items-center gap-2.5 pl-2 pr-4 py-2 border-2 fresh:border border-black fresh:border-slate-200 bg-white cursor-pointer hover:bg-slate-100 active:translate-x-[1px] fresh:active:translate-x-0 active:translate-y-[1px] fresh:active:translate-y-0 active:shadow-none transition-all shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm"
+                className="flex cursor-pointer items-center gap-2.5 rounded-full border border-hairline bg-paper-50 py-1.5 pl-2 pr-4 shadow-elev-sm transition-colors hover:border-paper-300"
                 onClick={() => setShowLogoutMenu(!showLogoutMenu)}
               >
                 <Avatar
                   src={user?.image}
                   name={user?.username}
                   email={user?.email}
-                  className="w-8 h-8"
+                  className="h-8 w-8"
                   textClassName="text-sm"
                 />
-                <span className="text-sm font-mono fresh:font-sans font-bold text-black max-w-[150px] truncate">
+                <span className="max-w-[150px] truncate text-sm font-medium text-ink">
                   {user?.username || user?.email}
                 </span>
               </div>
@@ -960,11 +1206,11 @@ export default function LandingPage() {
               <AnimatePresence>
                 {showLogoutMenu && (
                   <motion.div
-                    initial={{ opacity: 0, y: -10, scale: 0.95 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: -10, scale: 0.95 }}
-                    transition={{ duration: 0.15 }}
-                    className="absolute bottom-full left-0 mb-2 min-w-[140px] border-2 fresh:border border-black fresh:border-slate-200 bg-white shadow-[4px_4px_0px_0px_#000000] fresh:shadow-md"
+                    initial={{ opacity: 0, y: -8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -8 }}
+                    transition={{ duration: 0.14 }}
+                    className="absolute bottom-full left-0 mb-2 min-w-[140px] overflow-hidden rounded-lg border border-hairline bg-paper-50 shadow-elev-lg"
                   >
                     <button
                       type="button"
@@ -972,10 +1218,10 @@ export default function LandingPage() {
                         setShowLogoutMenu(false)
                         logout()
                       }}
-                      className="w-full flex items-center justify-center gap-2 whitespace-nowrap px-4 py-2.5 text-sm font-bold text-red-600 hover:bg-red-50 transition-colors"
+                      className="flex w-full items-center justify-center gap-2 whitespace-nowrap px-4 py-2.5 text-sm font-medium text-red-600 transition-colors hover:bg-red-50"
                     >
-                      <LogOut className="w-4 h-4" />
-                      退出登录
+                      <LogOut className="h-4 w-4" />
+                      {t('nav.logout')}
                     </button>
                   </motion.div>
                 )}
@@ -985,15 +1231,15 @@ export default function LandingPage() {
             <button
               type="button"
               onClick={() => openModal('login')}
-              className="flex items-center gap-2.5 pl-2 pr-5 py-2 border-2 fresh:border border-black fresh:border-slate-200 bg-white hover:bg-slate-100 active:translate-x-[1px] fresh:active:translate-x-0 active:translate-y-[1px] fresh:active:translate-y-0 active:shadow-none transition-all shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm"
+              className="flex items-center gap-2.5 rounded-full border border-hairline bg-paper-50 py-1.5 pl-2 pr-5 shadow-elev-sm transition-colors hover:border-paper-300"
             >
-              <span className="w-8 h-8 border-2 fresh:border border-black fresh:border-slate-200 bg-[#4285F4] flex items-center justify-center shrink-0">
-                <LogIn className="w-4 h-4 text-white" strokeWidth={2.5} />
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand">
+                <LogIn className="h-4 w-4 text-white" strokeWidth={2.5} />
               </span>
-              <span className="text-sm font-mono fresh:font-sans font-bold text-black">登录 / 注册</span>
+              <span className="text-sm font-medium text-ink">{t('nav.login')}</span>
             </button>
           )}
-        </motion.div>
+        </div>
       )}
     </div>
   )

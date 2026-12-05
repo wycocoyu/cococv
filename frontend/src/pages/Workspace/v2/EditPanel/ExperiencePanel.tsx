@@ -8,6 +8,7 @@ import ExperienceItem from './ExperienceItem'
 import { EDITOR_ADD_BUTTON_CLASS, EDITOR_PANEL_CLASS } from './editorStyles'
 
 import { AIImportButton } from '@/components/common/AIImportButton';
+import { useLocale } from '@/contexts/LocaleContext'
 
 interface ExperiencePanelProps {
   experiences: Experience[]
@@ -34,6 +35,7 @@ const ExperiencePanel = ({
   onAIImport,
   resumeData,
 }: ExperiencePanelProps) => {
+  const { t } = useLocale()
   const handleCreate = () => {
     const newExp: Experience = {
       id: generateId(),
@@ -57,7 +59,7 @@ const ExperiencePanel = ({
 
       <div className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-neutral-400 px-1">
         <GripVertical className="w-3.5 h-3.5" />
-        可拖拽调整顺序
+        {t('ws.panel.dragHint')}
       </div>
 
       <Reorder.Group axis="y" values={experiences} onReorder={onReorder} className="space-y-3">
@@ -79,7 +81,7 @@ const ExperiencePanel = ({
         className={EDITOR_ADD_BUTTON_CLASS}
       >
         <PlusCircle className="w-4 h-4" />
-        添加实习经历
+        {t('ws.panel.addExp')}
       </button>
     </div>
   )

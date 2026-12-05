@@ -6,6 +6,7 @@ import RichEditor from '../shared/RichEditor'
 import { EDITOR_LABEL_CLASS, EDITOR_PANEL_CLASS } from './editorStyles'
 import type { ResumeData } from '../../types'
 import { AIImportButton } from '@/components/common/AIImportButton'
+import { useLocale } from '@/contexts/LocaleContext'
 
 interface SelfEvaluationPanelProps {
   content: string
@@ -15,6 +16,7 @@ interface SelfEvaluationPanelProps {
 }
 
 const SelfEvaluationPanel = ({ content, onUpdate, onAIImport, resumeData }: SelfEvaluationPanelProps) => {
+  const { t } = useLocale()
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
@@ -36,12 +38,12 @@ const SelfEvaluationPanel = ({ content, onUpdate, onAIImport, resumeData }: Self
         className="space-y-2"
       >
         <label className={EDITOR_LABEL_CLASS}>
-          自我评价
+          {t('ws.panel.selfEvalLabel')}
         </label>
         <RichEditor
           content={content}
           onChange={onUpdate}
-          placeholder="请用 2-3 句话概括你的技术能力、优势和求职方向..."
+          placeholder={t('ws.panel.selfEvalPh')}
           resumeData={resumeData}
           polishPath="selfEvaluation"
         />
@@ -53,7 +55,7 @@ const SelfEvaluationPanel = ({ content, onUpdate, onAIImport, resumeData }: Self
         transition={{ duration: 0.3, delay: 0.2, ease: 'easeOut' }}
         className="text-xs text-gray-400 dark:text-neutral-500"
       >
-        提示：建议控制在 2-3 句话，突出技术方向、核心优势和可量化成果
+        {t('ws.panel.selfEvalTip')}
       </motion.p>
     </motion.div>
   )

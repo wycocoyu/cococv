@@ -5,6 +5,7 @@ import { toast } from '@/lib/toast'
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
+import { useLocale } from '@/contexts/LocaleContext'
 
 // Hooks
 import { useAIImport, useAutoSaveResume, usePDFOperations, useResumeData } from './hooks'
@@ -32,6 +33,7 @@ const PDF_RENDER_INITIAL_DELAY_MS = 300
 export default function WorkspaceV2() {
   const location = useLocation()
   const { resumeId } = useParams<{ resumeId?: string }>()
+  const { t } = useLocale()
 
   // 跟踪编辑状态和保存状态
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
@@ -354,18 +356,18 @@ export default function WorkspaceV2() {
       {/* 首次进入且从未选过皮肤:弹选择框 */}
       <SkinPickerModal open={showSkinPicker} onPicked={() => setShowSkinPicker(false)} />
 
-      {/* 工作区标题：NEO 保留海报感，Fresh 使用克制的产品工具栏层级 */}
-      <div className="border-b border-black fresh:border-slate-200 dark:border-white bg-[#F0F0E8] fresh:bg-white dark:bg-[#1C1C1C] px-6 py-3 md:px-8 shrink-0">
+      {/* 工作区标题：NEO 保留海报感，其余皮肤使用克制的产品工具栏层级 */}
+      <div className="shrink-0 border-b border-hairline bg-paper-50 px-6 py-3 md:px-8 neo:border-black neo:bg-[#F0F0E8] dark:border-white dark:bg-[#1C1C1C]">
         <div className="flex items-baseline gap-4 flex-wrap">
-          <h1 className="font-mono fresh:font-hero text-[28px] font-black fresh:font-bold uppercase fresh:normal-case text-black fresh:text-slate-900 dark:text-white tracking-[-0.04em] fresh:tracking-[-0.025em] leading-none">
-            Resume Builder
+          <h1 className="font-hero text-[28px] font-bold leading-none tracking-[-0.025em] text-ink neo:font-mono neo:font-black neo:uppercase neo:tracking-[-0.04em] neo:text-black dark:text-white">
+            {t('ws.headerTitle')}
           </h1>
           <div className="flex items-center gap-3">
-            <p className="text-sm font-mono fresh:font-sans text-blue-700 fresh:text-slate-500 tracking-normal font-medium">
-              正在编辑
+            <p className="text-sm font-medium tracking-normal text-ink-500 neo:font-mono neo:text-blue-700">
+              {t('ws.editing')}
             </p>
             {resumeData?.basic?.name && (
-              <span className="font-mono fresh:font-sans text-xs text-[#444850] fresh:text-gray-600 dark:text-neutral-300 border border-black fresh:border-slate-200 dark:border-white bg-white dark:bg-[#2A2A2A] px-2 py-1 fresh:rounded-md">
+              <span className="rounded-md border border-hairline bg-paper-100 px-2 py-1 font-sans text-xs text-ink-500 neo:rounded-none neo:border-black neo:bg-white neo:font-mono neo:text-[#444850] dark:border-white dark:bg-[#2A2A2A] dark:text-neutral-300">
                 {resumeData.basic.name}
               </span>
             )}
@@ -383,7 +385,7 @@ export default function WorkspaceV2() {
             onExportJSON={handleExportJSON}
             onImportJSON={handleImportJSON}
             resumeData={resumeData}
-            resumeName={resumeData?.basic?.name || '我的简历'}
+            resumeName={resumeData?.basic?.name || t('ws.myResumeDefault')}
             pdfBlob={pdfBlob}
             onDownloadPDF={handleDownloadByTemplate}
           />

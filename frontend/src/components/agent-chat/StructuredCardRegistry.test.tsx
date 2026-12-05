@@ -39,6 +39,7 @@ describe("StructuredCards · resume_suggestions 建议卡（2026-07-16 拆分）
   let root: Root;
 
   beforeEach(() => {
+    localStorage.setItem("app-language", "zh");
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);

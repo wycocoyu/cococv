@@ -95,6 +95,7 @@ describe('EditPreviewLayout responsive sizing & PreviewPanel wrapping', () => {
   let root: Root | null = null
 
   beforeEach(() => {
+    localStorage.setItem('app-language', 'zh')
     container = document.createElement('div')
     document.body.appendChild(container)
   })

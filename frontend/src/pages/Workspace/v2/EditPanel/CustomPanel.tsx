@@ -483,7 +483,7 @@ export default function CustomPanel({
                 className={cn(
                   'px-2.5 py-1.5 text-xs font-semibold rounded-none fresh:rounded-md border transition-colors text-center',
                   active
-                    ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-black dark:border-white'
+                    ? 'bg-brand text-white border-brand dark:bg-brand dark:text-white dark:border-brand'
                     : 'bg-white dark:bg-neutral-900/40 text-gray-700 dark:text-neutral-200 border-black/20 fresh:border-slate-200 hover:border-black dark:border-neutral-700',
                 )}
               >

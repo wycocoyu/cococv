@@ -6,6 +6,7 @@ import { useState } from 'react'
 import { motion, Reorder, useDragControls } from 'framer-motion'
 import { Check, Eye, GripVertical, Pencil, Trash2, X } from 'lucide-react'
 import { cn } from '../../../../lib/utils'
+import { useLocale } from '@/contexts/LocaleContext'
 import type { MenuSection } from '../types'
 
 /** 默认模块 id：不允许删除，仅支持隐藏 */
@@ -40,6 +41,7 @@ const LayoutItem = ({
   updateMenuSections,
   menuSections
 }: LayoutItemProps) => {
+  const { t } = useLocale()
   const dragControls = useDragControls()
   const [isRenaming, setIsRenaming] = useState(false)
   const [draftTitle, setDraftTitle] = useState(item.title)
@@ -74,11 +76,12 @@ const LayoutItem = ({
     return (
       <div
         className={cn(
-          'rounded-none fresh:rounded-md group border mb-2 hover:border-primary cursor-pointer',
-          'hover:bg-[#F1F2F5] bg-white border-black fresh:border-slate-200',
-          'dark:hover:bg-[#2A2A2A] dark:bg-neutral-900/50 dark:border-white',
+          'group mb-2 cursor-pointer rounded-xl border',
+          'border-hairline bg-paper-50 hover:border-paper-300 hover:bg-paper-100',
+          'neo:rounded-none neo:border-black neo:bg-white neo:hover:bg-[#F1F2F5]',
+          'dark:border-white dark:bg-neutral-900/50 dark:hover:bg-[#2A2A2A]',
           activeSection === item.id &&
-            'border-primary dark:border-primary text-primary'
+            'border-brand bg-brand-soft/40 text-ink neo:border-primary neo:bg-white neo:text-primary dark:border-primary'
         )}
         onClick={() => setActiveSection(item.id)}
       >
@@ -86,12 +89,12 @@ const LayoutItem = ({
           <span
             className={cn(
               'text-lg ml-[12px]',
-              'text-gray-600 dark:text-neutral-300'
+              'text-ink-500 neo:text-gray-600 dark:text-neutral-300'
             )}
           >
             {item.icon}
           </span>
-          <span className="font-mono fresh:font-sans text-xs font-bold uppercase fresh:normal-case tracking-wide fresh:tracking-normalr fresh:tracking-normal flex-1">{item.title}</span>
+          <span className="flex-1 text-xs font-semibold neo:font-mono neo:font-bold neo:uppercase neo:tracking-wide">{item.title}</span>
         </div>
       </div>
     )
@@ -105,11 +108,12 @@ const LayoutItem = ({
       dragListener={false}
       dragControls={dragControls}
       className={cn(
-        'rounded-none fresh:rounded-md group border hover:border-primary flex overflow-hidden transition-opacity',
-        'hover:bg-[#F1F2F5] bg-white border-black fresh:border-slate-200',
-        'dark:hover:bg-[#2A2A2A] dark:bg-neutral-900/50 dark:border-white dark:hover:border-primary',
+        'group flex overflow-hidden rounded-xl border transition-opacity',
+        'border-hairline bg-paper-50 hover:border-paper-300 hover:bg-paper-100',
+        'neo:rounded-none neo:border-black neo:bg-white neo:hover:bg-[#F1F2F5]',
+        'dark:border-white dark:bg-neutral-900/50 dark:hover:bg-[#2A2A2A]',
         activeSection === item.id &&
-          'border-primary dark:border-primary text-primary',
+          'border-brand bg-brand-soft/40 text-ink neo:border-primary neo:bg-white neo:text-primary dark:border-primary',
         // 隐藏时显示淡透明
         !item.enabled && 'opacity-40'
       )}
@@ -122,15 +126,15 @@ const LayoutItem = ({
           dragControls.start(event)
         }}
         className={cn(
-          'w-8 flex items-center justify-center touch-none shrink-0',
-          'border-black fresh:border-slate-200 dark:border-white',
-          'cursor-grab hover:bg-[#F1F2F5] dark:hover:bg-neutral-800/50'
+          'flex w-8 shrink-0 touch-none items-center justify-center',
+          'border-hairline neo:border-black dark:border-white',
+          'cursor-grab hover:bg-paper-100 neo:hover:bg-[#F1F2F5] dark:hover:bg-neutral-800/50'
         )}
       >
         <GripVertical
           className={cn(
             'w-4 h-4',
-            'text-gray-400 dark:text-neutral-400',
+            'text-ink-400 neo:text-gray-400 dark:text-neutral-400',
             'transform transition-transform group-hover:scale-110'
           )}
         />
@@ -161,7 +165,7 @@ const LayoutItem = ({
               <input
                 type="text"
                 autoFocus
-                aria-label={`编辑模块名称 ${item.title}`}
+                aria-label={`${t('ws.side.editTitle')} ${item.title}`}
                 value={draftTitle}
                 onChange={(e) => setDraftTitle(e.target.value)}
                 onKeyDown={(e) => {
@@ -172,19 +176,19 @@ const LayoutItem = ({
               />
               <button
                 type="button"
-                aria-label="确认重命名"
+                aria-label={t('common.confirm')}
                 onClick={confirmRename}
                 className="p-1 text-green-600 hover:bg-green-50 dark:hover:bg-neutral-700 shrink-0"
-                title="确认"
+                title={t('common.confirm')}
               >
                 <Check className="w-3.5 h-3.5" />
               </button>
               <button
                 type="button"
-                aria-label="取消重命名"
+                aria-label={t('common.cancel')}
                 onClick={cancelRename}
                 className="p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-neutral-700 shrink-0"
-                title="取消"
+                title={t('common.cancel')}
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -193,7 +197,7 @@ const LayoutItem = ({
             <>
               <span
                 onDoubleClick={startRename}
-                title="双击或点击铅笔重命名模块"
+                title={t('ws.side.clickEditTitle')}
                 className="font-mono fresh:font-sans text-xs font-bold uppercase fresh:normal-case tracking-wide fresh:tracking-normal flex-1 truncate"
               >
                 {item.title}
@@ -202,8 +206,8 @@ const LayoutItem = ({
               {/* 重命名按钮（内置模块与自定义模块均可修改名称） */}
               <button
                 type="button"
-                aria-label={`重命名 ${item.title}`}
-                title="重命名模块"
+                aria-label={`${t('ws.side.rename')} ${item.title}`}
+                title={t('ws.side.rename')}
                 onClick={startRename}
                 onPointerDown={(e) => e.stopPropagation()}
                 className={cn(
@@ -219,7 +223,7 @@ const LayoutItem = ({
               <motion.button
                 whileHover={{ scale: 1.1 }}
                 whileTap={{ scale: 0.9 }}
-                aria-label={item.enabled ? `隐藏 ${item.title}` : `显示 ${item.title}`}
+                aria-label={`${item.enabled ? t('ws.side.hideSection') : t('ws.side.showSection')} ${item.title}`}
                 onClick={(e) => {
                   e.stopPropagation()
                   toggleSectionVisibility(item.id)
@@ -239,7 +243,7 @@ const LayoutItem = ({
                 <motion.button
                   whileHover={{ scale: 1.1 }}
                   whileTap={{ scale: 0.9 }}
-                  aria-label={`删除 ${item.title}`}
+                  aria-label={`${t('ws.side.deleteSection')} ${item.title}`}
                   onClick={(e) => {
                     e.stopPropagation()
                     const currentIndex = menuSections.findIndex((s) => s.id === item.id)
