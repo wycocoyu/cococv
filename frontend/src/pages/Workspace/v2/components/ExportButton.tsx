@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Download, FileJson, FileText, Globe, X } from "lucide-react";
 import { cn } from "../../../../lib/utils";
+import { useLocale } from "@/contexts/LocaleContext";
 import { generateHTML } from "../utils/generateHTML";
 
 type ExportFormat = "pdf" | "json" | "html";
@@ -21,23 +22,25 @@ interface ExportButtonProps {
 
 export function ExportButton({
   resumeData,
-  resumeName = "我的简历",
+  resumeName,
   onExportJSON,
   pdfBlob,
   onDownloadPDF,
 }: ExportButtonProps) {
+  const { t } = useLocale();
+  const effectiveName = resumeName || t("ws.myResumeDefault");
   const [isOpen, setIsOpen] = useState(false);
   const isHtmlTemplate = resumeData?.templateType === "html";
   const [format, setFormat] = useState<ExportFormat>("pdf");
 
   const getPdfFileName = () => {
-    const safeName = (resumeName || "简历")
+    const safeName = (effectiveName || t("share.defaultFilename"))
       .trim()
       .replace(/[\\/:*?"<>|]/g, "_")
       .replace(/\s+/g, " ");
-    const name = safeName || "简历";
+    const name = safeName || t("share.defaultFilename");
     const date = new Date().toISOString().split("T")[0];
-    return `${name}_简历_${date}.pdf`;
+    return `${name}_${date}.pdf`;
   };
 
   const downloadBlob = (blob: Blob, filename: string) => {
@@ -54,7 +57,7 @@ export function ExportButton({
   // 导出 PDF：LaTeX 模板走后端渲染好的 pdfBlob；HTML 模板走前端导出（onDownloadPDF）
   const exportPdf = async () => {
     if (!isHtmlTemplate && !pdfBlob) {
-      toast.error('请先点击"渲染 PDF"按钮生成 PDF，然后再下载');
+      toast.error(t("ws.export.pdfNeedRenderToast"));
       return;
     }
     setIsOpen(false);
@@ -65,7 +68,7 @@ export function ExportButton({
         downloadBlob(pdfBlob, getPdfFileName());
       }
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "PDF 下载失败，请重试");
+      toast.error(error instanceof Error ? error.message : t("ws.export.pdfFail"));
     }
   };
 
@@ -81,11 +84,11 @@ export function ExportButton({
       const blob = new Blob([jsonString], { type: "application/json" });
       downloadBlob(
         blob,
-        `${resumeName}-${new Date().toISOString().split("T")[0]}.json`,
+        `${effectiveName}-${new Date().toISOString().split("T")[0]}.json`,
       );
     } catch (error) {
       console.error("导出 JSON 失败:", error);
-      toast.error("导出失败，请重试");
+      toast.error(t("ws.export.fail"));
     }
   };
 
@@ -100,16 +103,16 @@ export function ExportButton({
       );
       const blob = new Blob([htmlContent], { type: "text/html;charset=utf-8" });
       const safeName =
-        (resumeName || "简历")
+        (effectiveName || t("share.defaultFilename"))
           .trim()
           .replace(/[\\/:*?"<>|]/g, "_")
-          .replace(/\s+/g, " ") || "简历";
+          .replace(/\s+/g, " ") || t("share.defaultFilename");
       const date = new Date().toISOString().split("T")[0];
-      downloadBlob(blob, `${safeName}_简历_${date}.html`);
-      toast.success("已导出自包含可编辑 HTML 文件");
+      downloadBlob(blob, `${safeName}_${date}.html`);
+      toast.success(t("ws.export.htmlSuccess"));
     } catch (error) {
       console.error("导出 HTML 失败:", error);
-      toast.error("导出 HTML 失败，请重试");
+      toast.error(t("ws.export.htmlFail"));
     }
   };
 
@@ -127,11 +130,11 @@ export function ExportButton({
 
   const formatCardClass = (active: boolean) =>
     cn(
-      'flex flex-col items-center gap-2 p-4 text-center transition-[transform,box-shadow,background-color] duration-100',
-      'border-2 fresh:border border-black fresh:border-slate-200 dark:border-white',
+      'flex flex-col items-center gap-2 p-4 text-center transition-[border-color,box-shadow,background-color] duration-150',
+      'rounded-xl border border-hairline',
       active
-        ? 'bg-[#D4E4FF] shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm dark:bg-[#1a2a4a] dark:shadow-[2px_2px_0px_0px_#ffffff]'
-        : 'bg-[#F0F0E8] fresh:bg-slate-50 hover:translate-y-[1px] fresh:hover:translate-y-0 hover:translate-x-[1px] fresh:hover:translate-x-0 hover:shadow-none fresh:hover:shadow-sm dark:bg-[#2A2A2A] dark:hover:bg-[#3A3A3A]',
+        ? 'border-brand bg-brand-soft shadow-elev-xs neo:rounded-none neo:border-2 neo:border-black neo:bg-[#D4E4FF] neo:shadow-[2px_2px_0px_0px_#000000] dark:bg-[#1a2a4a] dark:shadow-[2px_2px_0px_0px_#ffffff]'
+        : 'bg-paper-50 hover:border-paper-300 hover:bg-paper-100 neo:rounded-none neo:border-2 neo:border-black neo:bg-[#F0F0E8] neo:hover:bg-[#E5E5E0] dark:bg-[#2A2A2A] dark:hover:bg-[#3A3A3A]',
     );
 
   return (
@@ -139,42 +142,41 @@ export function ExportButton({
       <button
         onClick={() => setIsOpen(true)}
         className={cn(
-          'inline-flex items-center justify-center gap-2',
-          'whitespace-nowrap text-sm font-medium font-mono fresh:font-sans uppercase fresh:normal-case tracking-wide fresh:tracking-normal',
-          'transition-[transform,box-shadow,background-color] duration-100 ease-out',
-          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2',
+          'inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-5',
+          'text-sm font-semibold text-white',
+          'transition-[background-color,transform] duration-150 ease-out',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2',
           'disabled:opacity-50',
-          'rounded-none fresh:rounded-md h-9 px-5',
-          'border border-black fresh:border-slate-200 dark:border-white',
-          'shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm dark:shadow-[2px_2px_0px_0px_#ffffff]',
-          'bg-blue-700 text-white',
-          'hover:bg-blue-800 hover:translate-y-[1px] fresh:hover:translate-y-0 hover:translate-x-[1px] fresh:hover:translate-x-0 hover:shadow-none fresh:hover:shadow-sm',
+          'bg-brand hover:bg-brand-deep active:scale-[0.98]',
+          'neo:rounded-none neo:border neo:border-black neo:bg-blue-700 neo:font-mono neo:font-medium neo:uppercase neo:tracking-wide neo:text-white neo:shadow-[2px_2px_0px_0px_#000000]',
+          'neo:hover:bg-blue-800 neo:hover:translate-x-[1px] neo:hover:translate-y-[1px] neo:hover:shadow-none',
+          'dark:border-white dark:shadow-[2px_2px_0px_0px_#ffffff]',
         )}
       >
         <Download className="w-4 h-4" strokeWidth={3} />
-        <span>导出</span>
+        <span>{t("ws.export.btn")}</span>
       </button>
 
       {isOpen && createPortal(
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 backdrop-blur-sm"
           onClick={(e) => e.target === e.currentTarget && setIsOpen(false)}
         >
-          <div className="w-full max-w-md border-2 fresh:border border-black fresh:border-slate-200 bg-[#F0F0E8] fresh:bg-slate-50 p-5 shadow-[4px_4px_0px_0px_#000000] fresh:shadow-md dark:border-white dark:bg-[#2A2A2A] dark:shadow-[4px_4px_0px_0px_#ffffff]">
+          <div className="w-full max-w-md rounded-2xl border border-hairline bg-paper-50 p-5 text-ink shadow-elev-lg neo:rounded-none neo:border-2 neo:border-black neo:bg-[#F0F0E8] neo:shadow-[4px_4px_0px_0px_#000000]">
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h3 className="font-mono fresh:font-sans text-sm font-bold uppercase fresh:normal-case tracking-wide fresh:tracking-normal text-black dark:text-white">
-                  导出简历
+                <h3 className="text-sm font-bold text-ink neo:font-mono neo:uppercase neo:tracking-wide">
+                  {t("ws.export.title")}
                 </h3>
-                <p className="mt-0.5 font-mono fresh:font-sans text-[10px] text-[#878E99] dark:text-neutral-400">
-                  选择导出格式下载简历
+                <p className="mt-0.5 text-[11px] text-ink-500 neo:font-mono">
+                  {t("ws.export.subtitle")}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="rounded-none fresh:rounded-md border border-black fresh:border-slate-200 bg-[#F0F0E8] fresh:bg-slate-50 p-1.5 text-black shadow-[1px_1px_0px_0px_#000000] transition-colors hover:bg-[#E5E5E0] hover:translate-y-[1px] fresh:hover:translate-y-0 hover:translate-x-[1px] fresh:hover:translate-x-0 hover:shadow-none fresh:hover:shadow-sm dark:border-white dark:bg-[#2A2A2A] dark:text-white dark:shadow-[1px_1px_0px_0px_#ffffff] dark:hover:bg-[#3A3A3A]"
-                aria-label="关闭"
+                className="rounded-lg border border-hairline bg-paper-100 p-1.5 text-ink transition-colors hover:bg-paper-200 neo:rounded-none neo:border-black neo:bg-[#F0F0E8] neo:shadow-[1px_1px_0px_0px_#000000]"
+                aria-label={t("common.close")}
               >
                 <X className="h-4 w-4" />
               </button>
@@ -188,26 +190,26 @@ export function ExportButton({
               >
                 <span
                   className={cn(
-                    "flex h-11 w-11 items-center justify-center",
+                    "flex h-11 w-11 items-center justify-center rounded-lg border",
                     format === "pdf"
-                      ? "bg-blue-700 text-white border border-black fresh:border-slate-200 shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm"
-                      : "bg-[#F0F0E8] fresh:bg-slate-50 text-black border border-black fresh:border-slate-200 shadow-[1px_1px_0px_0px_#000000] dark:bg-[#2A2A2A] dark:text-white dark:border-white dark:shadow-[1px_1px_0px_0px_#ffffff]",
+                      ? "border-brand bg-brand text-white neo:rounded-none neo:border-black neo:bg-blue-700 neo:shadow-[2px_2px_0px_0px_#000000]"
+                      : "border-hairline bg-paper-100 text-ink neo:rounded-none neo:border-black neo:bg-[#F0F0E8] neo:shadow-[1px_1px_0px_0px_#000000]",
                   )}
                 >
                   <FileText className="h-5 w-5" strokeWidth={2} />
                 </span>
-                <span className="font-mono fresh:font-sans text-xs font-bold uppercase fresh:normal-case tracking-wide fresh:tracking-normal text-black dark:text-white">
+                <span className="text-xs font-bold text-ink neo:font-mono neo:uppercase">
                   PDF
                 </span>
-                <span className="font-mono fresh:font-sans text-[10px] text-[#878E99] dark:text-neutral-400">
-                  可打印文档
+                <span className="text-[10px] text-ink-500 neo:font-mono">
+                  {t("ws.export.pdfSub")}
                 </span>
-                <span className="font-mono fresh:font-sans text-[10px] text-[#878E99] dark:text-neutral-400">
+                <span className="text-[10px] text-ink-500 neo:font-mono">
                   {isHtmlTemplate
-                    ? "前端实时导出 PDF"
+                    ? t("ws.export.pdfRealtime")
                     : !pdfBlob
-                      ? "需要先渲染 PDF"
-                      : "免费不限次数导出"}
+                      ? t("ws.export.pdfNeedRenderHint")
+                      : t("ws.export.pdfFreeUnlimited")}
                 </span>
               </button>
 
@@ -218,22 +220,22 @@ export function ExportButton({
               >
                 <span
                   className={cn(
-                    "flex h-11 w-11 items-center justify-center",
+                    "flex h-11 w-11 items-center justify-center rounded-lg border",
                     format === "html"
-                      ? "bg-blue-700 text-white border border-black fresh:border-slate-200 shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm"
-                      : "bg-[#F0F0E8] fresh:bg-slate-50 text-black border border-black fresh:border-slate-200 shadow-[1px_1px_0px_0px_#000000] dark:bg-[#2A2A2A] dark:text-white dark:border-white dark:shadow-[1px_1px_0px_0px_#ffffff]",
+                      ? "border-brand bg-brand text-white neo:rounded-none neo:border-black neo:bg-blue-700 neo:shadow-[2px_2px_0px_0px_#000000]"
+                      : "border-hairline bg-paper-100 text-ink neo:rounded-none neo:border-black neo:bg-[#F0F0E8] neo:shadow-[1px_1px_0px_0px_#000000]",
                   )}
                 >
                   <Globe className="h-5 w-5" strokeWidth={2} />
                 </span>
-                <span className="font-mono fresh:font-sans text-xs font-bold uppercase fresh:normal-case tracking-wide fresh:tracking-normal text-black dark:text-white">
+                <span className="text-xs font-bold text-ink neo:font-mono neo:uppercase">
                   HTML
                 </span>
-                <span className="font-mono fresh:font-sans text-[10px] text-[#878E99] dark:text-neutral-400">
-                  自包含可编辑
+                <span className="text-[10px] text-ink-500 neo:font-mono">
+                  {t("ws.export.htmlSub")}
                 </span>
-                <span className="font-mono fresh:font-sans text-[10px] text-emerald-600 dark:text-emerald-400">
-                  零网络依赖·自带工具栏
+                <span className="text-[10px] text-emerald-600 dark:text-emerald-400 neo:font-mono">
+                  {t("ws.export.htmlHint")}
                 </span>
               </button>
 
@@ -244,22 +246,22 @@ export function ExportButton({
               >
                 <span
                   className={cn(
-                    "flex h-11 w-11 items-center justify-center",
+                    "flex h-11 w-11 items-center justify-center rounded-lg border",
                     format === "json"
-                      ? "bg-blue-700 text-white border border-black fresh:border-slate-200 shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm"
-                      : "bg-[#F0F0E8] fresh:bg-slate-50 text-black border border-black fresh:border-slate-200 shadow-[1px_1px_0px_0px_#000000] dark:bg-[#2A2A2A] dark:text-white dark:border-white dark:shadow-[1px_1px_0px_0px_#ffffff]",
+                      ? "border-brand bg-brand text-white neo:rounded-none neo:border-black neo:bg-blue-700 neo:shadow-[2px_2px_0px_0px_#000000]"
+                      : "border-hairline bg-paper-100 text-ink neo:rounded-none neo:border-black neo:bg-[#F0F0E8] neo:shadow-[1px_1px_0px_0px_#000000]",
                   )}
                 >
                   <FileJson className="h-5 w-5" strokeWidth={2} />
                 </span>
-                <span className="font-mono fresh:font-sans text-xs font-bold uppercase fresh:normal-case tracking-wide fresh:tracking-normal text-black dark:text-white">
+                <span className="text-xs font-bold text-ink neo:font-mono neo:uppercase">
                   JSON
                 </span>
-                <span className="font-mono fresh:font-sans text-[10px] text-[#878E99] dark:text-neutral-400">
-                  结构化数据
+                <span className="text-[10px] text-ink-500 neo:font-mono">
+                  {t("ws.export.jsonSub")}
                 </span>
-                <span className="font-mono fresh:font-sans text-[10px] text-[#878E99] dark:text-neutral-400">
-                  可再次导入编辑
+                <span className="text-[10px] text-ink-500 neo:font-mono">
+                  {t("ws.export.jsonHint")}
                 </span>
               </button>
             </div>
@@ -268,16 +270,16 @@ export function ExportButton({
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="rounded-none fresh:rounded-md border border-black fresh:border-slate-200 bg-[#F0F0E8] fresh:bg-slate-50 px-4 py-2 font-mono fresh:font-sans text-xs font-bold uppercase fresh:normal-case tracking-wide fresh:tracking-normal text-black shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm transition-colors hover:bg-[#E5E5E0] hover:translate-y-[1px] fresh:hover:translate-y-0 hover:translate-x-[1px] fresh:hover:translate-x-0 hover:shadow-none fresh:hover:shadow-sm dark:border-white dark:bg-[#2A2A2A] dark:text-white dark:shadow-[2px_2px_0px_0px_#ffffff] dark:hover:bg-[#3A3A3A]"
+                className="rounded-lg border border-hairline bg-paper-100 px-4 py-2 text-xs font-semibold text-ink transition-colors hover:bg-paper-200 neo:rounded-none neo:border-black neo:bg-[#F0F0E8] neo:font-mono neo:font-bold neo:uppercase neo:shadow-[2px_2px_0px_0px_#000000]"
               >
-                取消
+                {t("common.cancel")}
               </button>
               <button
                 type="button"
                 onClick={handleExport}
-                className="rounded-none fresh:rounded-md border border-black fresh:border-slate-200 bg-blue-700 px-5 py-2 font-mono fresh:font-sans text-xs font-bold uppercase fresh:normal-case tracking-wide fresh:tracking-normal text-white shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm transition-colors hover:bg-blue-800 hover:translate-y-[1px] fresh:hover:translate-y-0 hover:translate-x-[1px] fresh:hover:translate-x-0 hover:shadow-none fresh:hover:shadow-sm dark:border-white dark:shadow-[2px_2px_0px_0px_#ffffff]"
+                className="rounded-lg bg-brand px-5 py-2 text-xs font-semibold text-white transition-colors hover:bg-brand-deep neo:rounded-none neo:border neo:border-black neo:bg-blue-700 neo:font-mono neo:font-bold neo:uppercase neo:shadow-[2px_2px_0px_0px_#000000]"
               >
-                导出
+                {t("ws.export.btn")}
               </button>
             </div>
           </div>

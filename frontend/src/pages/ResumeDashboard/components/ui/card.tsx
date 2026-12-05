@@ -1,6 +1,10 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
 
+/**
+ * Dashboard 卡片基元。
+ * 基础类 = 高级质感（发丝边 + 双层投影 + 圆角），NEO 粗野风由 neo: 变体覆盖。
+ */
 const Card = React.forwardRef<
   HTMLDivElement,
   React.HTMLAttributes<HTMLDivElement>
@@ -8,7 +12,8 @@ const Card = React.forwardRef<
   <div
     ref={ref}
     className={cn(
-      "rounded-none fresh:rounded-md border border-black fresh:border-slate-200 bg-white text-black shadow-[4px_4px_0px_0px_#000000] fresh:shadow-sm",
+      "rounded-2xl border border-hairline bg-paper-50 text-ink shadow-elev-sm",
+      "neo:rounded-none neo:border-black neo:shadow-[4px_4px_0px_0px_#000000]",
       className
     )}
     {...props}
@@ -49,7 +54,7 @@ const CardDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <p
     ref={ref}
-    className={cn("text-sm font-mono text-[#878E99]", className)}
+    className={cn("text-sm text-ink-500 neo:font-mono neo:text-[#878E99]", className)}
     {...props}
   />
 ))
@@ -76,4 +81,3 @@ const CardFooter = React.forwardRef<
 CardFooter.displayName = "CardFooter"
 
 export { Card, CardHeader, CardFooter, CardTitle, CardDescription, CardContent }
-

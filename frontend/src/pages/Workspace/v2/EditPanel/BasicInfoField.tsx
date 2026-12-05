@@ -2,12 +2,13 @@ import { useId, type InputHTMLAttributes, type ReactNode } from 'react'
 import { cn } from '../../../../lib/utils'
 
 export const BASIC_INFO_CONTROL_CLASS = cn(
-  'h-11 w-full rounded-none fresh:rounded-md border px-3',
-  'border-black fresh:border-slate-200 bg-white text-[15px] text-slate-800',
-  'placeholder:text-slate-400 dark:border-white dark:bg-[#1C1C1C] dark:text-slate-100',
+  'h-11 w-full rounded-xl border border-hairline bg-paper-50 px-3',
+  'text-[15px] text-ink placeholder:text-ink-400',
   'transition-[border-color,box-shadow,background-color] duration-150',
-  'focus:outline-none focus:ring-2 focus:ring-blue-700 fresh:focus:ring-blue-200',
-  'focus:border-black fresh:focus:border-blue-400 dark:focus:ring-blue-900/50',
+  'focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20',
+  'neo:rounded-none neo:border-black neo:bg-white neo:text-slate-800 neo:placeholder:text-slate-400',
+  'neo:focus:border-black neo:focus:ring-blue-700',
+  'dark:border-white dark:bg-[#1C1C1C] dark:text-slate-100 dark:focus:ring-blue-900/50',
 )
 
 interface BasicInfoFieldProps {
@@ -26,7 +27,7 @@ export function BasicInfoField({ label, actions, className, children }: BasicInf
       <div className="flex h-8 items-center justify-between gap-2">
         <label
           htmlFor={controlId}
-          className="font-mono fresh:font-sans text-xs fresh:text-sm font-bold fresh:font-medium text-[#444850] fresh:text-slate-600 dark:text-slate-300"
+          className="text-sm font-medium text-ink-500 neo:font-mono neo:text-xs neo:font-bold neo:text-[#444850] dark:text-slate-300"
         >
           {label}
         </label>

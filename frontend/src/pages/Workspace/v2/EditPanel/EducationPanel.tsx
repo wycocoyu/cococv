@@ -37,6 +37,7 @@ import {
 } from '../constants/schoolLogos'
 
 import { AIImportButton } from '@/components/common/AIImportButton';
+import { useLocale } from '@/contexts/LocaleContext'
 
 interface EducationPanelProps {
   educations: Education[]
@@ -835,6 +836,7 @@ const EducationPanel = ({
   onAIImport,
   resumeData,
 }: EducationPanelProps) => {
+  const { t } = useLocale()
   const handleCreate = () => {
     const newEdu: Education = {
       id: generateId(),
@@ -859,7 +861,7 @@ const EducationPanel = ({
 
       <div className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-neutral-400 px-1">
         <GripVertical className="w-3.5 h-3.5" />
-        可拖拽调整顺序
+        {t('ws.panel.dragHint')}
       </div>
 
       <Reorder.Group axis="y" values={educations} onReorder={onReorder} className="space-y-3">
@@ -879,7 +881,7 @@ const EducationPanel = ({
         className={EDITOR_ADD_BUTTON_CLASS}
       >
         <PlusCircle className="w-4 h-4" />
-        添加教育经历
+        {t('ws.panel.addEdu')}
       </button>
     </div>
   )

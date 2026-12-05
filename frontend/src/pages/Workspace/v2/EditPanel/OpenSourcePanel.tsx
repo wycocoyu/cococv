@@ -7,6 +7,7 @@ import { PlusCircle, ChevronDown, Eye, GripVertical, Trash2 } from 'lucide-react
 import { cn } from '../../../../lib/utils'
 import type { OpenSource, GlobalSettings, ResumeData } from '../types'
 import { AIImportButton } from '@/components/common/AIImportButton'
+import { useLocale } from '@/contexts/LocaleContext'
 import Field from './Field'
 import {
   EDITOR_ADD_BUTTON_CLASS,
@@ -293,6 +294,7 @@ function OpenSourceItem({
 }
 
 export default function OpenSourcePanel({ openSources, onUpdate, onDelete, onReorder, onAIImport, resumeData, globalSettings, updateGlobalSettings }: OpenSourcePanelProps) {
+  const { t } = useLocale()
   const handleCreate = () => {
     const newItem: OpenSource = {
       id: generateId(),
@@ -319,7 +321,7 @@ export default function OpenSourcePanel({ openSources, onUpdate, onDelete, onReo
 
       <div className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-neutral-400 px-1">
         <GripVertical className="w-3.5 h-3.5" />
-        可拖拽调整顺序
+        {t('ws.panel.dragHint')}
       </div>
 
       <Reorder.Group axis="y" values={openSources} onReorder={onReorder} className="space-y-3">
@@ -333,7 +335,7 @@ export default function OpenSourcePanel({ openSources, onUpdate, onDelete, onReo
         className={EDITOR_ADD_BUTTON_CLASS}
       >
         <PlusCircle className="w-4 h-4" />
-        添加开源经历
+        {t('ws.panel.addOs')}
       </button>
     </div>
   )

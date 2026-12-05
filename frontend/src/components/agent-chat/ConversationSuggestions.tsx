@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useLocale } from "@/contexts/LocaleContext";
 
 export interface ConversationSuggestion {
   text: string;
@@ -13,6 +14,7 @@ export default function ConversationSuggestions({
   suggestions: ConversationSuggestion[];
   onSuggestionClick?: (message: string) => void;
 }) {
+  const { t } = useLocale();
   const [expandedIdx, setExpandedIdx] = useState<number | null>(null);
   const [templateInput, setTemplateInput] = useState("");
 
@@ -31,7 +33,7 @@ export default function ConversationSuggestions({
   return (
     <div className="chat-message-enter mb-2 mt-3">
       <p className="mb-2.5 px-1 text-xs font-medium tracking-wide text-chat-ink-muted">
-        下一步建议
+        {t("chat.suggestions.title")}
       </p>
       <div className="flex flex-col gap-2">
         {suggestions.map((item, index) => {
@@ -56,7 +58,7 @@ export default function ConversationSuggestions({
                       submitTemplate(item);
                     }
                   }}
-                  placeholder="输入岗位名称..."
+                  placeholder={t("chat.suggestions.placeholder")}
                   className="min-w-[80px] flex-1 rounded-none fresh:rounded-lg border border-black fresh:border-slate-200 bg-chat-canvas px-2 py-1 text-sm focus:outline-none focus:ring-1 focus:ring-chat-accent/30"
                 />
                 {parts[1] && (
@@ -68,7 +70,7 @@ export default function ConversationSuggestions({
                   disabled={!templateInput.trim()}
                   className="shrink-0 rounded-none fresh:rounded-lg border border-black fresh:border-slate-200 bg-chat-accent-deep px-3 py-1 text-xs font-medium text-white transition-colors hover:bg-chat-accent-deep/90 disabled:cursor-not-allowed disabled:opacity-40"
                 >
-                  发送
+                  {t("chat.composer.send")}
                 </button>
               </div>
             );

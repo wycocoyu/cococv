@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { useLocale } from "@/contexts/LocaleContext";
 import {
   ArrowUp,
   Eye,
@@ -50,6 +51,7 @@ export default function Composer({
   previewConcealed = false,
   onRevealPreview,
 }: ComposerProps) {
+  const { t } = useLocale();
   // 图片附件缩略图：为图片型附件生成 objectURL，随附件变化重建并回收，避免内存泄漏
   const [imagePreviewUrls, setImagePreviewUrls] = useState<Map<File, string>>(
     () => new Map(),
@@ -118,8 +120,8 @@ export default function Composer({
                     type="button"
                     onClick={() => onRemoveAttachment(file)}
                     className="rounded-none fresh:rounded-lg p-0.5 text-chat-ink-muted hover:text-chat-ink dark:hover:text-slate-200"
-                    aria-label="移除已上传文件"
-                    title="移除文件"
+                    aria-label={t("chat.composer.removeFileAria")}
+                    title={t("chat.composer.removeFile")}
                   >
                     <X className="size-3" />
                   </button>
@@ -136,8 +138,8 @@ export default function Composer({
           onPaste={handlePaste}
           placeholder={
             isProcessing
-              ? "正在生成回复…（可点右侧停止）"
-              : "输入消息…（例如：应聘后端开发、帮我优化简历）"
+              ? t("chat.composer.placeholderBusy")
+              : t("chat.composer.placeholderIdle")
           }
           className="min-h-[92px] w-full resize-none bg-transparent px-4 pt-3 text-base text-chat-ink outline-none placeholder:text-chat-ink-muted/70 dark:text-slate-200"
         />
@@ -153,8 +155,8 @@ export default function Composer({
                   ? "cursor-not-allowed border-black fresh:border-slate-200/30 text-chat-ink-muted/40 dark:border-slate-600 dark:text-slate-500"
                   : "border-black fresh:border-slate-200 text-chat-ink-muted shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm hover:text-chat-accent-deep hover:shadow-none hover:translate-x-[1px] hover:translate-y-[1px] dark:border-white dark:shadow-[2px_2px_0px_0px_#ffffff]"
               }`}
-              title={isUploadingFile ? "上传中..." : "上传文件"}
-              aria-label="上传文件"
+              title={isUploadingFile ? t("chat.composer.uploading") : t("chat.composer.upload")}
+              aria-label={t("chat.composer.upload")}
             >
               <Plus className="size-4" />
             </button>
@@ -170,11 +172,11 @@ export default function Composer({
                   ? "border-black fresh:border-slate-200 bg-chat-canvas text-chat-accent-deep shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm dark:border-white dark:bg-amber-500/10 dark:text-amber-200"
                   : "border-black fresh:border-slate-200 text-chat-ink-muted shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm hover:text-chat-accent-deep hover:shadow-none hover:translate-x-[1px] hover:translate-y-[1px] dark:border-white dark:shadow-[2px_2px_0px_0px_#ffffff]"
               }`}
-              title="展示简历"
-              aria-label="展示简历"
+              title={t("chat.composer.showResume")}
+              aria-label={t("chat.composer.showResume")}
             >
               <FileText className="size-4" />
-              <span className="text-sm font-medium">展示简历</span>
+              <span className="text-sm font-medium">{t("chat.composer.showResume")}</span>
             </button>
 
             {/* 预览「视觉隐藏但保持渲染」时的低调展开入口：无边框无文字的
@@ -183,8 +185,8 @@ export default function Composer({
               <button
                 type="button"
                 onClick={onRevealPreview}
-                title="展开预览"
-                aria-label="展开预览"
+                title={t("chat.composer.revealPreview")}
+                aria-label={t("chat.composer.revealPreview")}
                 className="size-8 rounded-none fresh:rounded-lg flex items-center justify-center text-chat-ink-muted/50 transition-colors hover:text-chat-ink dark:text-slate-500 dark:hover:text-slate-200"
               >
                 <Eye className="size-4" />
@@ -197,8 +199,8 @@ export default function Composer({
               type="button"
               onClick={onStop}
               className="size-8 rounded-none fresh:rounded-lg flex items-center justify-center border-2 fresh:border border-black fresh:border-slate-200 fresh:border-slate-200 bg-red-600 text-white shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm transition-all hover:bg-red-700 hover:shadow-none hover:translate-x-[1px] hover:translate-y-[1px] active:translate-x-[1px] active:translate-y-[1px] dark:border-white dark:shadow-[2px_2px_0px_0px_#ffffff]"
-              title="停止生成"
-              aria-label="停止生成"
+              title={t("chat.composer.stop")}
+              aria-label={t("chat.composer.stop")}
             >
               <Square className="size-3.5 fill-current" />
             </button>
@@ -217,8 +219,8 @@ export default function Composer({
                   ? "cursor-not-allowed border-black fresh:border-slate-200/30 bg-chat-canvas text-chat-ink-muted dark:border-slate-600 dark:bg-slate-700 dark:text-slate-400"
                   : "border-black fresh:border-slate-200 bg-chat-accent text-white shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm hover:bg-chat-accent-deep hover:shadow-none hover:translate-x-[1px] hover:translate-y-[1px] dark:border-white dark:shadow-[2px_2px_0px_0px_#ffffff]"
               }`}
-              title="发送消息"
-              aria-label="发送消息"
+              title={t("chat.composer.send")}
+              aria-label={t("chat.composer.send")}
             >
               <ArrowUp className="size-4" strokeWidth={2.5} />
             </button>

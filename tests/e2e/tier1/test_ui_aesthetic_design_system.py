@@ -28,12 +28,13 @@ def test_t1_f16_01_settings_page_production_contract():
 
 
 def test_t1_f16_02_tailwind_design_tokens_and_skins():
-    """TEST-T1-F16-02: Verify tailwind.css defines fresh skin semantic tokens."""
+    """TEST-T1-F16-02: Verify tailwind.css defines Editorial multi-skin semantic tokens."""
     css_file = WORKTREE_ROOT / "frontend" / "src" / "tailwind.css"
     assert css_file.exists(), f"Tailwind stylesheet must exist at {css_file}"
     content = css_file.read_text(encoding="utf-8")
 
-    assert "[data-skin='fresh']" in content or 'data-skin="fresh"' in content
+    for skin in ("paper", "neo", "draft", "ink", "aurora"):
+        assert f"[data-skin='{skin}']" in content or f'data-skin="{skin}"' in content
     assert "--chat-canvas" in content
     assert "--chat-ink" in content
     assert "--chat-accent" in content

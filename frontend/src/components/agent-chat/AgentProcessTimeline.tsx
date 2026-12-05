@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { CheckCircle2, Circle, CircleX, LoaderCircle, Wrench } from "lucide-react";
 import ThoughtProcess from "@/components/chat/ThoughtProcess";
+import { useLocale } from "@/contexts/LocaleContext";
 import type { AgentProcessNode } from "@/types/chat";
 import type { PresentedProcessNode } from "@/agent-presentation/ConversationPresentation";
 
@@ -20,6 +21,7 @@ function ToolProcessCard({
 }: {
   node: ToolProcessNode;
 }) {
+  const { t } = useLocale();
   const isRunning = node.status === "running";
   const isError = node.status === "error";
   const progress = isRunning ? node.progress : undefined;
@@ -55,29 +57,29 @@ function ToolProcessCard({
             }`}
           >
             {progress
-              ? `诊断中 ${progress.current}/${progress.total}`
+              ? t("chat.process.diagnosing", { current: progress.current, total: progress.total })
               : isRunning
-                ? "执行中"
+                ? t("chat.process.running")
                 : isError
-                  ? "执行失败"
-                  : "执行成功"}
+                  ? t("chat.process.failed")
+                  : t("chat.process.success")}
           </span>
         </div>
         {progress && (
           <div className="mt-3 space-y-2.5">
             <div className="flex items-center justify-between gap-3 text-xs">
               <span className="font-medium text-chat-ink dark:text-slate-100">
-                当前：{progress.label}
+                {t("chat.process.current", { label: progress.label })}
               </span>
-              <span className="text-chat-ink-muted">正在逐项核对</span>
+              <span className="text-chat-ink-muted">{t("chat.process.checking")}</span>
             </div>
             <div
               role="progressbar"
-              aria-label="简历诊断进度"
+              aria-label={t("chat.process.progressAria")}
               aria-valuemin={0}
               aria-valuemax={progress.total}
               aria-valuenow={progress.current}
-              aria-valuetext={`第 ${progress.current}/${progress.total} 阶段正在进行，报告尚未完成`}
+              aria-valuetext={t("chat.process.progressText", { current: progress.current, total: progress.total })}
               className="h-1.5 overflow-hidden rounded-full bg-chat-canvas dark:bg-slate-800"
             >
               <div

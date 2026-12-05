@@ -4,13 +4,17 @@ import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "@/lib/utils"
 
 const alertVariants = cva(
-  "relative w-full rounded-none fresh:rounded-lg border border-black fresh:border-slate-200 shadow-[4px_4px_0px_0px_#000000] fresh:shadow-md p-4 [&>svg~*]:pl-7 [&>svg+div]:translate-y-[-3px] [&>svg]:absolute [&>svg]:left-4 [&>svg]:top-4",
+  [
+    "relative w-full rounded-xl border border-hairline p-4",
+    "[&>svg~*]:pl-7 [&>svg+div]:translate-y-[-3px] [&>svg]:absolute [&>svg]:left-4 [&>svg]:top-4",
+    "neo:rounded-none neo:border-black neo:shadow-[4px_4px_0px_0px_#000000]",
+  ].join(" "),
   {
     variants: {
       variant: {
-        default: "bg-[#F0F0E8] fresh:bg-slate-50 text-black [&>svg]:text-black",
+        default: "bg-paper-100/80 text-ink [&>svg]:text-ink neo:bg-[#F0F0E8]",
         destructive:
-          "border-black fresh:border-slate-200 bg-[#B91C1C] text-white [&>svg]:text-white",
+          "border-red-600 bg-red-600 text-white [&>svg]:text-white neo:border-black neo:bg-[#B91C1C]",
       },
     },
     defaultVariants: {
@@ -38,7 +42,7 @@ const AlertTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <h5
     ref={ref}
-    className={cn("mb-1 font-mono font-bold uppercase tracking-wide leading-none", className)}
+    className={cn("mb-1 text-sm font-semibold leading-none neo:font-mono neo:font-bold neo:uppercase neo:tracking-wide", className)}
     {...props}
   />
 ))
@@ -50,7 +54,7 @@ const AlertDescription = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn("text-sm font-mono [&_p]:leading-relaxed", className)}
+    className={cn("text-sm [&_p]:leading-relaxed neo:font-mono", className)}
     {...props}
   />
 ))

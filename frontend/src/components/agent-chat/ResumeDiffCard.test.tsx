@@ -26,6 +26,7 @@ describe("ResumeDiffCard · 无 ResumeProvider 也不崩（可选 context 降级
   let root: Root;
 
   beforeEach(() => {
+    localStorage.setItem("app-language", "zh");
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);

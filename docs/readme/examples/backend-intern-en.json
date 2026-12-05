@@ -1,0 +1,97 @@
+{
+  "section_order": [
+    "education",
+    "internships",
+    "projects",
+    "opensource",
+    "skills"
+  ],
+  "resume": {
+    "name": "Alex Zhang (Backend Example)",
+    "objective": "Backend Engineer (Go / Java)",
+    "blog": "https://github.com/wycocoyu",
+    "contact": {
+      "phone": "+1 (415) ***-0000",
+      "email": "demo@cococv.cn",
+      "location": "Beijing"
+    },
+    "globalSettings": {
+      "baseFontSize": 10,
+      "pageMargin": "compact",
+      "lineSpacing": 1.0,
+      "experienceListType": "none",
+      "projectLinkDisplay": "icon",
+      "openSourceRepoDisplay": "inline",
+      "openSourceRepoLabel": "GitHub",
+      "fieldLabelModes": {
+        "blog": "icon"
+      }
+    },
+    "sectionTitles": {
+      "education": "Education",
+      "internships": "Internship Experience",
+      "projects": "Selected Projects",
+      "openSource": "Open Source & PRs",
+      "skills": "Technical Skills"
+    },
+    "education": [
+      {
+        "school": "Tsinghua University",
+        "major": "Computer Science & Technology",
+        "degree": "B.S. (GPA 3.88 / 4.0 · Top 8%)",
+        "date": "2022.09 - 2026.06",
+        "logo": "清华大学",
+        "details": "Coursework: Operating Systems, Distributed Systems, Networking, Databases; First-Class Scholarship, ICPC Regional Silver Medalist"
+      }
+    ],
+    "internships": [
+      {
+        "title": "ByteDance",
+        "subtitle": "Infrastructure · Backend Engineer Intern",
+        "date": "2025.06 - 2025.10",
+        "logo": "bytedance",
+        "highlights": [
+          "<ul><li><strong>High-Concurrency API Gateway Refactor:</strong> Re-architected core internal Go API gateway forwarding path using <strong>epoll zero-copy & lock-free local route caching</strong>, cutting P99 latency from 48ms to 14ms under 120k+ QPS load tests.</li><li><strong>Multi-Tier Cache Shield:</strong> Designed a <strong>Singleflight + Local LRU + Redis</strong> three-layer guard for hot config reads, blocking 96%+ thundering-herd spikes and keeping primary DB CPU under 35%.</li><li><strong>Observability & Profiling:</strong> Integrated OpenTelemetry distributed tracing and dynamic sampling; used pprof to fix 4 goroutine leaks and mutex hotspots, lowering production CPU utilization by 22%.</li></ul>"
+        ]
+      },
+      {
+        "title": "Tencent",
+        "subtitle": "Tencent Cloud Storage · Backend Engineer Intern",
+        "date": "2025.02 - 2025.05",
+        "logo": "tencent",
+        "highlights": [
+          "<ul><li><strong>Object Storage Metadata Sharding:</strong> Refactored massive small-file metadata index service (Java / RocksDB) with <strong>consistent hashing & batched async flush</strong>, boosting single-node write throughput by 2.1x.</li><li><strong>Idempotent Lifecycle Pipeline:</strong> Rebuilt async expiration tasks with Kafka DLQ and state machine, eliminating cross-AZ duplicate delete hazards across 80M+ daily expired objects.</li><li><strong>Resilience & Fault Injection:</strong> Added tiered token-bucket rate limiting and hotspot circuit breakers, sustaining 99.99% core read availability during single-AZ chaos drills.</li></ul>"
+        ]
+      }
+    ],
+    "projects": [
+      {
+        "name": "TinyKV Distributed Key-Value Store",
+        "role": "Core Developer",
+        "date": "2024.09 - 2025.01",
+        "link": "https://github.com/wycocoyu/cococv",
+        "highlights": [
+          "<strong>Multi-Raft & Linearizable Reads:</strong> Implemented Multi-Raft state machine, Leader Lease, and ReadIndex in Go from scratch, supporting linearizable reads and sub-second failover across 5-node clusters.",
+          "<strong>MVCC & Streaming Snapshots:</strong> Built MVCC transaction isolation on RocksDB ColumnFamilies with chunked snapshot streaming, cutting node recovery time by 60% under chaos partition tests.",
+          "<strong>Distributed Transactions & Tuning:</strong> Shipped Percolator 2PC and lock-conflict backoff, improving YCSB mixed read/write throughput by 1.8x."
+        ]
+      }
+    ],
+    "openSource": [
+      {
+        "name": "oceanbase/powercontext",
+        "role": "Contributor",
+        "date": "2025.03 - Present",
+        "repo": "https://github.com/oceanbase/powercontext",
+        "description": "<ul><li><strong>Profile Prompt Management (<a href='https://github.com/oceanbase/powercontext/pull/2721'>PR #2721</a>):</strong> Added online viewing and editing for generated Profile prompts in the Dashboard to close config observability gaps.</li><li><strong>Persistent Env Identity Fix (<a href='https://github.com/oceanbase/powercontext/pull/2939'>PR #2939</a>):</strong> Ignored transient st_dev device-id drift during persistent env-file verification after container rebuilds.</li></ul>"
+      }
+    ],
+    "skillContent": "<ul><li><strong>Languages: </strong>Proficient in <strong>Go</strong> (concurrency, GMP scheduler, pprof) and <strong>Java</strong> (JVM, Spring Boot); familiar with C++, Python, Shell</li><li><strong>Storage & Middleware: </strong>Deep knowledge of <strong>MySQL</strong> (InnoDB indexing & locks), <strong>Redis</strong> (persistence & cluster sharding), <strong>Kafka</strong>, and <strong>RocksDB</strong></li><li><strong>Cloud Native: </strong>Experienced with Docker, Kubernetes, Prometheus, OpenTelemetry, high-QPS load testing, and production debugging</li></ul>",
+    "skills": [
+      {
+        "category": "",
+        "details": "<ul><li><strong>Languages: </strong>Proficient in <strong>Go</strong> (concurrency, GMP scheduler, pprof) and <strong>Java</strong> (JVM, Spring Boot); familiar with C++, Python, Shell</li><li><strong>Storage & Middleware: </strong>Deep knowledge of <strong>MySQL</strong> (InnoDB indexing & locks), <strong>Redis</strong> (persistence & cluster sharding), <strong>Kafka</strong>, and <strong>RocksDB</strong></li><li><strong>Cloud Native: </strong>Experienced with Docker, Kubernetes, Prometheus, OpenTelemetry, high-QPS load testing, and production debugging</li></ul>"
+      }
+    ]
+  }
+}

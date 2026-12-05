@@ -2,18 +2,286 @@
 @tailwind components;
 @tailwind utilities;
 
-/* chat-* 语义 token 换肤（与 tailwind.config.js 的 var(--chat-*) 对应）。
-   NEO 默认值由 config 的 fallback 提供；清新皮肤在这里改写变量，
-   AI 助手 / 我的简历等所有用 chat-* 类的界面一次生效。 */
-[data-skin='fresh'] {
-  --chat-canvas: #f8fafc; /* slate-50 */
-  --chat-ink: #0f172a; /* slate-900 */
-  --chat-ink-muted: #64748b; /* slate-500 */
-  --chat-accent: #4285f4;
-  --chat-accent-deep: #3367d6;
-  --chat-user-bubble: #dbeafe; /* blue-100 */
-  --chat-surface: #ffffff;
-  --chat-border: #e2e8f0; /* slate-200，替代 NEO 的纯黑边 */
+/* chat-* 语义 token（与 tailwind.config.js 的 var(--chat-*) 对应）。
+   历史上这里只给 fresh 皮肤改写变量；皮肤改名后 fresh 已不存在，
+   改为让 chat-* 整体跟随 --ed-* 皮肤变量，对话页因此自动跟随四套皮肤，
+   无需逐个改组件里的类名。
+   注意 --ed-* 存的是空格分隔的 RGB 通道，这里必须包一层 rgb() 才能当颜色值用。 */
+:root,
+[data-skin='paper'],
+[data-skin='neo'],
+[data-skin='ink'],
+[data-skin='aurora'] {
+  --chat-canvas: rgb(var(--ed-paper));
+  --chat-ink: rgb(var(--ed-ink));
+  --chat-ink-muted: rgb(var(--ed-ink-500));
+  --chat-accent: rgb(var(--ed-brand));
+  --chat-accent-deep: rgb(var(--ed-brand-deep));
+  --chat-user-bubble: rgb(var(--ed-brand-soft));
+  --chat-surface: rgb(var(--ed-paper-50));
+  --chat-border: rgb(var(--ed-hairline));
+}
+
+/* ──────────────────────────────────────────────────────────────
+   Editorial 高级质感:皮肤变量 + 签名级视觉元素
+
+   设计原则:暖纸白画布 + 墨黑文字 + 单一强调色;靠留白、字阶与投影层级出高级感,
+   不用大面积色块堆叠。
+
+   换肤机制:每套皮肤只覆盖一组 --ed-* 变量(颜色)+ 少量 --ed-mark-* 变量,
+   tailwind.config.js 里的 paper / ink / hairline / brand 全部引用这些变量,
+   因此新增皮肤不需要写新的 tailwind 变体类。只有 NEO 的「结构」差异
+   (粗边 / 硬阴影 / 直角)才走 neo: 变体类。
+   ────────────────────────────────────────────────────────────── */
+
+/* 纸白（默认）:从简历的材料里取色——简历打印在白纸上,不是米色纸。
+   底 = 真白,墨 = 近黑,分隔线 = 中性灰。
+   强调色只有两个且各有时机:
+   - brand 蓝:身份与可交互(链接、主按钮)
+   - red 红笔:校对批改(删除线、批注),只在「改简历」的语境出现
+   刻意避开 SD9 的米色/沙色底与 SD1 的奶油配赤陶组合。 */
+:root,
+[data-skin='paper'] {
+  --ed-paper: 255 255 255;
+  --ed-paper-50: 255 255 255;
+  --ed-paper-100: 248 248 249;
+  --ed-paper-200: 240 240 242;
+  --ed-paper-300: 226 226 230;
+  --ed-ink: 10 10 11;
+  --ed-ink-900: 24 24 26;
+  --ed-ink-700: 58 58 62;
+  --ed-ink-500: 102 102 108;
+  --ed-ink-400: 140 140 147;
+  --ed-ink-300: 184 184 190;
+  --ed-hairline: 228 228 231;
+  --ed-brand: 37 99 235;
+  --ed-brand-deep: 29 78 216;
+  --ed-brand-soft: 239 246 255;
+  --ed-red: 220 38 38;
+  --ed-red-soft: 254 242 242;
+  --ed-shadow: 10 10 11;
+  --ed-mark-bg: 10 10 11;
+  --ed-mark-fg: 255 255 255;
+  --ed-dot: 10 10 11;
+}
+
+/* 粗野:保留原有 NEO 配色,结构差异另由 neo: 变体类处理 */
+[data-skin='neo'] {
+  --ed-paper: 246 243 236;
+  --ed-paper-50: 255 253 248;
+  --ed-paper-100: 240 240 232;
+  --ed-paper-200: 229 229 224;
+  --ed-paper-300: 216 216 210;
+  --ed-ink: 10 10 10;
+  --ed-ink-900: 20 20 20;
+  --ed-ink-700: 58 58 58;
+  --ed-ink-500: 100 100 100;
+  --ed-ink-400: 135 142 153;
+  --ed-ink-300: 180 180 180;
+  --ed-hairline: 10 10 10;
+  --ed-brand: 66 133 244;
+  --ed-brand-deep: 51 103 214;
+  --ed-brand-soft: 215 231 255;
+  --ed-red: 220 38 38;
+  --ed-red-soft: 254 242 242;
+  --ed-shadow: 0 0 0;
+  --ed-mark-bg: 66 133 244;
+  --ed-mark-fg: 10 10 10;
+  --ed-dot: 10 10 10;
+}
+
+/* 草稿:取自 NewJeans「Right Now」时期视觉。
+   纪律是只有两色——白 + 一个亮蓝,连红笔也用这个蓝(两色纪律优先于「红色=批改」的语义)。
+   方格纸底不是装饰纹理:简历本来就是写在草稿纸上的,这是主体自带的材料。 */
+[data-skin='draft'] {
+  --ed-paper: 255 255 255;
+  --ed-paper-50: 255 255 255;
+  --ed-paper-100: 244 247 251;
+  --ed-paper-200: 232 238 246;
+  --ed-paper-300: 214 224 238;
+  --ed-ink: 10 10 11;
+  --ed-ink-900: 24 24 26;
+  --ed-ink-700: 58 58 62;
+  --ed-ink-500: 102 102 108;
+  --ed-ink-400: 140 140 147;
+  --ed-ink-300: 184 184 190;
+  --ed-hairline: 216 222 232;
+  --ed-brand: 61 155 233;
+  --ed-brand-deep: 38 128 206;
+  --ed-brand-soft: 226 240 252;
+  --ed-red: 61 155 233;
+  --ed-red-soft: 226 240 252;
+  --ed-shadow: 10 10 11;
+  --ed-mark-bg: 61 155 233;
+  --ed-mark-fg: 255 255 255;
+  --ed-dot: 61 155 233;
+}
+
+/* 墨夜:参考 claude.ai 应用的暖调深色 #191919 */
+[data-skin='ink'] {
+  --ed-paper: 25 25 25;
+  --ed-paper-50: 32 32 32;
+  --ed-paper-100: 38 38 38;
+  --ed-paper-200: 48 48 48;
+  --ed-paper-300: 62 62 62;
+  --ed-ink: 250 249 245;
+  --ed-ink-900: 240 239 235;
+  --ed-ink-700: 200 198 192;
+  --ed-ink-500: 150 148 142;
+  --ed-ink-400: 120 118 112;
+  --ed-ink-300: 90 88 84;
+  --ed-hairline: 56 56 56;
+  --ed-brand: 120 160 255;
+  --ed-brand-deep: 150 185 255;
+  --ed-brand-soft: 40 48 66;
+  --ed-red: 248 113 113;
+  --ed-red-soft: 60 28 28;
+  --ed-shadow: 0 0 0;
+  --ed-mark-bg: 250 249 245;
+  --ed-mark-fg: 25 25 25;
+  --ed-dot: 250 249 245;
+}
+
+/* 极光:参考 MiniMax 的紫色渐变强调 + 毛玻璃质感 */
+[data-skin='aurora'] {
+  --ed-paper: 252 251 253;
+  --ed-paper-50: 255 255 255;
+  --ed-paper-100: 246 244 250;
+  --ed-paper-200: 236 233 244;
+  --ed-paper-300: 222 218 234;
+  --ed-ink: 24 24 27;
+  --ed-ink-900: 32 32 36;
+  --ed-ink-700: 62 62 70;
+  --ed-ink-500: 108 108 118;
+  --ed-ink-400: 146 146 156;
+  --ed-ink-300: 186 186 194;
+  --ed-hairline: 230 226 238;
+  --ed-brand: 124 92 255;
+  --ed-brand-deep: 98 66 230;
+  --ed-brand-soft: 240 235 255;
+  --ed-red: 220 38 38;
+  --ed-red-soft: 254 242 242;
+  --ed-shadow: 60 40 120;
+  --ed-mark-bg: 124 92 255;
+  --ed-mark-fg: 255 255 255;
+  --ed-dot: 124 92 255;
+}
+
+@layer components {
+  /* 画布:纸白/墨夜/极光保持素面——简历是白纸,不该有纹理。
+     只有 NEO 皮肤保留网格,因为那是它自己的结构语言。 */
+  .ed-canvas {
+    background-color: rgb(var(--ed-paper));
+  }
+
+  [data-skin='neo'] .ed-canvas {
+    background-image: linear-gradient(rgba(10, 10, 10, 0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(10, 10, 10, 0.05) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+
+  /* 红笔删除线:校对批改的签名动作。
+     原文保留可读的墨色,只让删除线用红笔色——划掉但看得清。 */
+  .pen-strike {
+    color: rgb(var(--ed-ink-500));
+    text-decoration: line-through;
+    text-decoration-color: rgb(var(--ed-red));
+    text-decoration-thickness: 1.5px;
+  }
+
+  /* 批注:红笔手写感的边注,只用于指出问题 */
+  .pen-note {
+    color: rgb(var(--ed-red));
+  }
+
+  /* 黑底高亮块:标题里只给一个词组,制造全页唯一的视觉重心。
+     左右留 0.16em 呼吸间隙,避免与前一个汉字贴死 */
+  .ed-mark {
+    display: inline-block;
+    margin: 0 0.16em;
+    background-color: rgb(var(--ed-mark-bg));
+    color: rgb(var(--ed-mark-fg));
+    padding: 0.02em 0.28em 0.08em;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+
+  /* 眉标:小字等宽 + 前置短横线,替代旧版的蓝色实心药丸 */
+  .ed-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.625rem;
+    font-family: "JetBrains Mono", "SF Mono", ui-monospace, Menlo, Consolas,
+      monospace;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgb(var(--ed-ink-500));
+  }
+
+  .ed-eyebrow::before {
+    content: "";
+    display: block;
+    width: 1.5rem;
+    height: 1px;
+    background-color: rgb(var(--ed-ink));
+  }
+
+  /* 卡片:发丝边 + 双层投影,悬停时只抬升投影不位移,保持克制 */
+  .ed-card {
+    background-color: rgb(var(--ed-paper-50));
+    border: 1px solid rgb(var(--ed-hairline));
+    border-radius: 1rem;
+    box-shadow: 0 1px 2px 0 rgb(var(--ed-shadow) / 0.04),
+      0 4px 12px -2px rgb(var(--ed-shadow) / 0.05);
+    transition: box-shadow 220ms cubic-bezier(0.16, 1, 0.3, 1),
+      border-color 220ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .ed-card:hover {
+    border-color: rgb(var(--ed-paper-300));
+    box-shadow: 0 2px 4px -1px rgb(var(--ed-shadow) / 0.03),
+      0 12px 32px -4px rgb(var(--ed-shadow) / 0.07);
+  }
+
+  /* NEO 皮肤:卡片回退到黑粗边 + 硬投影 + 直角 */
+  [data-skin='neo'] .ed-card {
+    background-color: #ffffff;
+    border: 2px solid #000000;
+    border-radius: 0;
+    box-shadow: 4px 4px 0 0 #000000;
+  }
+
+  [data-skin='neo'] .ed-card:hover {
+    box-shadow: 2px 2px 0 0 #000000;
+  }
+
+  [data-skin='neo'] .ed-eyebrow {
+    background-color: #d7e7ff;
+    color: #1a73e8;
+    padding: 0.25rem 0.5rem;
+    letter-spacing: 0.06em;
+  }
+
+  [data-skin='neo'] .ed-eyebrow::before {
+    display: none;
+  }
+
+  [data-skin='neo'] .ed-canvas {
+    background-color: #f6f3ec;
+  }
+
+  /* 草稿:方格纸。网格线用发丝色,间距 28px,与卡片圆角节奏对齐 */
+  [data-skin='draft'] .ed-canvas {
+    background-image: linear-gradient(
+        to right,
+        rgb(var(--ed-hairline) / 0.7) 1px,
+        transparent 1px
+      ),
+      linear-gradient(to bottom, rgb(var(--ed-hairline) / 0.7) 1px, transparent 1px);
+    background-size: 28px 28px;
+  }
 }
 
 /* 隐藏滚动条 */

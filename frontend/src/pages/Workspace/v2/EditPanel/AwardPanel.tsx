@@ -20,6 +20,7 @@ import {
 } from './editorStyles'
 import MonthYearPicker from '../shared/MonthYearPicker'
 import { AIImportButton } from '@/components/common/AIImportButton'
+import { useLocale } from '@/contexts/LocaleContext'
 
 const AWARD_LEVEL_OPTIONS = ['', '校级', '省级', '市级', '国家级'] as const
 
@@ -181,6 +182,7 @@ export default function AwardPanel({
   awardsListType = 'unordered',
   onChangeAwardsListType,
 }: AwardPanelProps) {
+  const { t } = useLocale()
   const handleCreate = () => {
     const newItem: Award = {
       id: generateId(),
@@ -208,7 +210,7 @@ export default function AwardPanel({
             className={cn(
               'px-3 py-1.5 rounded-none fresh:rounded-md text-xs font-semibold border transition-colors',
               awardsListType === 'unordered'
-                ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-black dark:border-white'
+                ? 'bg-brand text-white border-brand dark:bg-brand dark:text-white dark:border-brand'
                 : 'bg-white dark:bg-neutral-900/30 text-gray-700 dark:text-neutral-200 border-black fresh:border-slate-200 dark:border-white hover:bg-slate-50 dark:hover:bg-neutral-800/60',
             )}
           >
@@ -220,7 +222,7 @@ export default function AwardPanel({
             className={cn(
               'px-3 py-1.5 rounded-none fresh:rounded-md text-xs font-semibold border transition-colors',
               awardsListType === 'ordered'
-                ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-black dark:border-white'
+                ? 'bg-brand text-white border-brand dark:bg-brand dark:text-white dark:border-brand'
                 : 'bg-white dark:bg-neutral-900/30 text-gray-700 dark:text-neutral-200 border-black fresh:border-slate-200 dark:border-white hover:bg-slate-50 dark:hover:bg-neutral-800/60',
             )}
           >
@@ -231,7 +233,7 @@ export default function AwardPanel({
 
       <div className={EDITOR_DRAG_HINT_CLASS}>
         <GripVertical className="h-3.5 w-3.5" />
-        可拖拽调整顺序
+        {t('ws.panel.dragHint')}
       </div>
 
       <Reorder.Group axis="y" values={awards} onReorder={onReorder} className="space-y-3">
@@ -245,7 +247,7 @@ export default function AwardPanel({
         className={EDITOR_ADD_BUTTON_CLASS}
       >
         <PlusCircle className="w-4 h-4" />
-        添加荣誉奖项
+        {t('ws.panel.addAward')}
       </button>
     </div>
   )

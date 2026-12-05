@@ -16,6 +16,7 @@ import SearchResultPanel from "@/components/chat/SearchResultPanel";
 import { RecentSessions } from "@/components/sidebar/RecentSessions";
 import { useAuth } from "@/contexts/AuthContext";
 import { useEnvironment } from "@/contexts/EnvironmentContext";
+import { useLocale } from "@/contexts/LocaleContext";
 import { useCLTP } from "@/hooks/useCLTP";
 import { useRuntimeFeatures } from "@/lib/runtimeEnv";
 import { uploadResumeImageStream } from "@/lib/uploadResumeImageStream";
@@ -599,6 +600,7 @@ function CocoChatContent() {
   const { resumeId } = useParams();
   const { user, isAuthenticated } = useAuth();
   const { apiBaseUrl } = useEnvironment();
+  const { t } = useLocale();
   const [byokConfig, setByokConfig] = useState<ByokConfig>(() => loadByokConfig());
   const [byokModalOpen, setByokModalOpen] = useState(false);
   const byokActive = isByokActive(byokConfig);
@@ -3073,7 +3075,7 @@ function CocoChatContent() {
       }
     } catch (error) {
       console.error("[AgentChat] Failed to delete session:", error);
-      toast.error("删除会话失败，请稍后重试");
+      toast.error(t("chat.deleteSessionError"));
     }
   };
 
@@ -4931,14 +4933,14 @@ function CocoChatContent() {
       const selectedFiles = Array.from(event.target.files ?? []);
       if (selectedFiles.length === 0) return;
       if (isProcessing) {
-        toast.error("当前正在处理消息，请稍后再上传。");
+        toast.error(t("chat.uploadBusyError"));
         event.target.value = "";
         return;
       }
       addAttachmentFiles(selectedFiles);
       event.target.value = "";
     },
-    [isProcessing, addAttachmentFiles],
+    [isProcessing, addAttachmentFiles, t],
   );
 
   // 截图 / 剪贴板图片粘贴进输入框：作为简历图片附件收下，发送时统一走图片识别链路
@@ -4947,7 +4949,7 @@ function CocoChatContent() {
       if (isProcessing) return;
       addAttachmentFiles(files);
     },
-    [isProcessing, addAttachmentFiles],
+    [isProcessing, addAttachmentFiles, t],
   );
 
   const handleRemoveAttachment = useCallback((target: File) => {
@@ -5207,19 +5209,19 @@ function CocoChatContent() {
         <div className="flex-1 flex overflow-hidden relative">
           {/* Left: Chat */}
           <section className="flex-1 min-w-0 flex flex-col h-full">
-            <div className="shrink-0 border-b-2 border-black bg-chat-canvas/80 px-4 py-2 dark:border-slate-800 dark:bg-slate-950/80 fresh:border-slate-200">
+            <div className="shrink-0 border-b border-hairline bg-chat-canvas/80 px-4 py-2 neo:border-b-2 neo:border-black dark:border-slate-800 dark:bg-slate-950/80">
               <div className="mx-auto flex w-full max-w-3xl items-center justify-between gap-2">
                 <div className="flex min-w-0 items-center gap-2.5">
                   <span
-                    className={`inline-flex items-center gap-1.5 rounded-none border px-2.5 py-1 text-xs font-medium fresh:rounded-full ${
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium neo:rounded-none ${
                       byokActive
-                        ? "border-[#3367D6] bg-blue-50 text-[#1a73e8] dark:border-blue-500/60 dark:bg-blue-950/50 dark:text-blue-300"
-                        : "border-black/20 bg-white/80 text-slate-700 fresh:border-slate-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                        ? "border-brand bg-brand-soft text-brand-deep neo:border-[#3367D6] neo:bg-blue-50 neo:text-[#1a73e8] dark:border-blue-500/60 dark:bg-blue-950/50 dark:text-blue-300"
+                        : "border-hairline bg-chat-surface/80 text-ink-500 neo:border-black/20 neo:bg-white/80 neo:text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
                     }`}
                   >
                     {byokActive
-                      ? `自带 Key · ${byokConfig.provider}/${byokConfig.model || "自定义"}`
-                      : "免费体验"}
+                      ? t("chat.byokBadge", { provider: byokConfig.provider, model: byokConfig.model || "custom" })
+                      : t("chat.freeTrialBadge")}
                   </span>
                   {!byokActive && (
                     <ModelSelector value={selectedModel} onChange={handleModelChange} />
@@ -5228,10 +5230,10 @@ function CocoChatContent() {
                 <button
                   type="button"
                   onClick={() => setByokModalOpen(true)}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-none border border-black bg-white px-2.5 py-1 text-xs font-medium text-slate-800 shadow-[2px_2px_0px_0px_#000000] transition-all hover:bg-slate-50 fresh:rounded-lg fresh:border-slate-200 fresh:shadow-sm dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-hairline bg-chat-surface px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:border-paper-300 hover:bg-paper-100 neo:rounded-none neo:border-black neo:bg-white neo:text-slate-800 neo:shadow-[2px_2px_0px_0px_#000000] neo:hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-100 dark:hover:bg-slate-800"
                 >
-                  <KeyRound className="h-3.5 w-3.5 text-[#3367D6] dark:text-blue-400" />
-                  <span>自带 API Key</span>
+                  <KeyRound className="h-3.5 w-3.5 text-brand neo:text-[#3367D6] dark:text-blue-400" />
+                  <span>{t("chat.byokBtn")}</span>
                 </button>
               </div>
             </div>
@@ -5239,7 +5241,7 @@ function CocoChatContent() {
               <div className="max-w-3xl mx-auto w-full flex-1 flex flex-col">
                 {loadingResume && (
                   <div className="text-sm text-gray-400 dark:text-slate-500 mb-4">
-                    正在加载简历...
+                    {t("chat.loadingResume")}
                   </div>
                 )}
                 {resumeError && (
@@ -5251,7 +5253,7 @@ function CocoChatContent() {
                         onClick={() => setByokModalOpen(true)}
                         className="text-xs font-semibold text-[#1a73e8] dark:text-blue-300 bg-white dark:bg-slate-900 border border-[#3367D6] dark:border-blue-500 rounded-none fresh:rounded-lg px-2.5 py-1 hover:bg-blue-50 dark:hover:bg-blue-950/40 shrink-0"
                       >
-                        配置自带 API Key
+                        {t("chat.configByokBtn")}
                       </button>
                     )}
                     <button
@@ -5262,22 +5264,22 @@ function CocoChatContent() {
                       }}
                       className="text-xs font-medium text-red-600 dark:text-red-300 border border-black fresh:border-slate-200 dark:border-red-800 rounded-none fresh:rounded-lg px-2 py-1 hover:bg-red-100 dark:hover:bg-red-900/40 shrink-0"
                     >
-                      重新发送
+                      {t("chat.resend")}
                     </button>
                     <button
                       onClick={() => {
                         navigator.clipboard.writeText(resumeError);
-                        toast.success("已复制错误信息");
+                        toast.success(t("chat.copyErr"));
                       }}
                       className="text-xs text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 underline shrink-0"
                     >
-                      复制
+                      {t("chat.copy")}
                     </button>
                   </div>
                 )}
                 {isLoadingSession && (
                   <div className="text-xs text-gray-400 dark:text-slate-500 mb-4">
-                    正在加载会话...
+                    {t("chat.loadingSession")}
                   </div>
                 )}
 
@@ -5286,10 +5288,10 @@ function CocoChatContent() {
                     <div className="w-full max-w-lg mx-auto px-4 flex-1 flex flex-col justify-center">
                       <div className="rounded-none fresh:rounded-lg border-2 fresh:border border-black fresh:border-slate-200 fresh:border-slate-200 bg-chat-surface p-6 text-center shadow-[3px_3px_0px_0px_#000000] fresh:shadow-sm dark:border-white dark:bg-slate-800/60 dark:shadow-[3px_3px_0px_0px_#ffffff]">
                         <div className="mb-1 text-sm text-chat-ink-muted dark:text-slate-400">
-                          从编辑页带来了
+                          {t("chat.carryFromEditor")}
                         </div>
                         <div className="mb-5 truncate text-lg font-bold text-chat-ink dark:text-slate-100">
-                          「{carryResumePrompt.name || "未命名简历"}」
+                          「{carryResumePrompt.name || t("dash.untitled")}」
                         </div>
                         <div className="flex gap-3">
                           <button
@@ -5297,14 +5299,14 @@ function CocoChatContent() {
                             onClick={handleContinueEditCarry}
                             className="flex-1 rounded-none fresh:rounded-lg border-2 fresh:border border-black fresh:border-slate-200 fresh:border-slate-200 bg-chat-accent px-4 py-2.5 text-sm font-semibold text-white shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm transition-all hover:shadow-none hover:translate-x-[1px] hover:translate-y-[1px] dark:border-white dark:bg-amber-500 dark:shadow-[2px_2px_0px_0px_#ffffff]"
                           >
-                            继续编辑这份
+                            {t("chat.continueCarry")}
                           </button>
                           <button
                             type="button"
                             onClick={handleStartNewFromCarry}
                             className="flex-1 rounded-none fresh:rounded-lg border-2 fresh:border border-black fresh:border-slate-200 fresh:border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-chat-ink-muted shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm transition-all hover:text-chat-ink hover:shadow-none hover:translate-x-[1px] hover:translate-y-[1px] dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300"
                           >
-                            开启新会话
+                            {t("chat.newSessionCarry")}
                           </button>
                         </div>
                       </div>
@@ -5479,7 +5481,7 @@ function CocoChatContent() {
         <AIImportModal
           isOpen={aiImportModalOpen}
           sectionType="all"
-          sectionTitle="导入简历"
+          sectionTitle={t("chat.importModalTitle")}
           onClose={() => setAiImportModalOpen(false)}
           onSave={handleAIImportSave}
         />

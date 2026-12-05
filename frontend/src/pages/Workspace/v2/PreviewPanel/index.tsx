@@ -5,6 +5,7 @@
 import { useState, useRef, useEffect, type ReactNode } from 'react'
 import { Download, RefreshCw, FileText, Sparkles, Minus, Plus, AlertTriangle, Eye } from 'lucide-react'
 import { cn } from '../../../../lib/utils'
+import { useLocale } from '@/contexts/LocaleContext'
 import { PDFViewerSelector } from '../../../../components/PDFEditor'
 import ResumeRenderer from '../../../Builder/templates/ResumeRenderer'
 import { PaginatedPreview } from '../../../Builder/components/PaginatedPreview'
@@ -62,6 +63,7 @@ export function PreviewPanel({
   onEngineChange,
   toolbarActions,
 }: PreviewPanelProps) {
+  const { t } = useLocale()
   const containerRef = useRef<HTMLDivElement>(null)
   const [autoScale, setAutoScale] = useState(1.0)
   const [userScale, setUserScale] = useState<number | null>(null)
@@ -143,10 +145,10 @@ export function PreviewPanel({
   const hasRenderError = !isHTMLTemplate && !loading && !!renderError
   const showStatus = !isHTMLTemplate && (loading || autoRenderPending || hasRenderError)
   const statusText = loading
-    ? (progress || '正在更新 PDF 预览...')
+    ? (progress || t('ws.preview.updatingMsg'))
     : hasRenderError
       ? renderError!
-      : '已记录修改:停止输入 2 秒后更新预览'
+      : t('ws.preview.debounceMsg')
 
   const applyPercentInput = (raw: string) => {
     const n = parseFloat(raw.replace(/[^\d.]/g, ''))
@@ -161,48 +163,47 @@ export function PreviewPanel({
       {/* 工具栏 */}
       <div
         className={cn(
-          'flex items-center justify-between gap-3 px-4 py-3 flex-wrap min-w-0',
-          'bg-white/70 fresh:bg-white dark:bg-slate-800/70',
-          'backdrop-blur-sm fresh:backdrop-blur-none',
-          'border-b border-slate-200/50 dark:border-slate-700/50'
+          'flex min-w-0 flex-wrap items-center justify-between gap-3 px-4 py-3',
+          'border-b border-hairline bg-paper-50',
+          'neo:border-black neo:bg-white dark:border-slate-700/50 dark:bg-slate-800/70'
         )}
       >
         {/* 左组: 双引擎切换 (LaTeX / HTML) + 渲染按钮 + 缩放·边距·页数 */}
         <div className="flex items-center gap-3 flex-wrap min-w-0 max-w-full">
           {/* 双引擎切换 Segmented Control */}
-          <div className="inline-flex items-center flex-wrap max-w-full p-0.5 rounded-none fresh:rounded-md border border-black fresh:border-slate-300 dark:border-white bg-[#F0F0E8] fresh:bg-slate-100 dark:bg-slate-800 shadow-[1px_1px_0px_0px_#000000] fresh:shadow-sm">
+          <div className="inline-flex max-w-full flex-wrap items-center rounded-xl border border-hairline bg-paper-100 p-0.5 neo:rounded-none neo:border-black neo:bg-[#F0F0E8] neo:shadow-[1px_1px_0px_0px_#000000] dark:border-white dark:bg-slate-800">
             <button
               type="button"
               onClick={() => onEngineChange?.('latex')}
               className={cn(
-                'flex items-center gap-1.5 px-3 py-1 text-xs font-bold whitespace-nowrap rounded-none fresh:rounded-sm transition-all',
+                'flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1 text-xs font-semibold transition-all neo:rounded-none neo:font-bold',
                 !isHTMLTemplate
-                  ? 'bg-[#4285F4] text-white shadow-[1px_1px_0px_0px_#000000]'
-                  : 'text-slate-700 dark:text-slate-300 hover:text-black dark:hover:text-white'
+                  ? 'bg-brand text-white neo:bg-[#4285F4] neo:text-white neo:shadow-[1px_1px_0px_0px_#000000]'
+                  : 'text-ink-500 hover:text-ink neo:text-slate-700 neo:hover:text-black dark:text-slate-300 dark:hover:text-white'
               )}
             >
               <FileText className="w-3.5 h-3.5" />
-              <span>LaTeX 精排</span>
+              <span>{t('ws.preview.latexEngine')}</span>
             </button>
             <button
               type="button"
               onClick={() => onEngineChange?.('html')}
               className={cn(
-                'flex items-center gap-1.5 px-3 py-1 text-xs font-bold whitespace-nowrap rounded-none fresh:rounded-sm transition-all',
+                'flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1 text-xs font-semibold transition-all neo:rounded-none neo:font-bold',
                 isHTMLTemplate
-                  ? 'bg-emerald-600 text-white shadow-[1px_1px_0px_0px_#000000]'
-                  : 'text-slate-700 dark:text-slate-300 hover:text-black dark:hover:text-white'
+                  ? 'bg-emerald-600 text-white neo:shadow-[1px_1px_0px_0px_#000000]'
+                  : 'text-ink-500 hover:text-ink neo:text-slate-700 neo:hover:text-black dark:text-slate-300 dark:hover:text-white'
               )}
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>HTML 实时</span>
+              <span>{t('ws.preview.htmlEngine')}</span>
             </button>
           </div>
 
           {/* HTML 模板：显示实时预览标签 */}
           {isHTMLTemplate && (
-            <span className="px-2.5 py-0.5 text-xs font-mono fresh:font-sans font-bold uppercase fresh:normal-case tracking-wide fresh:tracking-normal whitespace-nowrap bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400 rounded-none fresh:rounded-md border border-black fresh:border-slate-200 dark:border-white shadow-[1px_1px_0px_0px_#000000] fresh:shadow-sm dark:shadow-[1px_1px_0px_0px_#ffffff]">
-              即时呈现
+            <span className="whitespace-nowrap rounded-md border border-emerald-600/25 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 neo:rounded-none neo:border-black neo:font-mono neo:font-bold neo:uppercase neo:tracking-wide neo:shadow-[1px_1px_0px_0px_#000000] dark:border-white dark:bg-emerald-900/30 dark:text-emerald-400">
+              {t('ws.preview.instantBadge')}
             </span>
           )}
 
@@ -214,23 +215,24 @@ export function PreviewPanel({
                 onClick={onRender}
                 disabled={loading}
                 className={cn(
-                  'group relative px-6 py-2.5 whitespace-nowrap rounded-none fresh:rounded-md border-2 fresh:border border-black fresh:border-slate-200 overflow-hidden',
-                  'bg-[#4285F4] text-white text-sm font-bold tracking-tight',
-                  'disabled:opacity-60 disabled:cursor-not-allowed',
-                  'transition-all',
-                  'shadow-[3px_3px_0px_0px_#000000] fresh:shadow-md hover:bg-[#3367D6] hover:shadow-none fresh:hover:shadow-sm hover:translate-x-[2px] hover:translate-y-[2px] active:translate-x-[3px] active:translate-y-[3px]',
-                  'disabled:hover:shadow-[3px_3px_0px_0px_#000000] disabled:hover:translate-x-0 disabled:hover:translate-y-0',
+                  'group relative overflow-hidden whitespace-nowrap rounded-xl bg-brand px-6 py-2.5',
+                  'text-sm font-semibold tracking-tight text-white',
+                  'disabled:cursor-not-allowed disabled:opacity-60',
+                  'transition-all hover:bg-brand-deep active:scale-[0.98]',
+                  'neo:rounded-none neo:border-2 neo:border-black neo:bg-[#4285F4] neo:text-white neo:font-bold neo:shadow-[3px_3px_0px_0px_#000000]',
+                  'neo:hover:bg-[#3367D6] neo:hover:translate-x-[2px] neo:hover:translate-y-[2px] neo:hover:shadow-none neo:active:translate-x-[3px] neo:active:translate-y-[3px]',
+                  'neo:disabled:hover:translate-x-0 neo:disabled:hover:translate-y-0 neo:disabled:hover:shadow-[3px_3px_0px_0px_#000000]',
                   'dark:border-white dark:shadow-[3px_3px_0px_0px_#ffffff]'
                 )}
               >
                 <span className="relative flex items-center gap-2">
                   <RefreshCw className={cn('w-4 h-4', loading && 'animate-spin')} />
-                  {loading ? '更新中...' : autoRenderPending ? '立即更新 PDF' : '渲染 PDF'}
+                  {loading ? t('ws.preview.updating') : autoRenderPending ? t('ws.preview.updateNow') : t('ws.preview.renderPdf')}
                 </span>
               </button>
               {canUseRemoteRender && (
                 <label className="relative">
-                  <span className="sr-only">选择 PDF 渲染环境</span>
+                  <span className="sr-only">{t('ws.preview.selectEnv')}</span>
                   <select
                     value={renderMode}
                     onChange={(e) => {
@@ -243,15 +245,14 @@ export function PreviewPanel({
                       onRenderModeChange(nextMode)
                     }}
                     className={cn(
-                      'min-w-[120px] rounded-lg border px-4 py-2.5 pr-8 text-sm font-semibold',
-                      'bg-white text-slate-700 border-slate-200 shadow-sm',
-                      'hover:border-slate-300 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-100',
-                      'dark:bg-slate-700 dark:text-slate-100 dark:border-slate-600 dark:hover:border-slate-500 dark:focus:ring-blue-900/40'
+                      'min-w-[120px] rounded-xl border border-hairline bg-paper-50 px-4 py-2.5 pr-8 text-sm font-semibold text-ink',
+                      'transition-colors hover:border-paper-300 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20',
+                      'dark:border-slate-600 dark:bg-slate-700 dark:text-slate-100 dark:hover:border-slate-500'
                     )}
-                    title="选择 PDF 渲染环境"
+                    title={t('ws.preview.selectEnv')}
                   >
-                    <option value="local">本地渲染</option>
-                    <option value="remote">远程渲染</option>
+                    <option value="local">{t('ws.preview.localRender')}</option>
+                    <option value="remote">{t('ws.preview.remoteRender')}</option>
                   </select>
                 </label>
               )}
@@ -267,13 +268,12 @@ export function PreviewPanel({
       {/* 进度提示 */}
       {showStatus && (
         <div className={cn(
-          "px-4 py-2.5 text-sm font-medium flex items-center gap-2",
-          "fresh:bg-none",
+          "flex items-center gap-2 px-4 py-2.5 text-sm font-medium",
           hasRenderError
-            ? "bg-gradient-to-r fresh:bg-red-50 from-red-50 to-rose-50 dark:from-red-900/20 dark:to-rose-900/20 text-red-600 dark:text-red-400 border-b border-red-100 dark:border-red-800/30 whitespace-pre-line"
+            ? "whitespace-pre-line border-b border-red-500/20 bg-red-500/10 text-red-600 dark:border-red-800/30 dark:text-red-400"
             : loading
-              ? "bg-gradient-to-r fresh:bg-blue-50 from-indigo-50 to-purple-50 dark:from-indigo-900/20 dark:to-purple-900/20 text-indigo-600 dark:text-indigo-400 border-b border-indigo-100 dark:border-indigo-800/30"
-              : "bg-gradient-to-r fresh:bg-amber-50 from-amber-50 to-orange-50 dark:from-amber-900/15 dark:to-orange-900/15 text-amber-700 dark:text-amber-300 border-b border-amber-100 dark:border-amber-800/30"
+              ? "border-b border-brand/20 bg-brand-soft text-brand-deep dark:border-indigo-800/30 dark:text-indigo-400"
+              : "border-b border-amber-500/20 bg-amber-500/10 text-amber-700 dark:border-amber-800/30 dark:text-amber-300"
         )}>
           {hasRenderError ? (
             <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -289,7 +289,7 @@ export function PreviewPanel({
               onClick={onRender}
               className="shrink-0 rounded-md border border-red-300 dark:border-red-700 px-2 py-0.5 text-xs font-medium hover:bg-red-100 dark:hover:bg-red-900/40"
             >
-              重试
+              {t('ws.preview.retry')}
             </button>
           )}
         </div>
@@ -299,7 +299,7 @@ export function PreviewPanel({
       <div
         ref={isHTMLTemplate || !pdfBlob ? containerRef : undefined}
         className={cn(
-          'flex-1 p-2 bg-[#F6F3EC] fresh:bg-slate-100',
+          'flex-1 p-2 bg-paper-100 neo:bg-[#F6F3EC]',
           isHTMLTemplate || pdfBlob ? 'flex flex-col min-h-0 overflow-hidden' : 'overflow-auto'
         )}
       >
@@ -332,7 +332,7 @@ export function PreviewPanel({
           // LaTeX 模板：PDF 预览（缩放/边距/页数在 PDF 渲染区下方的底部栏）
           <>
             {pdfBlob ? (
-              <div className="flex-1 flex flex-col min-h-0 bg-[#F6F3EC] fresh:bg-slate-100 overflow-hidden relative">
+              <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-paper-100 neo:bg-[#F6F3EC]">
                 <div
                   ref={containerRef}
                   className="flex-1 min-h-0 overflow-auto p-2"
@@ -364,19 +364,19 @@ export function PreviewPanel({
                 />
 
                 {/* 缩放 + 边距 + 页数：从顶部工具栏挪到 PDF 渲染区下方（第三列底部） */}
-                <div className="shrink-0 flex items-center justify-center gap-1 flex-wrap px-4 py-2 border-t border-slate-200/50 dark:border-slate-700/50 bg-white/70 dark:bg-slate-800/70 backdrop-blur-sm">
+                <div className="flex shrink-0 flex-wrap items-center justify-center gap-1 border-t border-hairline bg-paper-50 px-4 py-2 neo:border-black neo:bg-white dark:border-slate-700/50 dark:bg-slate-800/70">
                   <div className="flex items-center gap-0.5">
                     <button
                       type="button"
                       onClick={handleZoomOut}
                       disabled={effectiveScale <= MIN_SCALE}
                       className={cn(
-                        'inline-flex items-center justify-center h-8 w-8 rounded-none fresh:rounded-md',
-                        'bg-transparent border-none text-slate-700 dark:text-slate-300',
-                        'hover:bg-slate-100 dark:hover:bg-white/10 transition-colors',
+                        'inline-flex h-8 w-8 items-center justify-center rounded-lg',
+                        'border-none bg-transparent text-ink-500',
+                        'transition-colors hover:bg-paper-100 hover:text-ink neo:rounded-none neo:text-slate-700 neo:hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10',
                         'disabled:opacity-50 disabled:pointer-events-none'
                       )}
-                      title="缩小"
+                      title={t('ws.preview.zoomOut')}
                     >
                       <Minus className="w-4 h-4" />
                     </button>
@@ -396,7 +396,7 @@ export function PreviewPanel({
                         'text-slate-500 dark:text-slate-400',
                         'focus:outline-none focus:ring-1 focus:ring-blue-700 fresh:focus:ring-blue-200'
                       )}
-                      title="点击输入缩放比例（50–250）"
+                      title={t('ws.preview.zoomInputTitle')}
                     />
                     <span className="font-mono fresh:font-sans text-xs text-slate-500 dark:text-slate-400">%</span>
                     <button
@@ -409,7 +409,7 @@ export function PreviewPanel({
                         'hover:bg-slate-100 dark:hover:bg-white/10 transition-colors',
                         'disabled:opacity-50 disabled:pointer-events-none'
                       )}
-                      title="放大"
+                      title={t('ws.preview.zoomIn')}
                     >
                       <Plus className="w-4 h-4" />
                     </button>
@@ -419,7 +419,7 @@ export function PreviewPanel({
                         onClick={handleFitWidth}
                         className="ml-1 font-mono fresh:font-sans text-xs text-blue-700 dark:text-blue-400 hover:underline"
                       >
-                        适应宽度
+                        {t('ws.preview.fitWidth')}
                       </button>
                     )}
                   </div>
@@ -436,10 +436,10 @@ export function PreviewPanel({
                         ? 'bg-slate-200 dark:bg-white/10 border border-black fresh:border-slate-200 dark:border-white text-black dark:text-white'
                         : 'bg-transparent border-none text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10'
                     )}
-                    title="显示/隐藏边距参考线"
+                    title={t('ws.preview.marginTitle')}
                   >
                     <Eye className="w-3.5 h-3.5" />
-                    边距
+                    {t('ws.preview.margin')}
                   </button>
 
                   <div className="w-px h-5 bg-slate-300 dark:bg-white/20 mx-2" />
@@ -448,7 +448,7 @@ export function PreviewPanel({
                   <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
                     <FileText className="w-3.5 h-3.5" />
                     <span className="font-mono fresh:font-sans text-xs whitespace-nowrap">
-                      {numPages > 0 ? `共 ${numPages} 页` : '—'}
+                      {numPages > 0 ? t('ws.preview.pages', { n: numPages }) : '—'}
                     </span>
                   </div>
                 </div>
@@ -456,12 +456,12 @@ export function PreviewPanel({
             ) : (
               <div className="h-full flex items-center justify-center">
                 <div className="text-center">
-                  <div className="w-16 h-16 mx-auto mb-4 rounded-lg fresh:rounded-md bg-gradient-to-br fresh:bg-none fresh:bg-white from-slate-100 to-slate-200 dark:from-slate-700 dark:to-slate-800 fresh:border fresh:border-slate-200 flex items-center justify-center">
-                    <FileText className="w-10 h-10 text-slate-400 dark:text-slate-500" />
+                  <div className="w-16 h-16 mx-auto mb-4 rounded-xl bg-paper-50 border border-hairline neo:rounded-none neo:border-black flex items-center justify-center">
+                    <FileText className="w-10 h-10 text-ink-400" />
                   </div>
-                  <p className="text-lg font-medium text-slate-500 dark:text-slate-400 mb-2">暂无 PDF 预览</p>
-                  <p className="text-sm text-slate-400 dark:text-slate-500">
-                    填写简历内容后：点击「渲染 PDF」生成预览
+                  <p className="text-lg font-medium text-ink-500 mb-2">{t('ws.preview.emptyTitle')}</p>
+                  <p className="text-sm text-ink-400">
+                    {t('ws.preview.emptyHint')}
                   </p>
                 </div>
               </div>

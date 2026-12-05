@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { Layout, ChevronDown } from 'lucide-react'
 import { cn } from '../../../../lib/utils'
+import { useLocale } from '@/contexts/LocaleContext'
 import type { MenuSection, GlobalSettings } from '../types'
 import LayoutSetting from './LayoutSetting'
 import { type TemplateType } from '../../../Builder/settings'
@@ -47,24 +48,25 @@ export function SettingCard({
   collapsible?: boolean
   defaultExpanded?: boolean
 }) {
+  const { t } = useLocale()
   const [expanded, setExpanded] = useState(defaultExpanded)
   return (
     <div
       className={cn(
-        'rounded-none fresh:rounded-md overflow-hidden',
-        'bg-white dark:bg-slate-800/80',
-        'border border-slate-200/60 dark:border-slate-700/80',
-        'shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm dark:shadow-[2px_2px_0px_0px_#ffffff]'
+        'overflow-hidden rounded-xl',
+        'bg-paper-50 dark:bg-slate-800/80',
+        'border border-hairline dark:border-slate-700/80',
+        'shadow-elev-xs neo:rounded-none neo:shadow-[2px_2px_0px_0px_#000000] dark:shadow-[2px_2px_0px_0px_#ffffff]'
       )}
     >
       {title && (
-        <div className="px-4 pt-4 pb-3 border-b border-slate-100 dark:border-slate-700/80">
+        <div className="border-b border-hairline px-4 pb-3 pt-4 dark:border-slate-700/80">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <div className="w-8 h-8 rounded-none fresh:rounded-md bg-[#D7E7FF]/50 dark:bg-slate-700/80 flex items-center justify-center">
-                <Icon className="w-4 h-4 text-slate-600 dark:text-slate-300" />
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand-soft neo:rounded-none neo:bg-[#D7E7FF]/50 dark:bg-slate-700/80">
+                <Icon className="h-4 w-4 text-brand-deep neo:text-slate-600 dark:text-slate-300" />
               </div>
-              <span className="text-sm font-semibold text-slate-800 dark:text-slate-100 tracking-tight">
+              <span className="text-sm font-semibold tracking-tight text-ink dark:text-slate-100">
                 {title}
               </span>
             </div>
@@ -72,8 +74,8 @@ export function SettingCard({
               <button
                 type="button"
                 onClick={() => setExpanded((e) => !e)}
-                className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 transition-colors"
-                title={expanded ? '收起' : '展开'}
+                className="rounded p-1 text-ink-500 transition-colors hover:bg-paper-100 hover:text-ink dark:text-slate-400 dark:hover:bg-slate-700"
+                title={expanded ? t('ws.side.collapse') : t('ws.side.expand')}
               >
                 <ChevronDown className={cn('w-4 h-4 transition-transform', expanded && 'rotate-180')} />
               </button>
@@ -96,12 +98,13 @@ function SettingsSegmented({
   settingsDrawer: SettingsDrawerTab | null
   onToggle: (tab: SettingsDrawerTab) => void
 }) {
+  const { t } = useLocale()
   const items: { key: SettingsDrawerTab; label: string }[] = [
-    { key: 'template', label: '🎨 模板' },
-    { key: 'format', label: '⚙ 排版' },
+    { key: 'template', label: t('ws.side.tabTemplate') },
+    { key: 'format', label: t('ws.side.tabFormat') },
   ]
   return (
-    <div className="flex items-stretch border border-black fresh:border-slate-200 dark:border-slate-100 shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm dark:shadow-[2px_2px_0px_0px_#ffffff]">
+    <div className="flex items-stretch overflow-hidden rounded-xl border border-hairline shadow-elev-xs neo:rounded-none neo:border-black neo:shadow-[2px_2px_0px_0px_#000000] dark:border-slate-100 dark:shadow-[2px_2px_0px_0px_#ffffff]">
       {items.map((item) => {
         const isActive = settingsDrawer === item.key
         return (
@@ -110,10 +113,10 @@ function SettingsSegmented({
             type="button"
             onClick={() => onToggle(item.key)}
             className={cn(
-              'flex-1 px-3 py-2 text-sm font-bold font-mono fresh:font-sans transition-colors',
+              'flex-1 px-3 py-2 text-sm font-semibold transition-colors neo:font-mono neo:font-bold',
               isActive
-                ? 'bg-[#4285F4] text-white'
-                : 'bg-white text-slate-700 hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                ? 'bg-brand text-white neo:bg-[#4285F4] neo:text-white'
+                : 'bg-paper-50 text-ink-500 hover:bg-paper-100 hover:text-ink neo:bg-white neo:text-slate-700 neo:hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
             )}
           >
             {item.label}
@@ -135,6 +138,7 @@ export function SidePanel({
   settingsDrawer = null,
   onToggleSettingsDrawer,
 }: SidePanelProps) {
+  const { t } = useLocale()
   return (
     <div className="h-full overflow-y-auto">
       <div className="p-4 space-y-4">
@@ -160,9 +164,9 @@ export function SidePanel({
               whileHover={{ scale: 1.01 }}
               whileTap={{ scale: 0.9 }}
               onClick={addCustomSection}
-              className="flex justify-center w-full rounded-none fresh:rounded-md items-center gap-2 py-2 px-3 text-sm font-medium text-slate-900 bg-blue-50/50 hover:bg-blue-100/50 border border-blue-100/50 transition-colors"
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-paper-300 bg-paper-50 px-3 py-2 text-sm font-medium text-ink-500 transition-colors hover:border-ink-300 hover:bg-paper-100 hover:text-ink neo:rounded-none neo:border-solid neo:border-brand/30 neo:bg-brand-soft/50 neo:hover:bg-brand-soft"
             >
-              添加自定义模块
+              {t('ws.side.addCustom')}
             </motion.button>
           </div>
         </SettingCard>

@@ -142,9 +142,9 @@ function DragHandle({
     <div
       className={cn(
         "w-1 cursor-ew-resize group relative shrink-0 transition-colors",
-        "bg-slate-200 dark:bg-slate-800",
-        "hover:bg-slate-400 dark:hover:bg-slate-600",
-        "active:bg-slate-500 dark:active:bg-slate-500",
+        "bg-hairline dark:bg-slate-800",
+        "hover:bg-ink-300 dark:hover:bg-slate-600",
+        "active:bg-ink-400 dark:active:bg-slate-500",
         className,
       )}
       style={{
@@ -355,9 +355,9 @@ export default function EditPreviewLayout(props: EditPreviewLayoutProps) {
               {/* 第一列：模块选择（窄） */}
               <div
                 className={cn(
-                  "h-full overflow-y-auto shrink-0",
-                  "bg-[#F6F3EC] fresh:bg-white dark:bg-slate-900/80",
-                  "backdrop-blur-sm fresh:backdrop-blur-none border-r border-slate-200 dark:border-slate-800",
+                  "h-full shrink-0 overflow-y-auto",
+                  "border-r border-hairline bg-paper-50",
+                  "neo:border-black neo:bg-[#F6F3EC] dark:border-slate-800 dark:bg-slate-900/80",
                 )}
                 style={{ width: sidePanelWidth }}
               >
@@ -377,15 +377,15 @@ export default function EditPreviewLayout(props: EditPreviewLayoutProps) {
               </div>
 
               {/* 分隔线 1 */}
-              <div className="w-px bg-slate-200 dark:bg-slate-700 shrink-0" />
+              <div className="h-px w-px shrink-0 bg-hairline neo:bg-black dark:bg-slate-700" />
 
               {/* 第二列：编辑面板（固定宽度，拖拽时启用 GPU 合成避免抖动） */}
               <div
                 ref={clickEditPanelRef}
                 className={cn(
-                  "h-full overflow-y-auto overflow-x-hidden shrink-0",
-                  "bg-white/80 fresh:bg-white dark:bg-slate-900/80",
-                  "backdrop-blur-sm fresh:backdrop-blur-none border-r border-slate-200 dark:border-slate-800",
+                  "h-full shrink-0 overflow-y-auto overflow-x-hidden",
+                  "border-r border-hairline bg-paper-50",
+                  "neo:border-black neo:bg-white dark:border-slate-800 dark:bg-slate-900/80",
                 )}
                 style={{
                   width: editPanelWidth,
@@ -438,8 +438,8 @@ export default function EditPreviewLayout(props: EditPreviewLayoutProps) {
         {/* 预览面板（始终显示；拖拽时禁用指针避免 iframe 抢占事件） */}
         <div
           className={cn(
-            "h-full overflow-hidden flex-1 min-w-0",
-            "bg-[#F6F3EC] fresh:bg-slate-100",
+            "h-full min-w-0 flex-1 overflow-hidden",
+            "bg-paper-100 neo:bg-[#F6F3EC]",
           )}
           style={{ pointerEvents: isDragging ? "none" : "auto" }}
         >

@@ -38,9 +38,10 @@
       {
         "school": "哈尔滨工业大学",
         "major": "软件工程",
-        "degree": "本科（GPA X.XX / 4.0）",
+        "degree": "本科（GPA 3.84 / 4.0 · 专业前 10%）",
         "date": "2022.09 - 2026.06",
-        "logo": "哈尔滨工业大学"
+        "logo": "哈尔滨工业大学",
+        "details": "主修课程：数据结构、软件体系结构、计算机图形学、人机交互；连续两年获国家励志奖学金"
       }
     ],
     "internships": [
@@ -50,7 +51,7 @@
         "date": "2025.05 - 2025.09",
         "logo": "meituan",
         "highlights": [
-          "<ul><li><strong>商家后台性能与长列表治理：</strong>主导商品管理页虚拟滚动与分包懒加载重构，结合 <strong>Web Worker 离线筛选索引</strong>，显著缩短首屏 FCP 并保障大数据量列表流畅滚动。</li><li><strong>微前端沙箱通信改造：</strong>梳理跨子应用事件总线与 CSS 隔离策略，消除多业务线并行发布导致的样式污染与内存泄漏。</li></ul>"
+          "<ul><li><strong>商家后台性能与长列表治理：</strong>主导商品管理页虚拟滚动与分包懒加载重构，结合 <strong>Web Worker 离线筛选索引</strong>，将首屏 FCP 从 2.4s 缩短至 0.9s，5 万+ 行商品表滚动稳定保持 60fps。</li><li><strong>微前端沙箱通信改造：</strong>梳理跨子应用事件总线与 CSS 隔离策略，消除多业务线并行发布导致的样式污染与全局内存泄漏。</li><li><strong>业务组件库与研发提效：</strong>沉淀 18 个高频筛选表单与数据卡片组件，补齐 Storybook 交互文档与 Vitest 单测，新活动页交付周期缩短 30%。</li></ul>"
         ]
       },
       {
@@ -59,7 +60,7 @@
         "date": "2024.11 - 2025.03",
         "logo": "antgroup",
         "highlights": [
-          "<ul><li><strong>低代码画布状态引擎：</strong>基于不可变数据结构实现画布 Undo/Redo 命令栈与 JSON Patch 增量持久化，大幅降低历史快照内存占用。</li><li><strong>无障碍与自动化回归：</strong>完善核心组件键盘导航与 ARIA 语义，搭建 Playwright 视觉回归流水线拦截样式回归问题。</li></ul>"
+          "<ul><li><strong>低代码画布状态引擎：</strong>基于不可变数据结构实现画布 Undo/Redo 命令栈与 JSON Patch 增量持久化，历史快照内存占用降低 74%。</li><li><strong>千级节点渲染与无障碍治理：</strong>拆分画布细粒度订阅并结合 RAF 批处理，保障千级节点拖拽稳定 58+ fps；完善键盘导航、ARIA 语义与 Playwright 视觉回归流水线。</li></ul>"
         ]
       }
     ],
@@ -70,8 +71,9 @@
         "date": "2024.07 - 2024.12",
         "link": "https://github.com/wycocoyu/agy-context-dashboard",
         "highlights": [
-          "<strong>CRDT 实时协同同步：</strong>基于 Yjs + WebSocket 实现毫秒级状态同步与离线编辑自动合并，支持多人同屏低延迟光标广播。",
-          "<strong>Canvas2D 离屏渲染管线：</strong>引入四叉树空间索引与脏矩形局部重绘，保障海量图元缩放平移的流畅交互体验。"
+          "<strong>CRDT 实时协同同步：</strong>基于 Yjs + WebSocket 实现毫秒级状态同步与离线编辑自动合并，支持 20+ 人同屏低延迟光标广播与断线重连追帧。",
+          "<strong>Canvas2D 离屏渲染管线：</strong>引入四叉树空间索引与脏矩形局部重绘，万级图元缩放平移保持 60fps 流畅交互体验。",
+          "<strong>矢量导出与本地容灾：</strong>支持一键导出高分辨率 PNG / SVG 与结构化 JSON 快照，内置 IndexedDB 增量持久化防意外丢稿。"
         ]
       }
     ],
@@ -84,14 +86,11 @@
         "description": "<ul><li><strong>全端性能与内存治理（<a href='https://github.com/wycocoyu/agy-context-dashboard/pull/177'>PR #177</a>）：</strong>收敛桌面端、IDE 与 CLI 缓存上限，降低 GC 抖动、DOM Observer 与无效 I/O 开销。</li><li><strong>用量面板交互优化（<a href='https://github.com/wycocoyu/agy-context-dashboard/pull/181'>PR #181</a>）：</strong>优化柱状图旁 Tooltip 定位与高密度模型行折叠展示，避免视图遮挡。</li></ul>"
       }
     ],
+    "skillContent": "<ul><li><strong>前端核心：</strong>精通 <strong>TypeScript、React 18、Next.js</strong>，深入理解 Fiber 调度、Hooks 原理、事件循环与浏览器渲染管线</li><li><strong>图形与测试：</strong>熟悉 <strong>Canvas2D / WebGL</strong> 渲染优化、CRDT 协同协议，以及 Playwright / Vitest 自动化回归测试</li><li><strong>工程化与跨端：</strong>熟练使用 Vite / Webpack 性能调优、pnpm Monorepo、微前端隔离、Electron 桌面端与 Core Web Vitals 治理</li></ul>",
     "skills": [
       {
-        "category": "前端核心",
-        "details": "精通 <strong>TypeScript、React 18、Next.js</strong>，深入理解 Fiber 调度、Hooks 原理与浏览器渲染管线"
-      },
-      {
-        "category": "工程与可视化",
-        "details": "熟悉 Vite / Webpack 构建优化、<strong>Canvas2D / WebGL</strong> 渲染及 Playwright / Vitest 自动化测试"
+        "category": "",
+        "details": "<ul><li><strong>前端核心：</strong>精通 <strong>TypeScript、React 18、Next.js</strong>，深入理解 Fiber 调度、Hooks 原理、事件循环与浏览器渲染管线</li><li><strong>图形与测试：</strong>熟悉 <strong>Canvas2D / WebGL</strong> 渲染优化、CRDT 协同协议，以及 Playwright / Vitest 自动化回归测试</li><li><strong>工程化与跨端：</strong>熟练使用 Vite / Webpack 性能调优、pnpm Monorepo、微前端隔离、Electron 桌面端与 Core Web Vitals 治理</li></ul>"
       }
     ]
   }

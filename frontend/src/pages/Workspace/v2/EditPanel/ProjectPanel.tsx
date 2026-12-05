@@ -11,6 +11,7 @@ import { EDITOR_ADD_BUTTON_CLASS, EDITOR_PANEL_CLASS } from './editorStyles'
 import type { ResumeData } from '../types'
 
 import { AIImportButton } from '@/components/common/AIImportButton';
+import { useLocale } from '@/contexts/LocaleContext'
 
 interface ProjectPanelProps {
   projects: Project[]
@@ -40,6 +41,7 @@ const ProjectPanel = ({
   globalSettings,
   updateGlobalSettings,
 }: ProjectPanelProps) => {
+  const { t } = useLocale()
   // 创建新项目
   const handleCreate = () => {
     const newProject: Project = {
@@ -63,7 +65,7 @@ const ProjectPanel = ({
 
       <div className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-neutral-400 px-1">
         <GripVertical className="w-3.5 h-3.5" />
-        可拖拽调整顺序
+        {t('ws.panel.dragHint')}
       </div>
 
       {/* 项目列表 */}
@@ -87,7 +89,7 @@ const ProjectPanel = ({
         className={EDITOR_ADD_BUTTON_CLASS}
       >
         <PlusCircle className="w-4 h-4" />
-        添加项目
+        {t('ws.panel.addProj')}
       </button>
     </div>
   )

@@ -29,6 +29,7 @@ describe('ByokConfigModal', () => {
 
   beforeEach(() => {
     localStorage.clear()
+    localStorage.setItem('app-language', 'zh')
     container = document.createElement('div')
     document.body.appendChild(container)
     root = createRoot(container)

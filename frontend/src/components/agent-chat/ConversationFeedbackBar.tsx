@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Check, Copy, RotateCcw, ThumbsUp, ThumbsDown } from "lucide-react";
+import { useLocale } from "@/contexts/LocaleContext";
 import type { Message } from "@/types/chat";
 
 const ACTION_BTN =
@@ -24,6 +25,7 @@ export default function ConversationFeedbackBar({
   isProcessing,
   onRegenerate,
 }: ConversationFeedbackBarProps) {
+  const { t } = useLocale();
   const [copied, setCopied] = useState(false);
   const [feedback, setFeedback] = useState<"like" | "dislike" | undefined>();
 
@@ -42,7 +44,7 @@ export default function ConversationFeedbackBar({
           setTimeout(() => setCopied(false), 2000);
         }}
         className={ACTION_BTN}
-        title="复制最新回复"
+        title={t("chat.feedback.copy")}
       >
         {copied ? (
           <Check className="h-4 w-4 text-emerald-600 animate-icon-pop" />
@@ -56,7 +58,7 @@ export default function ConversationFeedbackBar({
           setFeedback((previous) => (previous === "like" ? undefined : "like"))
         }
         className={ACTION_BTN}
-        title="赞"
+        title={t("chat.feedback.like")}
       >
         <ThumbsUp
           className={`h-4 w-4 ${feedback === "like" ? "fill-emerald-500/25 text-emerald-600" : ""}`}
@@ -70,7 +72,7 @@ export default function ConversationFeedbackBar({
           )
         }
         className={ACTION_BTN}
-        title="踩"
+        title={t("chat.feedback.dislike")}
       >
         <ThumbsDown
           className={`h-4 w-4 ${feedback === "dislike" ? "fill-rose-500/25 text-rose-600" : ""}`}
@@ -80,7 +82,7 @@ export default function ConversationFeedbackBar({
         type="button"
         onClick={onRegenerate}
         className={`${ACTION_BTN} group/act`}
-        title="重新生成"
+        title={t("chat.feedback.regenerate")}
       >
         <RotateCcw className="h-4 w-4 transition-transform duration-500 group-hover/act:-rotate-180" />
       </button>
