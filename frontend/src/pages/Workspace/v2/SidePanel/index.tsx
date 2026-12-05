@@ -7,6 +7,7 @@ import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { Layout, ChevronDown } from 'lucide-react'
 import { cn } from '../../../../lib/utils'
+import { useLocale } from '@/contexts/LocaleContext'
 import type { MenuSection, GlobalSettings } from '../types'
 import LayoutSetting from './LayoutSetting'
 import { type TemplateType } from '../../../Builder/settings'
@@ -47,6 +48,7 @@ export function SettingCard({
   collapsible?: boolean
   defaultExpanded?: boolean
 }) {
+  const { t } = useLocale()
   const [expanded, setExpanded] = useState(defaultExpanded)
   return (
     <div
@@ -73,7 +75,7 @@ export function SettingCard({
                 type="button"
                 onClick={() => setExpanded((e) => !e)}
                 className="rounded p-1 text-ink-500 transition-colors hover:bg-paper-100 hover:text-ink dark:text-slate-400 dark:hover:bg-slate-700"
-                title={expanded ? '收起' : '展开'}
+                title={expanded ? t('ws.side.collapse') : t('ws.side.expand')}
               >
                 <ChevronDown className={cn('w-4 h-4 transition-transform', expanded && 'rotate-180')} />
               </button>
@@ -96,9 +98,10 @@ function SettingsSegmented({
   settingsDrawer: SettingsDrawerTab | null
   onToggle: (tab: SettingsDrawerTab) => void
 }) {
+  const { t } = useLocale()
   const items: { key: SettingsDrawerTab; label: string }[] = [
-    { key: 'template', label: '🎨 模板' },
-    { key: 'format', label: '⚙ 排版' },
+    { key: 'template', label: t('ws.side.tabTemplate') },
+    { key: 'format', label: t('ws.side.tabFormat') },
   ]
   return (
     <div className="flex items-stretch overflow-hidden rounded-xl border border-hairline shadow-elev-xs neo:rounded-none neo:border-black neo:shadow-[2px_2px_0px_0px_#000000] dark:border-slate-100 dark:shadow-[2px_2px_0px_0px_#ffffff]">
@@ -135,6 +138,7 @@ export function SidePanel({
   settingsDrawer = null,
   onToggleSettingsDrawer,
 }: SidePanelProps) {
+  const { t } = useLocale()
   return (
     <div className="h-full overflow-y-auto">
       <div className="p-4 space-y-4">
@@ -162,7 +166,7 @@ export function SidePanel({
               onClick={addCustomSection}
               className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-paper-300 bg-paper-50 px-3 py-2 text-sm font-medium text-ink-500 transition-colors hover:border-ink-300 hover:bg-paper-100 hover:text-ink neo:rounded-none neo:border-solid neo:border-brand/30 neo:bg-brand-soft/50 neo:hover:bg-brand-soft"
             >
-              添加自定义模块
+              {t('ws.side.addCustom')}
             </motion.button>
           </div>
         </SettingCard>

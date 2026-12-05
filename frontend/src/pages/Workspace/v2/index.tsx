@@ -5,6 +5,7 @@ import { toast } from '@/lib/toast'
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
+import { useLocale } from '@/contexts/LocaleContext'
 
 // Hooks
 import { useAIImport, useAutoSaveResume, usePDFOperations, useResumeData } from './hooks'
@@ -32,6 +33,7 @@ const PDF_RENDER_INITIAL_DELAY_MS = 300
 export default function WorkspaceV2() {
   const location = useLocation()
   const { resumeId } = useParams<{ resumeId?: string }>()
+  const { t } = useLocale()
 
   // 跟踪编辑状态和保存状态
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
@@ -358,11 +360,11 @@ export default function WorkspaceV2() {
       <div className="shrink-0 border-b border-hairline bg-paper-50 px-6 py-3 md:px-8 neo:border-black neo:bg-[#F0F0E8] dark:border-white dark:bg-[#1C1C1C]">
         <div className="flex items-baseline gap-4 flex-wrap">
           <h1 className="font-hero text-[28px] font-bold leading-none tracking-[-0.025em] text-ink neo:font-mono neo:font-black neo:uppercase neo:tracking-[-0.04em] neo:text-black dark:text-white">
-            Resume Builder
+            {t('ws.headerTitle')}
           </h1>
           <div className="flex items-center gap-3">
             <p className="text-sm font-medium tracking-normal text-ink-500 neo:font-mono neo:text-blue-700">
-              正在编辑
+              {t('ws.editing')}
             </p>
             {resumeData?.basic?.name && (
               <span className="rounded-md border border-hairline bg-paper-100 px-2 py-1 font-sans text-xs text-ink-500 neo:rounded-none neo:border-black neo:bg-white neo:font-mono neo:text-[#444850] dark:border-white dark:bg-[#2A2A2A] dark:text-neutral-300">
@@ -383,7 +385,7 @@ export default function WorkspaceV2() {
             onExportJSON={handleExportJSON}
             onImportJSON={handleImportJSON}
             resumeData={resumeData}
-            resumeName={resumeData?.basic?.name || '我的简历'}
+            resumeName={resumeData?.basic?.name || t('ws.myResumeDefault')}
             pdfBlob={pdfBlob}
             onDownloadPDF={handleDownloadByTemplate}
           />

@@ -8,6 +8,7 @@ import { EDITOR_LABEL_CLASS, EDITOR_PANEL_CLASS } from './editorStyles'
 import type { ResumeData } from '../../types'
 
 import { AIImportButton } from '@/components/common/AIImportButton';
+import { useLocale } from '@/contexts/LocaleContext'
 
 interface SkillPanelProps {
   skillContent: string
@@ -17,6 +18,7 @@ interface SkillPanelProps {
 }
 
 const SkillPanel = ({ skillContent, onUpdate, onAIImport, resumeData }: SkillPanelProps) => {
+  const { t } = useLocale()
   return (
     <motion.div
       initial={{ opacity: 0, y: 10 }}
@@ -40,12 +42,12 @@ const SkillPanel = ({ skillContent, onUpdate, onAIImport, resumeData }: SkillPan
         className="space-y-2"
       >
         <label className={EDITOR_LABEL_CLASS}>
-          专业技能
+          {t('ws.panel.skillsLabel')}
         </label>
         <RichEditor
           content={skillContent}
           onChange={onUpdate}
-          placeholder="请描述你的专业技能..."
+          placeholder={t('ws.panel.skillsPh')}
           resumeData={resumeData}
           polishPath="skillContent"
         />
@@ -58,7 +60,7 @@ const SkillPanel = ({ skillContent, onUpdate, onAIImport, resumeData }: SkillPan
         transition={{ duration: 0.3, delay: 0.2, ease: 'easeOut' }}
         className="text-xs text-gray-400 dark:text-neutral-500"
       >
-        提示：可以使用加粗突出重点技能，使用列表分类展示
+        {t('ws.panel.skillsTip')}
       </motion.p>
     </motion.div>
   )

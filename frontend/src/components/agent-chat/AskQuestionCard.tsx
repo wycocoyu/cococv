@@ -12,6 +12,7 @@
  */
 import { useContext, useState } from "react";
 import { HelpCircle, Send } from "lucide-react";
+import { useLocale } from "@/contexts/LocaleContext";
 import { AgentSpecialCard } from "./AgentSpecialCard";
 import {
   AskQuestionContext,
@@ -31,6 +32,7 @@ interface Question {
 }
 
 export function AskQuestionCard({ data }: StructuredCardProps) {
+  const { t } = useLocale();
   const ctx = useContext(AskQuestionContext);
   const questions = (data.questions as Question[]) || [];
 
@@ -64,8 +66,8 @@ export function AskQuestionCard({ data }: StructuredCardProps) {
   return (
     <AgentSpecialCard
       icon={<HelpCircle className="size-4" />}
-      title="确认几项信息"
-      subtitle="逐项选择，答完点提交会自动继续"
+      title={t("chat.ask.title")}
+      subtitle={t("chat.ask.subtitle")}
       variant="accent"
       footer={
         <button
@@ -79,7 +81,7 @@ export function AskQuestionCard({ data }: StructuredCardProps) {
           }`}
         >
           <Send className="size-4" />
-          {submitted ? "已提交" : "提交并继续"}
+          {submitted ? t("chat.ask.submitted") : t("chat.ask.submit")}
         </button>
       }
     >
@@ -104,7 +106,7 @@ export function AskQuestionCard({ data }: StructuredCardProps) {
                       : "border-black fresh:border-slate-200/40 bg-chat-canvas/50 text-chat-ink hover:border-chat-accent/60"
                   }`}
                 >
-                  直接填写
+                  {t("chat.ask.fill")}
                 </button>
                 <button
                   type="button"
@@ -115,7 +117,7 @@ export function AskQuestionCard({ data }: StructuredCardProps) {
                       : "border-black fresh:border-slate-200/40 bg-chat-canvas/50 text-chat-ink hover:border-black fresh:border-slate-200/70"
                   }`}
                 >
-                  直接跳过
+                  {t("chat.ask.skip")}
                 </button>
               </div>
               {choice === "fill" && (
@@ -124,7 +126,7 @@ export function AskQuestionCard({ data }: StructuredCardProps) {
                   onChange={(e) =>
                     setFillValues((prev) => ({ ...prev, [idx]: e.target.value }))
                   }
-                  placeholder="在这里填写（填什么都行，GPA、排名、奖项名都OK）"
+                  placeholder={t("chat.ask.placeholder")}
                   rows={2}
                   disabled={submitted}
                   className="mt-2 w-full resize-none border border-black fresh:border-slate-200/40 bg-white px-3 py-2 text-sm text-chat-ink placeholder:text-chat-ink-muted/60 focus:border-chat-accent focus:outline-none disabled:bg-chat-canvas/40"

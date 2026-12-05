@@ -12,6 +12,7 @@ import {
   Target,
 } from "lucide-react";
 import { AgentSpecialCard } from "@/components/agent-chat/AgentSpecialCard";
+import { useLocale } from "@/contexts/LocaleContext";
 import type {
   DiagnosisDimension,
   DiagnosisToolStructuredData,
@@ -33,6 +34,7 @@ function scoreTone(score: number) {
 }
 
 function OverallScore({ score }: { score: number }) {
+  const { t } = useLocale();
   const progress = Math.max(0, Math.min(100, score));
   return (
     <div
@@ -40,7 +42,7 @@ function OverallScore({ score }: { score: number }) {
       style={{
         background: `conic-gradient(rgb(37 99 235) ${progress * 3.6}deg, rgb(226 232 240) 0deg)`,
       }}
-      aria-label={`简历综合得分 ${score} 分`}
+      aria-label={t("chat.diag.scoreAria", { score })}
     >
       <div className="grid size-full place-items-center rounded-full bg-white text-center dark:bg-slate-950">
         <div>
@@ -48,7 +50,7 @@ function OverallScore({ score }: { score: number }) {
             {score}
           </div>
           <div className="mt-1 text-[10px] font-semibold tracking-[0.16em] text-chat-ink-muted">
-            综合得分
+            {t("chat.diag.overallScore")}
           </div>
         </div>
       </div>
@@ -160,6 +162,7 @@ function DiagnosisBody({
   item: ResumeDiagnosisStructuredData;
   onActionClick?: (message: string) => void;
 }) {
+  const { t } = useLocale();
   const { summary, details } = item;
   const overallScore = summary.overall_score;
   const dimensions = details.dimensions;
@@ -167,17 +170,17 @@ function DiagnosisBody({
   const traceSteps =
     details.public_trace && details.public_trace.length > 0
       ? details.public_trace.map((summary, index) => ({
-          label: details.analysis_steps[index]?.label || `诊断步骤 ${index + 1}`,
+          label: details.analysis_steps[index]?.label || `Step ${index + 1}`,
           status: "done",
           summary,
         }))
       : details.analysis_steps;
   const sourceLabel =
     details.diagnosis_source === "llm"
-      ? "LLM 证据诊断"
+      ? t("chat.diag.sourceLlm")
       : details.diagnosis_source === "heuristic_fallback"
-        ? "基础检查"
-        : "历史诊断（来源未记录）";
+        ? t("chat.diag.sourceBasic")
+        : t("chat.diag.sourceLegacy");
 
   return (
     <div className="space-y-5">
@@ -187,23 +190,23 @@ function DiagnosisBody({
           <div className="min-w-0 flex-1 text-center sm:text-left">
             <div className="inline-flex items-center gap-1.5 rounded-full bg-blue-100 px-2.5 py-1 text-[11px] font-semibold text-blue-800 dark:bg-blue-900/60 dark:text-blue-200">
               <Sparkles className="size-3.5" />
-              综合诊断
+              {t("chat.diag.badge")}
             </div>
             <p className="mt-3 text-sm font-medium leading-6 text-chat-ink dark:text-slate-100">
               {details.overall_evaluation}
             </p>
             <div className="mt-3 flex flex-wrap justify-center gap-2 text-[11px] text-chat-ink-muted sm:justify-start">
               <span className="rounded-full border border-chat-border bg-white/80 px-2.5 py-1 dark:border-slate-700 dark:bg-slate-900/80">
-                初筛竞争力 {summary.screening_score}/100 · {sourceLabel}
+                {t("chat.diag.screening", { score: summary.screening_score, source: sourceLabel })}
               </span>
               {onActionClick && (
                 <button
                   type="button"
-                  onClick={() => onActionClick("重新诊断当前简历")}
+                  onClick={() => onActionClick(t("chat.diag.rediagnoseMsg"))}
                   className="inline-flex items-center gap-1 rounded-full border border-blue-200 bg-white/80 px-2.5 py-1 font-semibold text-blue-700 transition-colors hover:bg-blue-50 dark:border-blue-800 dark:bg-slate-900/80 dark:text-blue-300"
                 >
                   <RefreshCw className="size-3" />
-                  重新评分
+                  {t("chat.diag.rescore")}
                 </button>
               )}
             </div>
@@ -215,7 +218,7 @@ function DiagnosisBody({
         <div>
           <div className="mb-2 flex items-center gap-1.5 text-xs font-bold text-chat-ink dark:text-slate-100">
             <Stethoscope className="size-3.5 text-blue-600" />
-            诊断轨迹
+            {t("chat.diag.trace")}
           </div>
           <div className="grid gap-2 sm:grid-cols-2">
             {traceSteps.map((step, index) => (
@@ -245,7 +248,7 @@ function DiagnosisBody({
         <div>
           <div className="mb-2 flex items-center gap-1.5 text-xs font-bold text-chat-ink dark:text-slate-100">
             <Lightbulb className="size-3.5 text-emerald-600" />
-            已有优势
+            {t("chat.diag.strengths")}
           </div>
           <div className="rounded-xl border border-emerald-200/60 bg-emerald-50/40 p-3 dark:border-emerald-900/40 dark:bg-emerald-950/20">
             <div className="space-y-1.5">
@@ -270,12 +273,12 @@ function DiagnosisBody({
         <div>
           <div className="mb-2 flex items-center gap-1.5 text-xs font-bold text-chat-ink dark:text-slate-100">
             <AlertTriangle className="size-3.5 text-amber-600" />
-            诊断发现
+            {t("chat.diag.findings")}
           </div>
           <div className="divide-y divide-chat-border/60 rounded-xl border border-chat-border/80 bg-white dark:divide-slate-700/70 dark:border-slate-700 dark:bg-slate-900">
-            <IssueGroup label="优先处理" items={details.issues.must_fix} tone="danger" />
-            <IssueGroup label="建议优化" items={details.issues.should_fix} tone="warning" />
-            <IssueGroup label="可选提升" items={details.issues.optional} tone="neutral" />
+            <IssueGroup label={t("chat.diag.mustFix")} items={details.issues.must_fix} tone="danger" />
+            <IssueGroup label={t("chat.suggest.sevWarning")} items={details.issues.should_fix} tone="warning" />
+            <IssueGroup label={t("chat.suggest.sevOptional")} items={details.issues.optional} tone="neutral" />
           </div>
         </div>
       )}
@@ -283,7 +286,7 @@ function DiagnosisBody({
       {actions.length > 0 && onActionClick && (
         <div className="border-t border-chat-border/70 pt-4 dark:border-slate-700">
           <div className="mb-2 text-xs font-bold text-chat-ink dark:text-slate-100">
-            下一步怎么做？
+            {t("chat.diag.nextStep")}
           </div>
           <div className="flex flex-wrap gap-2">
             {actions.map((action, index) => (
@@ -310,23 +313,23 @@ function DiagnosisBody({
           不用滑回顶部再点（2026-07-16 用户反馈 Image #31）。 */}
       <div>
         <div className="mb-2.5 text-xs font-bold tracking-wide text-chat-ink dark:text-slate-100">
-          三维能力评分
+          {t("chat.diag.dimensions")}
         </div>
         <div className="grid gap-2.5 lg:grid-cols-3">
           <DimensionCard
-            title="简历内容评分"
+            title={t("chat.diag.dimContent")}
             dimension={dimensions.content}
             icon={<FileText className="size-4.5" />}
             onActionClick={onActionClick}
           />
           <DimensionCard
-            title="面试证据准备度"
+            title={t("chat.diag.dimInterview")}
             dimension={dimensions.interview}
             icon={<MessageSquareText className="size-4.5" />}
             onActionClick={onActionClick}
           />
           <DimensionCard
-            title="匹配度评分"
+            title={t("chat.diag.dimMatching")}
             dimension={dimensions.matching}
             icon={<Target className="size-4.5" />}
             onActionClick={onActionClick}
@@ -351,12 +354,13 @@ function DiagnosisItemCard({
   item: ResumeDiagnosisStructuredData;
   onActionClick?: (message: string) => void;
 }) {
+  const { t } = useLocale();
   return (
     <AgentSpecialCard
       variant="default"
       icon={<Stethoscope className="h-4 w-4" />}
-      title="简历诊断报告"
-      subtitle={item.resume?.name || "当前简历"}
+      title={t("chat.diag.reportTitle")}
+      subtitle={item.resume?.name || t("chat.diag.currentResume")}
     >
       <DiagnosisBody item={item} onActionClick={onActionClick} />
     </AgentSpecialCard>

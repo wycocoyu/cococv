@@ -44,6 +44,7 @@ describe("ResumeSuggestionsCard · 逐条改 / 一键改 三态按钮", () => {
   let root: Root;
 
   beforeEach(() => {
+    localStorage.setItem("app-language", "zh");
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { Eye, EyeOff, KeyRound, ShieldCheck, Trash2, X } from 'lucide-react'
+import { useLocale } from '@/contexts/LocaleContext'
 import {
   BYOK_PROVIDER_LIST,
   BYOK_PROVIDER_PRESETS,
@@ -35,6 +36,7 @@ export default function ByokConfigModal({
   onClose,
   onConfigChange,
 }: ByokConfigModalProps) {
+  const { t } = useLocale()
   const [enabled, setEnabled] = useState(true)
   const [provider, setProvider] = useState<ByokProviderId>('deepseek')
   const [apiKey, setApiKey] = useState('')
@@ -87,15 +89,15 @@ export default function ByokConfigModal({
 
     if (enabled) {
       if (!trimmedKey) {
-        setError('请填写 API Key，或先关闭「启用自带 API Key」开关。')
+        setError(t('chat.byok.errNoKey'))
         return
       }
       if (!trimmedUrl || !isValidHttpUrl(trimmedUrl)) {
-        setError('请填写有效的服务 Base URL（例如 https://api.deepseek.com）。')
+        setError(t('chat.byok.errBadUrl'))
         return
       }
       if (!trimmedModel) {
-        setError('请填写模型 ID。')
+        setError(t('chat.byok.errNoModel'))
         return
       }
     }
@@ -127,31 +129,31 @@ export default function ByokConfigModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg rounded-none border-2 border-black bg-white p-6 shadow-[6px_6px_0px_0px_#000000] fresh:rounded-2xl fresh:border fresh:border-slate-200 fresh:shadow-2xl dark:border-white dark:bg-slate-900 dark:shadow-[6px_6px_0px_0px_#ffffff]"
+        className="w-full max-w-lg rounded-2xl border border-hairline bg-paper-50 p-6 text-ink shadow-elev-lg neo:rounded-none neo:border-2 neo:border-black neo:bg-white neo:shadow-[6px_6px_0px_0px_#000000]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-none border border-black bg-blue-50 text-[#3367D6] fresh:rounded-xl fresh:border-blue-100 dark:border-slate-700 dark:bg-blue-950/50 dark:text-blue-400">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-hairline bg-brand-soft text-brand neo:rounded-none neo:border-black">
               <KeyRound className="h-4 w-4" />
             </span>
             <div>
               <h2
                 id="byok-modal-title"
-                className="text-base font-bold text-slate-900 dark:text-slate-100"
+                className="text-base font-bold text-ink"
               >
-                自带 API Key
+                {t('chat.byok.title')}
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                使用你自己的大模型接口，不消耗站点免费体验额度
+              <p className="text-xs text-ink-500">
+                {t('chat.byok.subtitle')}
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="关闭弹窗"
-            className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-300"
+            aria-label={t('chat.byok.closeAria')}
+            className="rounded-lg p-1.5 text-ink-400 transition-colors hover:bg-paper-100 hover:text-ink"
           >
             <X className="h-4 w-4" />
           </button>
@@ -159,28 +161,28 @@ export default function ByokConfigModal({
 
         <form onSubmit={handleSave} className="mt-5 space-y-4">
           {/* 启用开关 */}
-          <div className="flex items-center justify-between rounded-none border border-black bg-slate-50 px-3.5 py-2.5 fresh:rounded-xl fresh:border-slate-200 dark:border-slate-700 dark:bg-slate-800/60">
+          <div className="flex items-center justify-between rounded-xl border border-hairline bg-paper-100/70 px-3.5 py-2.5 neo:rounded-none neo:border-black">
             <div>
-              <div className="text-sm font-medium text-slate-800 dark:text-slate-100">
-                启用自带 API Key
+              <div className="text-sm font-medium text-ink">
+                {t('chat.byok.enableTitle')}
               </div>
-              <div className="text-xs text-slate-500 dark:text-slate-400">
-                开启后 AI 助手请求将直连下方配置的模型服务
+              <div className="text-xs text-ink-500">
+                {t('chat.byok.enableDesc')}
               </div>
             </div>
             <button
               type="button"
               role="switch"
               aria-checked={enabled}
-              aria-label="启用自带 API Key"
+              aria-label={t('chat.byok.enableTitle')}
               onClick={() => {
                 setEnabled((prev) => !prev)
                 setError(null)
               }}
               className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full border transition-colors ${
                 enabled
-                  ? 'border-[#3367D6] bg-[#4285F4]'
-                  : 'border-slate-300 bg-slate-200 dark:border-slate-600 dark:bg-slate-700'
+                  ? 'border-brand bg-brand'
+                  : 'border-hairline bg-paper-200'
               }`}
             >
               <span
@@ -195,15 +197,15 @@ export default function ByokConfigModal({
           <div>
             <label
               htmlFor="byok-provider"
-              className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              className="mb-1.5 block text-xs font-semibold text-ink-700"
             >
-              模型服务商
+              {t('chat.byok.providerLabel')}
             </label>
             <select
               id="byok-provider"
               value={provider}
               onChange={(e) => handleProviderChange(e.target.value as ByokProviderId)}
-              className="w-full rounded-none border border-black bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#4285F4] fresh:rounded-lg fresh:border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+              className="w-full rounded-lg border border-hairline bg-paper-50 px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/30 neo:rounded-none neo:border-black"
             >
               {BYOK_PROVIDER_LIST.map((item) => (
                 <option key={item.id} value={item.id}>
@@ -212,7 +214,7 @@ export default function ByokConfigModal({
               ))}
             </select>
             {preset.hint && (
-              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+              <p className="mt-1 text-[11px] text-ink-500">
                 {preset.hint}
               </p>
             )}
@@ -222,7 +224,7 @@ export default function ByokConfigModal({
           <div>
             <label
               htmlFor="byok-api-key"
-              className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
+              className="mb-1.5 block text-xs font-semibold text-ink-700"
             >
               API Key
             </label>
@@ -238,13 +240,13 @@ export default function ByokConfigModal({
                 placeholder="sk-..."
                 autoComplete="off"
                 spellCheck={false}
-                className="w-full rounded-none border border-black bg-white py-2 pl-3 pr-10 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#4285F4] fresh:rounded-lg fresh:border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+                className="w-full rounded-lg border border-hairline bg-paper-50 py-2 pl-3 pr-10 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/30 neo:rounded-none neo:border-black"
               />
               <button
                 type="button"
                 onClick={() => setShowKey((prev) => !prev)}
-                aria-label={showKey ? '隐藏 API Key' : '显示 API Key'}
-                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+                aria-label={showKey ? t('chat.byok.hideKey') : t('chat.byok.showKey')}
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-ink-400 hover:bg-paper-100 hover:text-ink"
               >
                 {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
               </button>
@@ -256,7 +258,7 @@ export default function ByokConfigModal({
             <div>
               <label
                 htmlFor="byok-base-url"
-                className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                className="mb-1.5 block text-xs font-semibold text-ink-700"
               >
                 Base URL
               </label>
@@ -270,16 +272,16 @@ export default function ByokConfigModal({
                 }}
                 placeholder="https://api.deepseek.com"
                 spellCheck={false}
-                className="w-full rounded-none border border-black bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#4285F4] fresh:rounded-lg fresh:border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+                className="w-full rounded-lg border border-hairline bg-paper-50 px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/30 neo:rounded-none neo:border-black"
               />
             </div>
 
             <div>
               <label
                 htmlFor="byok-model"
-                className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300"
+                className="mb-1.5 block text-xs font-semibold text-ink-700"
               >
-                模型 ID
+                {t('chat.byok.modelLabel')}
               </label>
               <input
                 id="byok-model"
@@ -289,23 +291,23 @@ export default function ByokConfigModal({
                   setModel(e.target.value)
                   setError(null)
                 }}
-                placeholder={preset.modelPlaceholder || '例如 deepseek-chat'}
+                placeholder={preset.modelPlaceholder || t('chat.byok.modelPlaceholder')}
                 spellCheck={false}
-                className="w-full rounded-none border border-black bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#4285F4] fresh:rounded-lg fresh:border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100"
+                className="w-full rounded-lg border border-hairline bg-paper-50 px-3 py-2 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-brand/30 neo:rounded-none neo:border-black"
               />
             </div>
           </div>
 
           {/* 隐私说明 */}
-          <div className="flex items-start gap-2 rounded-none border border-blue-200 bg-blue-50/70 px-3 py-2.5 text-xs leading-relaxed text-blue-900 fresh:rounded-xl dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-200">
-            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#3367D6] dark:text-blue-400" />
-            <span>{BYOK_PRIVACY_NOTICE}</span>
+          <div className="flex items-start gap-2 rounded-xl border border-brand/25 bg-brand-soft px-3 py-2.5 text-xs leading-relaxed text-ink-700 neo:rounded-none neo:border-black">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
+            <span>{t('chat.byok.privacy')}</span>
           </div>
 
           {error && (
             <div
               role="alert"
-              className="rounded-none border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-700 fresh:rounded-lg dark:border-red-800 dark:bg-red-950/40 dark:text-red-300"
+              className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-700 neo:rounded-none dark:border-red-800 dark:bg-red-950/40 dark:text-red-300"
             >
               {error}
             </div>
@@ -316,25 +318,25 @@ export default function ByokConfigModal({
             <button
               type="button"
               onClick={handleClear}
-              className="inline-flex items-center gap-1.5 rounded-none border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-red-600 transition-colors hover:bg-red-50 fresh:rounded-lg dark:border-slate-700 dark:bg-slate-800 dark:text-red-400 dark:hover:bg-red-950/40"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-paper-50 px-3 py-2 text-xs font-medium text-red-600 transition-colors hover:bg-red-50 neo:rounded-none neo:border-black dark:text-red-400 dark:hover:bg-red-950/40"
             >
               <Trash2 className="h-3.5 w-3.5" />
-              清除密钥
+              {t('chat.byok.clear')}
             </button>
 
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-none border border-black bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 fresh:rounded-lg fresh:border-slate-300 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                className="rounded-lg border border-hairline bg-paper-50 px-4 py-2 text-xs font-semibold text-ink-700 transition-colors hover:bg-paper-100 neo:rounded-none neo:border-black"
               >
-                取消
+                {t('common.cancel')}
               </button>
               <button
                 type="submit"
-                className="rounded-none border border-black bg-[#4285F4] px-4 py-2 text-xs font-semibold text-white shadow-[2px_2px_0px_0px_#000000] transition-all hover:bg-[#3367D6] fresh:rounded-lg fresh:border-transparent fresh:shadow-sm"
+                className="rounded-lg bg-brand px-4 py-2 text-xs font-semibold text-white transition-all hover:bg-brand-deep neo:rounded-none neo:border neo:border-black neo:shadow-[2px_2px_0px_0px_#000000]"
               >
-                保存配置
+                {t('chat.byok.save')}
               </button>
             </div>
           </div>

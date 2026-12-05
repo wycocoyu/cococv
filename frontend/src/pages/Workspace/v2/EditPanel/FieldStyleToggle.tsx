@@ -8,6 +8,7 @@
 import { type ReactNode } from 'react'
 import { Tag, Minus, Github } from 'lucide-react'
 import { cn } from '../../../../lib/utils'
+import { useLocale } from '@/contexts/LocaleContext'
 import type { FieldLabelMode } from '../types'
 
 interface FieldStyleToggleProps {
@@ -59,8 +60,21 @@ export default function FieldStyleToggle({
   allowIcon = false,
   fieldLabel,
 }: FieldStyleToggleProps) {
-  const baseOptions = buildBaseOptions(fieldLabel)
-  const options = allowIcon ? [ICON_OPTION, ...baseOptions] : baseOptions
+  const { t } = useLocale()
+  const baseOptions: { mode: FieldLabelMode; Icon: typeof Tag; title: string }[] = [
+    {
+      mode: 'text',
+      Icon: Tag,
+      title: fieldLabel ? t('ws.field.styleTag', { label: fieldLabel }) : t('ws.field.styleTagDefault'),
+    },
+    { mode: 'none', Icon: Minus, title: t('ws.field.styleNone') },
+  ]
+  const iconOption: { mode: FieldLabelMode; Icon: typeof Tag; title: string } = {
+    mode: 'icon',
+    Icon: Github,
+    title: t('ws.field.styleIcon'),
+  }
+  const options = allowIcon ? [iconOption, ...baseOptions] : baseOptions
   return (
     <div className="flex items-center gap-1">
       <div className="inline-flex items-center rounded-lg border border-hairline bg-paper-100 p-0.5 neo:rounded-none neo:border-black neo:bg-[#F1F2F5] dark:border-white dark:bg-[#2A2A2A]">

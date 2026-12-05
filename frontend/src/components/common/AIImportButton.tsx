@@ -1,6 +1,7 @@
 import React from 'react';
 import { Sparkles } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useLocale } from '@/contexts/LocaleContext';
 
 interface AIImportButtonProps {
   onClick: () => void;
@@ -15,8 +16,10 @@ export const AIImportButton: React.FC<AIImportButtonProps> = ({
   className,
   variant = 'outline',
   showIcon = true,
-  text = 'AI 智能导入',
+  text,
 }) => {
+  const { t } = useLocale();
+  const label = text ?? t('ws.aiImport');
   const baseStyles = "inline-flex h-11 items-center justify-center gap-2 rounded-none fresh:rounded-md px-4 text-sm font-mono fresh:font-sans font-bold uppercase fresh:normal-case tracking-wide fresh:tracking-normal transition-[transform,box-shadow,background-color] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-700 focus-visible:ring-offset-2 fresh:focus-visible:ring-blue-300 disabled:pointer-events-none disabled:opacity-50";
 
   const variants = {
@@ -32,7 +35,7 @@ export const AIImportButton: React.FC<AIImportButtonProps> = ({
       className={cn(baseStyles, variants[variant], className)}
     >
       {showIcon && <Sparkles aria-hidden="true" className="h-4 w-4" />}
-      {text}
+      {label}
     </button>
   );
 };

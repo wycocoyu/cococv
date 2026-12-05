@@ -5,6 +5,7 @@
 import { useState } from 'react'
 import { Pencil, Check, X } from 'lucide-react'
 import { cn } from '../../../../lib/utils'
+import { useLocale } from '@/contexts/LocaleContext'
 import type { MenuSection, ResumeData, BasicInfo, Project, Experience, Education, OpenSource, Award, CustomItem, GlobalSettings } from '../types'
 import BasicPanel from './BasicPanel'
 import ProjectPanel from './ProjectPanel'
@@ -85,6 +86,7 @@ export function EditPanel({
   updateGlobalSettings,
   onAIImport,
 }: EditPanelProps) {
+  const { t } = useLocale()
   const [isEditingTitle, setIsEditingTitle] = useState(false)
   const [editTitle, setEditTitle] = useState('')
 
@@ -296,14 +298,14 @@ export function EditPanel({
                 <button
                   onClick={handleConfirm}
                   className="text-green-600 hover:text-green-700 flex-shrink-0 transition-colors"
-                  title="确认"
+                  title={t('common.confirm')}
                 >
                   <Check size={18} />
                 </button>
                 <button
                   onClick={handleCancel}
                   className="text-red-600 hover:text-red-700 flex-shrink-0 transition-colors"
-                  title="取消"
+                  title={t('common.cancel')}
                 >
                   <X size={18} />
                 </button>
@@ -313,14 +315,14 @@ export function EditPanel({
                 <span
                   onClick={handleEditClick}
                   className="text-lg font-semibold text-ink flex-1 cursor-pointer hover:opacity-70 transition-opacity"
-                  title="点击编辑标题"
+                  title={t('ws.side.clickEditTitle')}
                 >
                   {currentSection?.title}
                 </span>
                 <button
                   onClick={handleEditClick}
                   className="text-ink-500 hover:text-ink flex-shrink-0 transition-colors"
-                  title="编辑标题"
+                  title={t('ws.side.editTitle')}
                 >
                   <Pencil size={18} />
                 </button>
