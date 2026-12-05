@@ -241,6 +241,7 @@ export default function LandingPage() {
   const [openFaq, setOpenFaq] = useState<number | null>(0)
   const [heroInput, setHeroInput] = useState('')
   const [heroImages, setHeroImages] = useState<File[]>([])
+  const [previewExample, setPreviewExample] = useState<{ src: string; title: string; sub: string } | null>(null)
   const logoutMenuRef = useRef<HTMLDivElement>(null)
   const wechatMenuRef = useRef<HTMLDivElement>(null)
 
@@ -542,7 +543,7 @@ export default function LandingPage() {
               ) : null}
             </h1>
 
-            <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-ink-500 sm:text-[16.5px]">
+            <p className="mx-auto mt-4 max-w-2xl whitespace-pre-wrap text-[15px] leading-relaxed text-ink-500 sm:text-[16px]">
               {t('landing.sub')}
             </p>
 
@@ -662,56 +663,132 @@ export default function LandingPage() {
             )}
           </motion.div>
 
-          {/* 工作室作品陈列台：居中真实 A4 简历样张 + 两侧轻倾斜模板卡片 + 柔和方格展台底纹 */}
-          <div className="relative mt-12 pt-4">
+          {/* 真实 XeLaTeX 高清一页纸实拍陈列台（源自 README 三份工程示例简历） */}
+          <div className="relative mt-14 pt-4">
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute -inset-x-8 bottom-0 top-12 bg-[conic-gradient(rgb(var(--ed-ink)/0.028)_90deg,transparent_90deg_180deg,rgb(var(--ed-ink)/0.028)_180deg_270deg,transparent_270deg)] [background-size:28px_28px] [mask-image:radial-gradient(ellipse_80%_75%_at_50%_60%,black,transparent_85%)]"
+              className="pointer-events-none absolute -inset-x-8 bottom-0 top-12 bg-[conic-gradient(rgb(var(--ed-ink)/0.028)_90deg,transparent_90deg_180deg,rgb(var(--ed-ink)/0.028)_180deg_270deg,transparent_270deg)] [background-size:28px_28px] [mask-image:radial-gradient(ellipse_82%_78%_at_50%_60%,black,transparent_88%)]"
             />
-            <div className="relative mx-auto flex max-w-5xl items-center justify-center gap-6 lg:gap-8">
-              {/* 左侧轻倾斜模板卡 */}
-              <button
-                type="button"
-                onClick={() => navigate('/templates')}
-                className="group hidden w-[210px] shrink-0 -rotate-3 flex-col items-center rounded-2xl border border-hairline bg-paper-50 p-5 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.16)] transition-all duration-300 hover:-translate-y-1.5 hover:rotate-0 hover:border-[#4454E8]/40 lg:flex neo:rounded-none neo:border-2 neo:border-black"
-              >
-                <div className="flex h-[175px] w-full items-center justify-center overflow-hidden rounded-xl bg-paper-100/70">
-                  <div className="scale-[2.1] origin-center transition-transform duration-300 group-hover:scale-[2.2]">
-                    <TemplateThumbnail type="latex" isActive={true} />
-                  </div>
-                </div>
-                <span className="mt-3.5 text-xs font-medium text-ink-700 group-hover:text-[#4454E8]">
-                  {t('landing.tplLatex')}
-                </span>
-              </button>
-
-              {/* 中央主展示：真实 A4 简历纸 + 红笔改写 */}
-              <div className="z-10 w-full max-w-[460px]">
-                <ResumeSheet t={t} />
-              </div>
-
-              {/* 右侧轻倾斜模板卡 + 轻盈靛蓝标注贴片 */}
-              <div className="relative hidden w-[210px] shrink-0 lg:block">
-                <span className="pointer-events-none absolute -top-3.5 right-3 z-20 rotate-2 rounded-lg bg-[#E4E7FF] px-2.5 py-1 text-[11px] font-medium text-[#2E3FD8] shadow-sm">
-                  {t('landing.showcaseTag')}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => navigate('/templates')}
-                  className="group flex w-full rotate-3 flex-col items-center rounded-2xl border border-hairline bg-paper-50 p-5 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.16)] transition-all duration-300 hover:-translate-y-1.5 hover:rotate-0 hover:border-[#4454E8]/40 neo:rounded-none neo:border-2 neo:border-black"
-                >
-                  <div className="flex h-[175px] w-full items-center justify-center overflow-hidden rounded-xl bg-paper-100/70">
-                    <div className="scale-[2.1] origin-center transition-transform duration-300 group-hover:scale-[2.2]">
-                      <TemplateThumbnail type="asu-tech" isActive={false} />
+            <div className="relative mx-auto grid max-w-6xl items-end gap-6 md:grid-cols-3 lg:gap-7">
+              {([
+                {
+                  src: '/examples/latex-example-backend.png',
+                  title: t('landing.ex1Title'),
+                  sub: t('landing.ex1Sub'),
+                  featured: false,
+                  tiltClass: 'md:-rotate-2 md:translate-y-4 hover:rotate-0 hover:-translate-y-1',
+                },
+                {
+                  src: '/examples/latex-example-ai-agent.png',
+                  title: t('landing.ex2Title'),
+                  sub: t('landing.ex2Sub'),
+                  featured: true,
+                  tiltClass: 'z-10 hover:-translate-y-1.5',
+                },
+                {
+                  src: '/examples/latex-example-frontend.png',
+                  title: t('landing.ex3Title'),
+                  sub: t('landing.ex3Sub'),
+                  featured: false,
+                  tiltClass: 'md:rotate-2 md:translate-y-4 hover:rotate-0 hover:-translate-y-1',
+                },
+              ]).map((ex) => (
+                <div key={ex.src} className={`relative transition-all duration-300 ${ex.tiltClass}`}>
+                  {ex.featured && (
+                    <span className="pointer-events-none absolute -top-3.5 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#4454E8] px-3 py-1 text-[11px] font-medium text-white shadow-md">
+                      {t('landing.showcaseTag')}
+                    </span>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setPreviewExample({ src: ex.src, title: ex.title, sub: ex.sub })}
+                    title={t('landing.previewHint')}
+                    className={`group block w-full overflow-hidden rounded-2xl border bg-paper-50 text-left transition-all duration-300 neo:rounded-none neo:border-2 neo:border-black ${
+                      ex.featured
+                        ? 'border-[#4454E8]/35 shadow-[0_24px_56px_-22px_rgba(68,84,232,0.28),0_4px_12px_rgba(15,23,42,0.06)] ring-1 ring-[#4454E8]/10'
+                        : 'border-hairline shadow-[0_18px_40px_-20px_rgba(15,23,42,0.16)] hover:border-[#4454E8]/40'
+                    }`}
+                  >
+                    <div className="relative aspect-[210/297] w-full overflow-hidden bg-white">
+                      <img
+                        src={ex.src}
+                        alt={ex.title}
+                        loading="eager"
+                        className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.02]"
+                      />
                     </div>
-                  </div>
-                  <span className="mt-3.5 text-xs font-medium text-ink-700 group-hover:text-[#4454E8]">
-                    {t('landing.tplTech')}
-                  </span>
-                </button>
-              </div>
+                    <div className="border-t border-hairline/80 bg-paper-50 px-4 py-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-semibold text-ink group-hover:text-[#4454E8]">
+                          {ex.title}
+                        </span>
+                        <span className="text-[11px] text-ink-400">A4 · 1P</span>
+                      </div>
+                      <p className="mt-0.5 truncate text-xs text-ink-500">{ex.sub}</p>
+                    </div>
+                  </button>
+                </div>
+              ))}
             </div>
           </div>
+
+          {/* 高清示例简历放大预览 Lightbox */}
+          <AnimatePresence>
+            {previewExample && (
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.16 }}
+                className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm sm:p-6"
+                onClick={() => setPreviewExample(null)}
+              >
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.96, y: 8 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.96, y: 8 }}
+                  transition={{ duration: 0.18 }}
+                  className="relative flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-hairline bg-paper-50 shadow-2xl"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="flex items-center justify-between gap-4 border-b border-hairline px-5 py-3.5">
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-semibold text-ink">{previewExample.title}</div>
+                      <div className="truncate text-xs text-ink-500">{previewExample.sub}</div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPreviewExample(null)
+                          navigate('/templates')
+                        }}
+                        className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#4454E8] px-3.5 text-xs font-medium text-white transition-colors hover:bg-[#3544D6]"
+                      >
+                        <span>{t('landing.useTemplate')}</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPreviewExample(null)}
+                        aria-label={t('common.close')}
+                        className="rounded-full p-1.5 text-ink-400 transition-colors hover:bg-paper-100 hover:text-ink"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex-1 overflow-y-auto bg-paper-100/80 p-4 sm:p-6">
+                    <img
+                      src={previewExample.src}
+                      alt={previewExample.title}
+                      className="mx-auto w-full max-w-[660px] rounded-lg border border-hairline bg-white shadow-md"
+                    />
+                  </div>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </section>
 
@@ -722,7 +799,7 @@ export default function LandingPage() {
             <h2 className="font-serif text-2xl font-bold tracking-tight text-ink sm:text-3xl">
               {t('rewrite.title')}
             </h2>
-            <p className="mt-3 text-base leading-relaxed text-ink-500">
+            <p className="mt-3 whitespace-pre-wrap text-base leading-relaxed text-ink-500">
               {t('rewrite.desc')}
             </p>
           </div>
