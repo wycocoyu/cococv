@@ -19,6 +19,10 @@ import {
   Sparkles,
   Target,
   Wand2,
+  MessageSquareText,
+  ScanSearch,
+  SlidersHorizontal,
+  Terminal,
 } from 'lucide-react'
 import { useEffect, useState, useRef, useMemo } from 'react'
 import type { ReactNode } from 'react'
@@ -27,6 +31,11 @@ import { Avatar } from '@/components/Avatar'
 import { BrandLogo } from '@/components/BrandLogo'
 import { LanguageToggle } from '@/components/LanguageSwitch'
 import { BrushFilter, BrushStroke } from '@/components/BrushStroke'
+import {
+  LatexResumeSheet,
+  getShowcaseResumes,
+  type ShowcaseResumeItem,
+} from '@/components/LatexResumeShowcaseCard'
 import { TemplateThumbnail } from '@/pages/Builder/components/TemplateSelector'
 import { useLocale } from '@/contexts/LocaleContext'
 import type { DictKey } from '@/i18n/dict'
@@ -226,7 +235,8 @@ function RewriteExample({
 
 export default function LandingPage() {
   const navigate = useNavigate()
-  const { t } = useLocale()
+  const { t, locale } = useLocale()
+  const showcaseResumes = useMemo(() => getShowcaseResumes(locale), [locale])
   const { isAuthenticated, user, logout, openModal } = useAuth()
   const { isDark, setTheme } = useTheme()
   const { agentEnabled, authEnabled } = useRuntimeFeatures()
@@ -241,7 +251,7 @@ export default function LandingPage() {
   const [openFaq, setOpenFaq] = useState<number | null>(0)
   const [heroInput, setHeroInput] = useState('')
   const [heroImages, setHeroImages] = useState<File[]>([])
-  const [previewExample, setPreviewExample] = useState<{ src: string; title: string; sub: string } | null>(null)
+  const [previewExample, setPreviewExample] = useState<ShowcaseResumeItem | null>(null)
   const logoutMenuRef = useRef<HTMLDivElement>(null)
   const wechatMenuRef = useRef<HTMLDivElement>(null)
 
@@ -600,7 +610,7 @@ export default function LandingPage() {
                 </form>
 
                 {/* 横向轻盈能力快捷条（单行居中不折行） */}
-                <div className="mt-5 -mx-8 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[13px] text-ink-500 sm:gap-x-5">
+                <div className="mt-5 -mx-16 flex flex-wrap items-center justify-center gap-x-3.5 gap-y-2 text-[13px] text-ink-500 sm:flex-nowrap sm:gap-x-4">
                   <button
                     type="button"
                     onClick={() => startWithText(heroChips[0]?.label || t('landing.chipFreshman'))}
@@ -663,45 +673,90 @@ export default function LandingPage() {
             )}
           </motion.div>
 
-          {/* 真实 XeLaTeX 高清一页纸实拍陈列台（源自 README 三份工程示例简历） */}
-          <div className="relative mt-14 pt-4">
+          {/* 真实 XeLaTeX 高清一页纸实拍陈列台（随中英文切换对应实拍图 + 灵动漂浮与手绘引导细节） */}
+          <div className="relative mt-14 pt-6">
             <div
               aria-hidden="true"
               className="pointer-events-none absolute -inset-x-8 bottom-0 top-12 bg-[conic-gradient(rgb(var(--ed-ink)/0.028)_90deg,transparent_90deg_180deg,rgb(var(--ed-ink)/0.028)_180deg_270deg,transparent_270deg)] [background-size:28px_28px] [mask-image:radial-gradient(ellipse_82%_78%_at_50%_60%,black,transparent_88%)]"
             />
+
+            {/* Clico 风格轻盈手绘弧线箭头：从左上轻指向中央精选简历 */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 110 56"
+              fill="none"
+              className="pointer-events-none absolute -top-2 left-[26%] z-20 hidden h-11 w-24 text-[#4454E8]/75 lg:block"
+            >
+              <motion.path
+                d="M6 12C34 4 68 8 98 34"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeDasharray="3 4"
+                initial={reduceMotion ? false : { pathLength: 0, opacity: 0 }}
+                animate={{ pathLength: 1, opacity: 1 }}
+                transition={{ duration: 0.9, delay: 0.25, ease: 'easeOut' }}
+              />
+              <motion.path
+                d="M90 36L100 35L97 25"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                initial={reduceMotion ? false : { opacity: 0 }}
+                animate={{ opacity: 1 }}
+                transition={{ duration: 0.3, delay: 0.9 }}
+              />
+            </svg>
+
             <div className="relative mx-auto grid max-w-6xl items-end gap-6 md:grid-cols-3 lg:gap-7">
-              {([
-                {
-                  src: '/examples/latex-example-backend.png',
-                  title: t('landing.ex1Title'),
-                  sub: t('landing.ex1Sub'),
-                  featured: false,
-                  tiltClass: 'md:-rotate-2 md:translate-y-4 hover:rotate-0 hover:-translate-y-1',
-                },
-                {
-                  src: '/examples/latex-example-ai-agent.png',
-                  title: t('landing.ex2Title'),
-                  sub: t('landing.ex2Sub'),
-                  featured: true,
-                  tiltClass: 'z-10 hover:-translate-y-1.5',
-                },
-                {
-                  src: '/examples/latex-example-frontend.png',
-                  title: t('landing.ex3Title'),
-                  sub: t('landing.ex3Sub'),
-                  featured: false,
-                  tiltClass: 'md:rotate-2 md:translate-y-4 hover:rotate-0 hover:-translate-y-1',
-                },
-              ]).map((ex) => (
-                <div key={ex.src} className={`relative transition-all duration-300 ${ex.tiltClass}`}>
+              {showcaseResumes.map((ex, idx) => {
+                const baseRotate = idx === 0 ? -2 : idx === 2 ? 2 : 0
+                const floatY = ex.featured ? [0, -7, 0] : [0, -5, 0]
+                const floatDuration = idx === 0 ? 5.4 : idx === 1 ? 4.8 : 5.8
+                const delay = idx * 0.08
+                return (
+                <motion.div
+                  key={ex.id}
+                  initial={reduceMotion ? false : { opacity: 0, y: 20, rotate: baseRotate }}
+                  animate={
+                    reduceMotion
+                      ? { opacity: 1, y: ex.featured ? 0 : 12, rotate: baseRotate }
+                      : {
+                          opacity: 1,
+                          y: ex.featured ? floatY : floatY.map((v) => v + 14),
+                          rotate: baseRotate,
+                        }
+                  }
+                  transition={
+                    reduceMotion
+                      ? { duration: 0.2 }
+                      : {
+                          opacity: { duration: 0.55, delay },
+                          y: {
+                            duration: floatDuration,
+                            repeat: Infinity,
+                            ease: 'easeInOut',
+                            delay,
+                          },
+                        }
+                  }
+                  whileHover={reduceMotion ? undefined : { y: ex.featured ? -10 : 2, rotate: 0, scale: 1.015 }}
+                  className={`relative ${ex.featured ? 'z-10' : ''}`}
+                >
                   {ex.featured && (
-                    <span className="pointer-events-none absolute -top-3.5 left-1/2 z-20 -translate-x-1/2 whitespace-nowrap rounded-full bg-[#4454E8] px-3 py-1 text-[11px] font-medium text-white shadow-md">
+                    <motion.span
+                      animate={reduceMotion ? undefined : { y: [0, -3, 0] }}
+                      transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
+                      className="pointer-events-none absolute -top-3.5 left-1/2 z-20 inline-flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full bg-[#4454E8] px-3 py-1 text-[11px] font-medium text-white shadow-md"
+                    >
+                      <Sparkles className="h-3 w-3" />
                       {t('landing.showcaseTag')}
-                    </span>
+                    </motion.span>
                   )}
                   <button
                     type="button"
-                    onClick={() => setPreviewExample({ src: ex.src, title: ex.title, sub: ex.sub })}
+                    onClick={() => setPreviewExample(ex)}
                     title={t('landing.previewHint')}
                     className={`group block w-full overflow-hidden rounded-2xl border bg-paper-50 text-left transition-all duration-300 neo:rounded-none neo:border-2 neo:border-black ${
                       ex.featured
@@ -709,13 +764,8 @@ export default function LandingPage() {
                         : 'border-hairline shadow-[0_18px_40px_-20px_rgba(15,23,42,0.16)] hover:border-[#4454E8]/40'
                     }`}
                   >
-                    <div className="relative aspect-[210/297] w-full overflow-hidden bg-white">
-                      <img
-                        src={ex.src}
-                        alt={ex.title}
-                        loading="eager"
-                        className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.02]"
-                      />
+                    <div className="relative w-full overflow-hidden bg-white">
+                      <LatexResumeSheet item={ex} locale={locale} compact />
                     </div>
                     <div className="border-t border-hairline/80 bg-paper-50 px-4 py-3">
                       <div className="flex items-center justify-between gap-2">
@@ -727,12 +777,13 @@ export default function LandingPage() {
                       <p className="mt-0.5 truncate text-xs text-ink-500">{ex.sub}</p>
                     </div>
                   </button>
-                </div>
-              ))}
+                </motion.div>
+                )
+              })}
             </div>
           </div>
 
-          {/* 高清示例简历放大预览 Lightbox */}
+          {/* 高清示例简历放大预览 Lightbox（矢量 DOM 渲染，任意缩放无模糊） */}
           <AnimatePresence>
             {previewExample && (
               <motion.div
@@ -779,11 +830,9 @@ export default function LandingPage() {
                     </div>
                   </div>
                   <div className="flex-1 overflow-y-auto bg-paper-100/80 p-4 sm:p-6">
-                    <img
-                      src={previewExample.src}
-                      alt={previewExample.title}
-                      className="mx-auto w-full max-w-[660px] rounded-lg border border-hairline bg-white shadow-md"
-                    />
+                    <div className="mx-auto w-full max-w-[680px] overflow-hidden rounded-lg border border-hairline bg-white shadow-md">
+                      <LatexResumeSheet item={previewExample} locale={locale} compact={false} />
+                    </div>
                   </div>
                 </motion.div>
               </motion.div>
@@ -818,8 +867,48 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 「出」：左侧产出规格 2x2 卡片 + 右侧真实模板微缩画廊 */}
+      {/* 核心能力矩阵（源自 README 六大模块） */}
       <section className="px-6 py-20 sm:py-24">
+        <div className="mx-auto max-w-6xl">
+          <div className="max-w-2xl">
+            <h2 className="font-serif text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+              {t('cap.title')}
+            </h2>
+            <p className="mt-3 whitespace-pre-wrap text-base leading-relaxed text-ink-500">
+              {t('cap.desc')}
+            </p>
+          </div>
+
+          <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {([
+              { key: '1', Icon: Sparkles },
+              { key: '2', Icon: MessageSquareText },
+              { key: '3', Icon: ScanSearch },
+              { key: '4', Icon: Wand2 },
+              { key: '5', Icon: SlidersHorizontal },
+              { key: '6', Icon: Terminal },
+            ] as const).map(({ key, Icon }) => (
+              <div
+                key={key}
+                className="group rounded-2xl border border-hairline bg-paper-50 p-6 shadow-elev-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#4454E8]/35 hover:shadow-elev-md neo:rounded-none neo:border-2 neo:border-black"
+              >
+                <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#EEF0FF] text-[#4454E8] transition-transform duration-200 group-hover:scale-105 neo:rounded-none">
+                  <Icon className="h-5 w-5" strokeWidth={1.85} />
+                </div>
+                <h3 className="mt-4 text-[15.5px] font-semibold text-ink">
+                  {t(`cap.${key}.title` as DictKey)}
+                </h3>
+                <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-ink-500">
+                  {t(`cap.${key}.desc` as DictKey)}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 「出」：左侧产出规格 2x2 卡片 + 右侧真实模板微缩画廊 */}
+      <section className="border-t border-hairline px-6 py-20 sm:py-24">
         <div className="mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
           <div>
             <h2 className="font-serif text-2xl font-bold tracking-tight text-ink sm:text-3xl">

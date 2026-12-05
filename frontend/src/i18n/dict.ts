@@ -57,7 +57,7 @@ export const zh = {
   'landing.title1': '你的 AI 简历工作室',
   'landing.title2': '',
   'landing.sub': '把经历聊成简历   AI 逐句诊断精修   XeLaTeX 一页高清直出',
-  'landing.placeholder': '说说你的经历，或粘贴一份简历 / 岗位 JD…',
+  'landing.placeholder': '说说你的经历  或粘贴一份简历 / 岗位 JD…',
   'landing.start': '开始',
   'landing.stripBuild': '对话建简历',
   'landing.stripImport': '导入改写',
@@ -80,7 +80,7 @@ export const zh = {
   'landing.eyebrow': 'LaTeX 排版 · 27 套开源模板',
   'landing.pasteHint': 'Enter 发送 · 支持粘贴简历截图',
   'landing.browseTemplates': '浏览全部 27 套模板',
-  'landing.faqHint': '开源免费，所有编辑与导出不限次数。有其他问题欢迎在 GitHub 提 Issue。',
+  'landing.faqHint': '开源免费   编辑与导出不限次数   有其他问题欢迎在 GitHub 提 Issue',
   'landing.tplLatex': 'Classic LaTeX',
   'landing.tplTech': '现代技术风',
   'landing.tplMinimal': '极简单栏',
@@ -108,7 +108,7 @@ export const zh = {
   'sheet.footerRight': 'LaTeX 排版',
 
   // ── 首页「改」 ──
-  'rewrite.title': '同一段经历，两种工程表达',
+  'rewrite.title': '同一段经历   两种工程表达',
   'rewrite.desc': '把平铺直叙的职责描述   打磨成面试官一眼看懂的技术方案、量化结果与开源证据',
   'rewrite.kind1': '架构深度与性能结果',
   'rewrite.before1': '负责公司 API 网关的后端开发与日常维护',
@@ -123,9 +123,25 @@ export const zh = {
   'rewrite.after3': '基于 Go + RocksDB 实现 Multi-Raft 与 MVCC 事务隔离，并向 oceanbase/powercontext 贡献 PR #2721 / #2939 修复身份校验与可视化配置',
   'rewrite.note3': '技能不再干巴巴罗列，直接落到硬核系统实现与可点击核验的开源 PR。',
 
+  // ── 首页核心能力矩阵（源自 README） ──
+  'cap.title': '从第一句话到一页高清 PDF',
+  'cap.desc': '打通导入解析   可解释诊断   增量改写与 XeLaTeX 排版全流程',
+  'cap.1.title': '三种起点自由开局',
+  'cap.1.desc': '一句话自然语言对话生成   上传 PDF / 图片自动 OCR 拆解   或直接套用 27 套模板起步',
+  'cap.2.title': 'AI 助手左聊右看',
+  'cap.2.desc': '左侧对话实时调用生成与诊断工具链   右侧同步编译预览 PDF   满意后一键导入编辑器精修',
+  'cap.3.title': '可解释诊断与 ATS 检查',
+  'cap.3.desc': '评分依据逐字引用简历原文   对照目标岗位 JD 输出 ATS 清单   直指空泛套话与量化缺口',
+  'cap.4.title': '逐条改写与缺口补齐',
+  'cap.4.desc': '每条建议可独立点「帮我改这条」   涉及真实业务数据的缺口弹窗引导补充   绝不杜撰数字',
+  'cap.5.title': '双栏可视化精细排版',
+  'cap.5.desc': '内置 10 大简历板块与自定义模块   支持学校大厂 Logo   单模块风格覆盖与独立字号调节',
+  'cap.6.title': '本地 CLI 与 Agent Skill',
+  'cap.6.desc': '零登录支持 Claude Code / Codex / Cursor 本地调用   离线直出 HTML / PNG / PDF 与对比画廊',
+
   // ── 首页「出」 ──
-  'output.title': '内容归你，排版归 LaTeX',
-  'output.desc': '内容定下来之后，用 LaTeX 排成 A4，直接导出 PDF。',
+  'output.title': '内容归你   排版归 LaTeX',
+  'output.desc': '内容定下来之后   用 XeLaTeX 排成一页 A4   文字可复制可检索',
   'output.engine.label': '排版引擎',
   'output.engine.value': 'LaTeX',
   'output.engine.hint': '矢量排版，导出的 PDF 文字可复制、可搜索',
@@ -154,7 +170,7 @@ export const zh = {
 
   // ── 首页结尾与页脚 ──
   'cta.title': '去写第一句',
-  'cta.desc': '写一句你的经历，AI 接着往下问。',
+  'cta.desc': '写一句你的经历   AI 接着往下问',
   'cta.github': '开源于 GitHub',
   'footer.tagline': '公益 AI 简历制作',
   'footer.terms': '服务条款',
@@ -872,7 +888,7 @@ export const en: Record<DictKey, string> = {
   'landing.title1': 'Your AI Resume Studio',
   'landing.title2': '',
   'landing.sub': 'Chat to draft   AI diagnostics & polish   XeLaTeX one-page PDF',
-  'landing.placeholder': 'Describe your experience, or paste a resume / job description…',
+  'landing.placeholder': 'Describe your experience  or paste a resume / job description…',
   'landing.start': 'Start',
   'landing.stripBuild': 'Build in chat',
   'landing.stripImport': 'Import & rewrite',
@@ -895,7 +911,7 @@ export const en: Record<DictKey, string> = {
   'landing.eyebrow': 'LaTeX Typesetting · 27 Open Templates',
   'landing.pasteHint': 'Enter to start · Paste resume screenshots',
   'landing.browseTemplates': 'Browse all 27 templates',
-  'landing.faqHint': 'Open-source with unlimited editing and PDF exports. Questions? Open an issue on GitHub.',
+  'landing.faqHint': 'Open-source with unlimited editing and PDF exports   Questions? Open an issue on GitHub',
   'landing.tplLatex': 'Classic LaTeX',
   'landing.tplTech': 'Modern Tech',
   'landing.tplMinimal': 'Minimal Single',
@@ -923,7 +939,7 @@ export const en: Record<DictKey, string> = {
   'sheet.footerRight': 'LaTeX typeset',
 
   // ── Rewrite ──
-  'rewrite.title': 'Same work, sharper engineering signal',
+  'rewrite.title': 'Same work   sharper engineering signal',
   'rewrite.desc': 'Turn vague duty lines into concrete architecture decisions   measurable impact   and verifiable open-source proof',
   'rewrite.kind1': 'Architecture & latency',
   'rewrite.before1': 'Worked on backend API gateway maintenance and development',
@@ -938,9 +954,25 @@ export const en: Record<DictKey, string> = {
   'rewrite.after3': 'Implemented Multi-Raft and RocksDB MVCC isolation in Go, and shipped PR #2721 / #2939 to oceanbase/powercontext',
   'rewrite.note3': 'Grounds skills in real systems work and clickable upstream PRs.',
 
+  // ── Core Capabilities ──
+  'cap.title': 'From rough notes to final PDF',
+  'cap.desc': 'Import & OCR   explainable ATS diagnostics   incremental edits   and native XeLaTeX typesetting',
+  'cap.1.title': 'Three ways to start',
+  'cap.1.desc': 'Draft from a single chat prompt   parse existing PDF or screenshot resumes   or start from 27 templates',
+  'cap.2.title': 'Side-by-side AI studio',
+  'cap.2.desc': 'Chat-driven tool calls on the left   live compiled PDF preview on the right   one click to open in editor',
+  'cap.3.title': 'Explainable ATS diagnostics',
+  'cap.3.desc': 'Every score cites exact lines from your resume   paired with a role-specific JD & ATS checklist',
+  'cap.4.title': 'Per-item patch & fact check',
+  'cap.4.desc': 'Apply a single suggestion at a time   missing metrics prompt you for real numbers instead of guessing',
+  'cap.5.title': 'Visual two-pane layout',
+  'cap.5.desc': '10 built-in sections plus custom blocks   school & company logos   per-section styles and font sizes',
+  'cap.6.title': 'Local CLI & Agent Skill',
+  'cap.6.desc': 'Run offline in Claude Code   Codex   or Cursor to export HTML   PNG previews   and PDF with zero login',
+
   // ── Output ──
-  'output.title': 'Content is yours. Typesetting is LaTeX’s.',
-  'output.desc': 'Once the content is settled, LaTeX typesets it as A4 and exports a PDF.',
+  'output.title': 'Content is yours   typesetting is LaTeX',
+  'output.desc': 'Once the wording is sharp   XeLaTeX typesets a crisp A4 PDF with selectable text',
   'output.engine.label': 'Typesetting',
   'output.engine.value': 'LaTeX',
   'output.engine.hint': 'Vector typesetting. Text in the exported PDF stays selectable and searchable.',
@@ -969,7 +1001,7 @@ export const en: Record<DictKey, string> = {
 
   // ── CTA & footer ──
   'cta.title': 'Write the first line',
-  'cta.desc': 'Describe one thing you did and the AI takes it from there.',
+  'cta.desc': 'One sentence about what you did   the AI takes it from there',
   'cta.github': 'Open source on GitHub',
   'footer.tagline': 'Free AI resume builder',
   'footer.terms': 'Terms',
