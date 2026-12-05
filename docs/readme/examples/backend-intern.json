@@ -38,9 +38,10 @@
       {
         "school": "清华大学",
         "major": "计算机科学与技术",
-        "degree": "本科（GPA X.XX / 4.0）",
+        "degree": "本科（GPA 3.88 / 4.0 · 专业前 8%）",
         "date": "2022.09 - 2026.06",
-        "logo": "清华大学"
+        "logo": "清华大学",
+        "details": "主修课程：操作系统、分布式系统、计算机网络、数据库原理；获校级综合优秀一等奖学金、ICPC 区域赛银牌"
       }
     ],
     "internships": [
@@ -50,7 +51,7 @@
         "date": "2025.06 - 2025.10",
         "logo": "bytedance",
         "highlights": [
-          "<ul><li><strong>微服务网关高并发治理：</strong>参与内部 API 网关（Go）核心链路重构，基于 <strong>epoll 零拷贝转发与本地无锁路由缓存</strong>，显著降低高并发峰值场景下的 P99 响应延迟。</li><li><strong>多级缓存防击穿体系：</strong>针对热点配置拉取场景，设计 <strong>Singleflight + 本地 LRU + Redis</strong> 三级防护，有效拦截突发回源流量，保障大促压测期间数据库平稳运行。</li><li><strong>可观测性与慢查询定位：</strong>接入 OpenTelemetry 全链路追踪与动态采样，排查并修复多处 Goroutine 泄漏与隐式锁竞争，明显降低线上 CPU 占用。</li></ul>"
+          "<ul><li><strong>微服务网关高并发治理：</strong>参与内部 API 网关（Go）核心链路重构，基于 <strong>epoll 零拷贝转发与本地无锁路由缓存</strong>，在 12 万+ QPS 压测峰值下将 P99 响应延迟从 48ms 压降至 14ms。</li><li><strong>多级缓存防击穿体系：</strong>针对热点配置拉取场景，设计 <strong>Singleflight + 本地 LRU + Redis</strong> 三级防护，拦截 96% 以上突发回源流量，保障大促压测期间主库 CPU 稳定在 35% 以下。</li><li><strong>可观测性与慢查询定位：</strong>接入 OpenTelemetry 全链路追踪与动态采样，借助 pprof 排查修复 4 处 Goroutine 泄漏与隐式锁竞争，线上核心集群 CPU 占用下降 22%。</li></ul>"
         ]
       },
       {
@@ -59,7 +60,7 @@
         "date": "2025.02 - 2025.05",
         "logo": "tencent",
         "highlights": [
-          "<ul><li><strong>对象存储元数据分片优化：</strong>负责海量小文件元数据索引服务（Java / RocksDB）改造，引入 <strong>一致性哈希分片与批量异步刷盘</strong>，大幅提升写入吞吐能力。</li><li><strong>分布式任务幂等与削峰：</strong>基于 Kafka 死信队列与状态机重构异步生命周期清理任务，消除跨可用区网络抖动导致的重复删除隐患。</li></ul>"
+          "<ul><li><strong>对象存储元数据分片优化：</strong>负责海量小文件元数据索引服务（Java / RocksDB）改造，引入 <strong>一致性哈希分片与批量异步刷盘</strong>，单节点写入吞吐提升 2.1 倍。</li><li><strong>分布式任务幂等与削峰：</strong>基于 Kafka 死信队列与状态机重构异步生命周期清理任务，消除跨可用区网络抖动导致的重复删除隐患，日均平稳处理 8,000 万+ 过期对象。</li><li><strong>高可用限流与容灾演练：</strong>设计分级令牌桶限流与热点降级开关，在单可用区故障注入演练下保障核心读取链路 99.99% 可用性。</li></ul>"
         ]
       }
     ],
@@ -70,8 +71,9 @@
         "date": "2024.09 - 2025.01",
         "link": "https://github.com/wycocoyu/cococv",
         "highlights": [
-          "<strong>Raft 共识与强一致读：</strong>基于 Go 从零实现 Multi-Raft 状态机、Leader 租约与 ReadIndex 机制，在多节点集群下稳定支持线性一致读与自动故障转移。",
-          "<strong>存储引擎与快照压缩：</strong>对接 RocksDB ColumnFamily 实现 MVCC 事务隔离，通过流式快照分块传输大幅缩短节点扩容恢复耗时，通过混沌断网测试。"
+          "<strong>Raft 共识与强一致读：</strong>基于 Go 从零实现 Multi-Raft 状态机、Leader 租约与 ReadIndex 机制，在 5 节点集群下稳定支持线性一致读与秒级自动故障转移。",
+          "<strong>存储引擎与快照压缩：</strong>对接 RocksDB ColumnFamily 实现 MVCC 事务隔离，通过流式快照分块传输将节点扩容恢复耗时缩短 60%，连续通过混沌断网测试。",
+          "<strong>分布式事务与压测调优：</strong>实现 Percolator 两阶段提交与 Lock 冲突回退机制，基于 YCSB 基准压测将混合读写吞吐提升 1.8 倍。"
         ]
       }
     ],
@@ -81,21 +83,21 @@
         "role": "Contributor",
         "date": "2025.03 - 至今",
         "repo": "https://github.com/oceanbase/powercontext",
-        "description": "<ul><li><strong>Profile Prompt 可视化管理（<a href='https://github.com/oceanbase/powercontext/pull/2721'>PR #2721</a>）：</strong>为 Dashboard 新增 Profile 生成 Prompt 的在线查看与编辑能力，提升配置可观测性。</li><li><strong>持久化环境身份校验修复（<a href='https://github.com/oceanbase/powercontext/pull/2939'>PR #2939</a>）：</strong>忽略临时设备号 st_dev 漂移对持久化 env-file 身份校验的误判。</li></ul>"
+        "description": "<ul><li><strong>Profile Prompt 可视化管理（<a href='https://github.com/oceanbase/powercontext/pull/2721'>PR #2721</a>）：</strong>为 Dashboard 新增 Profile 生成 Prompt 的在线查看与编辑能力，补齐配置审计与可观测性闭环。</li><li><strong>持久化环境身份校验修复（<a href='https://github.com/oceanbase/powercontext/pull/2939'>PR #2939</a>）：</strong>忽略临时设备号 st_dev 漂移对持久化 env-file 身份校验的误判，修复容器重建后的误报警。</li></ul>"
       }
     ],
     "skills": [
       {
         "category": "编程语言",
-        "details": "熟练掌握 <strong>Go</strong>（并发模型、GMP 调度、pprof 调优）与 <strong>Java</strong>（JVM 内存模型、Spring Boot），熟悉 C++ / Python"
+        "details": "熟练掌握 <strong>Go</strong>（并发模型、GMP 调度、pprof 调优）与 <strong>Java</strong>（JVM 内存模型、Spring Boot），熟悉 C++ / Python / Shell"
       },
       {
         "category": "存储与中间件",
-        "details": "深入理解 <strong>MySQL</strong>（InnoDB 索引与事务锁）、<strong>Redis</strong>（持久化、集群分片）与 <strong>Kafka / RocksDB</strong> 底层原理"
+        "details": "深入理解 <strong>MySQL</strong>（InnoDB 索引与事务锁）、<strong>Redis</strong>（持久化、集群分片与热点治理）与 <strong>Kafka / RocksDB</strong> 底层原理"
       },
       {
         "category": "云原生与工程",
-        "details": "熟练使用 Docker、Kubernetes、Prometheus / OpenTelemetry，具备高并发线上压测与故障排查经验"
+        "details": "熟练使用 Docker、Kubernetes、Prometheus、OpenTelemetry，具备高并发线上压测、链路追踪与故障排查经验"
       }
     ]
   }

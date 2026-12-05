@@ -40,9 +40,10 @@
       {
         "school": "Peking University",
         "major": "Software Engineering",
-        "degree": "M.S.",
+        "degree": "M.S. (GPA 3.86 / 4.0)",
         "date": "2020.09 - 2023.06",
-        "logo": "北京大学"
+        "logo": "北京大学",
+        "details": "Research: LLM Agent Orchestration & Retrieval-Augmented Generation; Outstanding Graduate Award, 1st-Author CCF Paper"
       }
     ],
     "workExperience": [
@@ -52,7 +53,7 @@
         "date": "2023.07 - Present",
         "logo": "alibaba",
         "highlights": [
-          "<ul><li><strong>Enterprise Agent Studio:</strong> Led React 18 + FastAPI streaming chat workspace development, designing an <strong>SSE incremental tool-call protocol & scoped state rollback</strong> that significantly cut time-to-first-token.</li><li><strong>Hybrid RAG Retrieval Pipeline:</strong> Built BM25 + dense vector dual recall with Cross-Encoder reranking and inline source citation verification, boosting enterprise knowledge-base QA accuracy.</li><li><strong>Multi-Model Routing & Cost Control:</strong> Introduced intent-aware routing and KV-Cache prefix reuse to reduce inference spend without compromising complex reasoning quality.</li></ul>"
+          "<ul><li><strong>Enterprise Agent Studio:</strong> Led React 18 + FastAPI streaming workspace development, designing an <strong>SSE incremental tool-call protocol & scoped state rollback</strong> that cut TTFT by 42% across 50k+ daily runs.</li><li><strong>Hybrid RAG Retrieval Pipeline:</strong> Built BM25 + dense vector recall with Cross-Encoder reranking and inline source citation checks, raising Top-5 hit rate to 91.4% and cutting hallucinations by 38%.</li><li><strong>Multi-Model Routing & Cost Control:</strong> Introduced semantic intent routing and KV-Cache prefix reuse across tiered models, reducing average inference token spend by 35% while maintaining reasoning accuracy.</li></ul>"
         ]
       }
     ],
@@ -63,7 +64,7 @@
         "date": "2022.06 - 2022.10",
         "logo": "xiaohongshu",
         "highlights": [
-          "<ul><li><strong>Rich Editor & Resumable Uploads:</strong> Rebuilt TypeScript chunked media upload and resumable retry queue for rich-text publishing, improving reliability on weak mobile networks.</li></ul>"
+          "<ul><li><strong>Rich Editor & Resumable Uploads:</strong> Rebuilt TypeScript chunked media upload and retry queue, lifting weak-network publish success rate from 93.2% to 99.1%.</li><li><strong>Creator LCP Optimization:</strong> Split editor route bundles and added IndexedDB local draft warm-start caching, reducing core creator page LCP by 38%.</li></ul>"
         ]
       }
     ],
@@ -74,8 +75,9 @@
         "date": "2025.01 - Present",
         "link": "https://github.com/wycocoyu/cococv",
         "highlights": [
-          "<strong>In-Process Single-Coroutine Agent:</strong> Built FastAPI tool chain for resume drafting, ATS diagnostics, and JSON Patch edits synced live with XeLaTeX PDF compilation preview.",
-          "<strong>CJK /ToUnicode CMap Injection:</strong> Dual-layer PyMuPDF + stdlib incremental CMap fixer eliminating garbled CJK copy/paste and ATS parsing failures in exported XeLaTeX PDFs."
+          "<strong>In-Process Single-Coroutine Agent:</strong> Built FastAPI tool chain for resume drafting, explainable ATS diagnostics, and JSON Patch edits synced live with XeLaTeX PDF preview.",
+          "<strong>CJK /ToUnicode CMap Injection:</strong> Dual-layer PyMuPDF + stdlib incremental CMap fixer eliminating garbled CJK copy/paste and ATS parsing failures in exported XeLaTeX PDFs.",
+          "<strong>Cross-Client Skill & 27 Templates:</strong> Unified web workspace, local CLI, and Claude Code / Codex Skills on one schema with 27 HTML/LaTeX templates and zero-login offline export."
         ]
       }
     ],
@@ -85,17 +87,21 @@
         "role": "Contributor",
         "date": "2025.01 - Present",
         "repo": "https://github.com/oceanbase/powercontext/pull/2876",
-        "description": "<ul><li><strong>Antigravity Host Plugin (<a href='https://github.com/oceanbase/powercontext/pull/2876'>PR #2876</a>):</strong> Added Antigravity (AGY) host adapter to PowerContext for seamless cross-client context synchronization.</li><li><strong>Subagent Context Append Fix (<a href='https://github.com/agegr/pi-web/pull/1896'>PR #1896</a>):</strong> Fixed subagent project-context loading so appended rules never overwrite existing base instructions.</li></ul>"
+        "description": "<ul><li><strong>Antigravity Host Plugin (<a href='https://github.com/oceanbase/powercontext/pull/2876'>PR #2876</a>):</strong> Added Antigravity (AGY) host adapter to PowerContext for seamless cross-client memory and workspace sync.</li><li><strong>Subagent Context Append Fix (<a href='https://github.com/agegr/pi-web/pull/1896'>PR #1896</a>):</strong> Fixed race condition where subagent project-context loading overwrote base instructions.</li></ul>"
       }
     ],
     "skills": [
       {
         "category": "AI & Agents",
-        "details": "Proficient in <strong>LLM Agent Orchestration, Function Calling, Hybrid RAG</strong>, Prompt Evaluation, and SSE Streaming"
+        "details": "Proficient in <strong>LLM Agent Orchestration, Function Calling, Hybrid RAG</strong>, Prompt Eval, Context Budgeting, and SSE Streaming"
       },
       {
         "category": "Full-Stack",
-        "details": "Proficient in Python (FastAPI / SQLAlchemy) & TypeScript (React 18 / Next.js); experienced with PostgreSQL, Redis, Docker"
+        "details": "Proficient in <strong>Python (FastAPI / SQLAlchemy)</strong> & <strong>TypeScript (React 18 / Next.js)</strong>; experienced with PostgreSQL, Redis, Kafka"
+      },
+      {
+        "category": "Infra & QA",
+        "details": "Experienced with Docker Compose, Nginx SSE proxying, XeLaTeX pipelines, and Playwright / Vitest / Pytest automation"
       }
     ]
   }
