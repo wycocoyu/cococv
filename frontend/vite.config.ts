@@ -179,12 +179,8 @@ export default defineConfig(({ mode }) => {
 
           if (!pkg) return
 
-          if (pkg === 'react' || pkg === 'react-dom' || pkg === 'scheduler' || pkg === 'react-router' || pkg === 'react-router-dom') {
-            return 'vendor-react'
-          }
-          if (pkg === 'lucide-react') {
-            return 'vendor-icons'
-          }
+          // Only split pure non-React heavy leaf libraries to avoid Rollup CJS-helper
+          // circular chunk imports with React (which caused `undefined.useState` at boot).
           if (pkg === 'mermaid' && !normalized.includes('/mermaid/dist/chunks/')) {
             return 'vendor-mermaid'
           }
@@ -200,7 +196,7 @@ export default defineConfig(({ mode }) => {
           if (pkg === 'pdfjs-dist') {
             return 'vendor-pdfjs'
           }
-          if (pkg === 'react-syntax-highlighter' || pkg === 'highlight.js' || pkg === 'lowlight') {
+          if (pkg === 'highlight.js' || pkg === 'lowlight') {
             return 'vendor-syntax'
           }
           if (pkg === 'refractor' || pkg === 'prismjs') {
@@ -211,12 +207,6 @@ export default defineConfig(({ mode }) => {
           }
           if (pkg === 'html2pdf.js' || pkg === 'html2canvas') {
             return 'vendor-html2canvas'
-          }
-          if (pkg.startsWith('@tiptap/') || pkg.startsWith('prosemirror-')) {
-            return 'vendor-editor'
-          }
-          if (pkg === 'framer-motion' || pkg === 'motion' || pkg === 'motion-dom' || pkg === 'motion-utils') {
-            return 'vendor-motion'
           }
         }
       }
