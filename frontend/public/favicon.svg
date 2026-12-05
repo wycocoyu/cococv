@@ -1,10 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <defs>
-    <linearGradient id="cv" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#2563eb"/>
-      <stop offset="1" stop-color="#3b82f6"/>
-    </linearGradient>
-  </defs>
-  <rect width="32" height="32" rx="8" fill="url(#cv)"/>
-  <text x="16" y="22" font-family="Arial, Helvetica, sans-serif" font-size="15" font-weight="900" font-style="italic" fill="#ffffff" text-anchor="middle">CV</text>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <rect width="32" height="32" rx="9" fill="#0A0A0B"/>
+  <path d="M9.5 6.5h8.2L22.5 11.3V24a1.5 1.5 0 0 1-1.5 1.5H9.5A1.5 1.5 0 0 1 8 24V8a1.5 1.5 0 0 1 1.5-1.5Z" fill="#FFFFFF" fill-opacity="0.12" stroke="#FFFFFF" stroke-width="1.8" stroke-linejoin="round"/>
+  <path d="M17.5 6.5v3.8a1.2 1.2 0 0 0 1.2 1.2h3.8" stroke="#3B82F6" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M11.5 15.2h5M11.5 18.6h7.5M11.5 22h5.4" stroke="#FFFFFF" stroke-width="1.7" stroke-linecap="round"/>
 </svg>

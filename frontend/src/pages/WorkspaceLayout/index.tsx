@@ -23,6 +23,7 @@ import {
 import { cn } from "@/lib/utils";
 import { useLocale } from "@/contexts/LocaleContext";
 import { Avatar } from "@/components/Avatar";
+import { BrandLogo, BrandMark } from "@/components/BrandLogo";
 import { LATEST_CHANGELOG } from "@/data/changelog";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTheme } from "@/hooks/useTheme";
@@ -332,14 +333,7 @@ export default function WorkspaceLayout({
                 onClick={() => navigate("/")}
                 aria-label="返回首页"
               >
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-ink transition-transform group-hover:scale-105 neo:rounded-none neo:border neo:border-black neo:bg-[#4285F4] neo:shadow-[2px_2px_0px_0px_#000000] neo:group-hover:bg-[#3367D6]">
-                  <span className="font-mono text-xs font-black not-italic text-paper neo:text-white">
-                    CV
-                  </span>
-                </div>
-                <span className="truncate text-sm font-bold tracking-tight text-ink neo:font-mono neo:uppercase neo:tracking-wide neo:text-black dark:text-white">
-                  CocoCV
-                </span>
+                <BrandLogo size="md" />
               </button>
               <button
                 type="button"
@@ -360,11 +354,7 @@ export default function WorkspaceLayout({
             <div className="relative group h-9 w-full flex items-center justify-center">
               {/* 收起态默认状态：仅 Logo */}
               <div className="flex items-center justify-center transition-opacity duration-200 group-hover:opacity-0 w-full">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-ink neo:rounded-none neo:border neo:border-black neo:bg-[#4285F4] neo:shadow-[2px_2px_0px_0px_#000000]">
-                  <span className="font-mono text-xs font-black not-italic text-paper neo:text-white">
-                    CV
-                  </span>
-                </div>
+                <BrandMark size="md" />
               </div>
 
               {/* 收起态悬停状态：展开按钮 */}

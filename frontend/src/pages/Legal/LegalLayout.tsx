@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
-import { BetaBadge } from '@/components/BetaBadge'
+import { BrandLogo } from '@/components/BrandLogo'
 import { LanguageToggle } from '@/components/LanguageSwitch'
 import { useLocale } from '@/contexts/LocaleContext'
 
@@ -33,13 +33,7 @@ export function LegalLayout({ title, lastUpdated, children }: LegalLayoutProps) 
           </Link>
           <div className="flex items-center gap-3">
             <LanguageToggle />
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 bg-ink rounded-lg flex items-center justify-center shrink-0 neo:rounded-none">
-                <span className="text-paper font-black text-[10px] italic">CV</span>
-              </div>
-              <span className="text-sm font-bold text-ink">{t('nav.brand')}</span>
-              <BetaBadge className="translate-y-[-5px]" />
-            </div>
+            <BrandLogo size="sm" showBeta />
           </div>
         </div>
       </header>
