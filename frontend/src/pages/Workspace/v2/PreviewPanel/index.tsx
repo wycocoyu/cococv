@@ -178,7 +178,7 @@ export function PreviewPanel({
               className={cn(
                 'flex items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1 text-xs font-semibold transition-all neo:rounded-none neo:font-bold',
                 !isHTMLTemplate
-                  ? 'bg-ink text-paper neo:bg-[#4285F4] neo:text-white neo:shadow-[1px_1px_0px_0px_#000000]'
+                  ? 'bg-brand text-white neo:bg-[#4285F4] neo:text-white neo:shadow-[1px_1px_0px_0px_#000000]'
                   : 'text-ink-500 hover:text-ink neo:text-slate-700 neo:hover:text-black dark:text-slate-300 dark:hover:text-white'
               )}
             >
@@ -215,10 +215,10 @@ export function PreviewPanel({
                 onClick={onRender}
                 disabled={loading}
                 className={cn(
-                  'group relative overflow-hidden whitespace-nowrap rounded-xl bg-ink px-6 py-2.5',
-                  'text-sm font-semibold tracking-tight text-paper',
+                  'group relative overflow-hidden whitespace-nowrap rounded-xl bg-brand px-6 py-2.5',
+                  'text-sm font-semibold tracking-tight text-white',
                   'disabled:cursor-not-allowed disabled:opacity-60',
-                  'transition-all hover:bg-ink-700 active:scale-[0.98]',
+                  'transition-all hover:bg-brand-deep active:scale-[0.98]',
                   'neo:rounded-none neo:border-2 neo:border-black neo:bg-[#4285F4] neo:text-white neo:font-bold neo:shadow-[3px_3px_0px_0px_#000000]',
                   'neo:hover:bg-[#3367D6] neo:hover:translate-x-[2px] neo:hover:translate-y-[2px] neo:hover:shadow-none neo:active:translate-x-[3px] neo:active:translate-y-[3px]',
                   'neo:disabled:hover:translate-x-0 neo:disabled:hover:translate-y-0 neo:disabled:hover:shadow-[3px_3px_0px_0px_#000000]',

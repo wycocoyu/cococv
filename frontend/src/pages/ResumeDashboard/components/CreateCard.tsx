@@ -28,7 +28,7 @@ export const CreateCard: React.FC<CreateCardProps> = ({ onClick }) => {
       >
         <CardContent className="z-10 flex h-full flex-1 flex-col items-center justify-center pt-6 text-center">
           <motion.div
-            className="mb-4 rounded-xl bg-ink p-3 text-paper neo:rounded-none neo:border-2 neo:border-black neo:bg-[#4285F4] neo:text-white neo:shadow-[2px_2px_0px_0px_#000000]"
+            className="mb-4 rounded-xl bg-brand p-3 text-white shadow-sm neo:rounded-none neo:border-2 neo:border-black neo:bg-[#4285F4] neo:text-white neo:shadow-[2px_2px_0px_0px_#000000]"
           >
             <Plus className="h-6 w-6" />
           </motion.div>

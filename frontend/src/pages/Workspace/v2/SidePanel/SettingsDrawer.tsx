@@ -480,7 +480,7 @@ function AccentColorPicker({
             className={cn(
               'px-2.5 py-1 text-xs border rounded-none fresh:rounded-md transition-colors',
               !normalized
-                ? 'border-black bg-slate-900 text-white font-semibold'
+                ? 'border-brand bg-brand text-white font-semibold neo:border-black'
                 : 'border-slate-300 bg-white text-slate-700 hover:border-black',
             )}
           >
@@ -674,7 +674,7 @@ function ModuleStyleOverrideCard({
                     className={cn(
                       'px-2.5 py-1 text-xs border rounded-none fresh:rounded-md',
                       active
-                        ? 'border-black bg-slate-900 text-white font-semibold'
+                        ? 'border-brand bg-brand text-white font-semibold neo:border-black'
                         : 'border-slate-300 bg-white text-slate-700 hover:border-black',
                     )}
                   >
@@ -711,7 +711,7 @@ function ModuleStyleOverrideCard({
                 className={cn(
                   'px-2.5 py-1 text-xs border rounded-none fresh:rounded-md',
                   !currentOverride.fontFamily
-                    ? 'border-black bg-slate-900 text-white font-semibold'
+                    ? 'border-brand bg-brand text-white font-semibold neo:border-black'
                     : 'border-slate-300 bg-white text-slate-700 hover:border-black',
                 )}
               >
@@ -727,7 +727,7 @@ function ModuleStyleOverrideCard({
                     className={cn(
                       'px-2.5 py-1 text-xs border rounded-none fresh:rounded-md',
                       active
-                        ? 'border-black bg-slate-900 text-white font-semibold'
+                        ? 'border-brand bg-brand text-white font-semibold neo:border-black'
                         : 'border-slate-300 bg-white text-slate-700 hover:border-black',
                     )}
                   >
@@ -1041,7 +1041,7 @@ export function FormatTab({
                 className={cn(
                   'px-2.5 py-1 text-xs border rounded-none fresh:rounded-md',
                   !activeFont
-                    ? 'border-black bg-slate-900 text-white font-semibold'
+                    ? 'border-brand bg-brand text-white font-semibold neo:border-black'
                     : 'border-slate-300 bg-white text-slate-700 hover:border-black',
                 )}
               >
@@ -1057,7 +1057,7 @@ export function FormatTab({
                     className={cn(
                       'px-2.5 py-1 text-xs border rounded-none fresh:rounded-md',
                       isActive
-                        ? 'border-black bg-slate-900 text-white font-semibold'
+                        ? 'border-brand bg-brand text-white font-semibold neo:border-black'
                         : 'border-slate-300 bg-white text-slate-700 hover:border-black',
                     )}
                   >

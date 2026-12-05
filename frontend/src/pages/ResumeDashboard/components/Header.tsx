@@ -97,7 +97,7 @@ export const Header: React.FC<HeaderProps> = ({
             variant={isMultiSelectMode ? "default" : "outline"}
             className={`h-11 px-5 ${
               isMultiSelectMode
-                ? "bg-ink text-paper hover:bg-ink-700"
+                ? "bg-brand text-white hover:bg-brand-deep"
                 : ""
             }`}
           >

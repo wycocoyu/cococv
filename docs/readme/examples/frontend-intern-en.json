@@ -86,18 +86,11 @@
         "description": "<ul><li><strong>Cross-Client Memory Governance (<a href='https://github.com/wycocoyu/agy-context-dashboard/pull/177'>PR #177</a>):</strong> Bounded desktop, IDE, and CLI cache footprints to eliminate GC pauses, DOM observer leaks, and redundant I/O.</li><li><strong>Usage Panel UX Polish (<a href='https://github.com/wycocoyu/agy-context-dashboard/pull/181'>PR #181</a>):</strong> Refined chart tooltip anchoring and collapsible high-density model rows to prevent viewport occlusion.</li></ul>"
       }
     ],
+    "skillContent": "<ul><li><strong>Frontend Core: </strong>Proficient in <strong>TypeScript, React 18, Next.js</strong>; deep understanding of Fiber scheduling, Hooks internals, and browser rendering</li><li><strong>Graphics & QA: </strong>Experienced with <strong>Canvas2D / WebGL</strong> optimization, CRDT real-time sync, and Playwright / Vitest automated regression testing</li><li><strong>Engineering & Desktop: </strong>Skilled in Vite / Webpack tuning, pnpm Monorepo, Micro-Frontends, Electron desktop apps, and Core Web Vitals</li></ul>",
     "skills": [
       {
-        "category": "Frontend Core",
-        "details": "Proficient in <strong>TypeScript, React 18, Next.js</strong>; deep understanding of Fiber scheduling, Hooks internals, and browser rendering"
-      },
-      {
-        "category": "Graphics & QA",
-        "details": "Experienced with <strong>Canvas2D / WebGL</strong> optimization, CRDT real-time sync, and Playwright / Vitest automated regression testing"
-      },
-      {
-        "category": "Engineering & Desktop",
-        "details": "Skilled in Vite / Webpack tuning, pnpm Monorepo, Micro-Frontends, Electron desktop apps, and Core Web Vitals"
+        "category": "",
+        "details": "<ul><li><strong>Frontend Core: </strong>Proficient in <strong>TypeScript, React 18, Next.js</strong>; deep understanding of Fiber scheduling, Hooks internals, and browser rendering</li><li><strong>Graphics & QA: </strong>Experienced with <strong>Canvas2D / WebGL</strong> optimization, CRDT real-time sync, and Playwright / Vitest automated regression testing</li><li><strong>Engineering & Desktop: </strong>Skilled in Vite / Webpack tuning, pnpm Monorepo, Micro-Frontends, Electron desktop apps, and Core Web Vitals</li></ul>"
       }
     ]
   }

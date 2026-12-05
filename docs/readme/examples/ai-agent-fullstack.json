@@ -90,18 +90,11 @@
         "description": "<ul><li><strong>Antigravity 宿主插件支持（<a href='https://github.com/oceanbase/powercontext/pull/2876'>PR #2876</a>）：</strong>为 PowerContext 接入 Antigravity (AGY) 宿主插件适配，打通跨端上下文记忆与工作区同步。</li><li><strong>Subagent 上下文追加加载修复（<a href='https://github.com/agegr/pi-web/pull/1896'>PR #1896</a>）：</strong>修复子 Agent 加载项目上下文文件时覆盖已有基础指令的竞态问题。</li></ul>"
       }
     ],
+    "skillContent": "<ul><li><strong>AI 与 Agent：</strong>精通 <strong>LLM Agent 编排、Function Calling、Hybrid RAG</strong>、Prompt 评测体系、上下文窗口治理与流式 SSE 协议</li><li><strong>全栈工程：</strong>精通 <strong>Python（FastAPI / SQLAlchemy）</strong>与 <strong>TypeScript（React 18 / Next.js）</strong>，熟悉 PostgreSQL、Redis 与消息队列</li><li><strong>基础设施与测试：</strong>熟练使用 Docker Compose、Nginx SSE 反向代理、XeLaTeX 编译链路及 Playwright / Vitest / Pytest 自动化测试</li></ul>",
     "skills": [
       {
-        "category": "AI 与 Agent",
-        "details": "精通 <strong>LLM Agent 编排、Function Calling、Hybrid RAG</strong>、Prompt 评测体系、上下文窗口治理与流式 SSE 协议"
-      },
-      {
-        "category": "全栈工程",
-        "details": "精通 <strong>Python（FastAPI / SQLAlchemy）</strong>与 <strong>TypeScript（React 18 / Next.js）</strong>，熟悉 PostgreSQL、Redis 与消息队列"
-      },
-      {
-        "category": "基础设施与测试",
-        "details": "熟练使用 Docker Compose、Nginx SSE 反向代理、XeLaTeX 编译链路及 Playwright / Vitest / Pytest 自动化测试"
+        "category": "",
+        "details": "<ul><li><strong>AI 与 Agent：</strong>精通 <strong>LLM Agent 编排、Function Calling、Hybrid RAG</strong>、Prompt 评测体系、上下文窗口治理与流式 SSE 协议</li><li><strong>全栈工程：</strong>精通 <strong>Python（FastAPI / SQLAlchemy）</strong>与 <strong>TypeScript（React 18 / Next.js）</strong>，熟悉 PostgreSQL、Redis 与消息队列</li><li><strong>基础设施与测试：</strong>熟练使用 Docker Compose、Nginx SSE 反向代理、XeLaTeX 编译链路及 Playwright / Vitest / Pytest 自动化测试</li></ul>"
       }
     ]
   }

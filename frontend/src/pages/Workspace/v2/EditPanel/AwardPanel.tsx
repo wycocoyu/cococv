@@ -210,7 +210,7 @@ export default function AwardPanel({
             className={cn(
               'px-3 py-1.5 rounded-none fresh:rounded-md text-xs font-semibold border transition-colors',
               awardsListType === 'unordered'
-                ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-black dark:border-white'
+                ? 'bg-brand text-white border-brand dark:bg-brand dark:text-white dark:border-brand'
                 : 'bg-white dark:bg-neutral-900/30 text-gray-700 dark:text-neutral-200 border-black fresh:border-slate-200 dark:border-white hover:bg-slate-50 dark:hover:bg-neutral-800/60',
             )}
           >
@@ -222,7 +222,7 @@ export default function AwardPanel({
             className={cn(
               'px-3 py-1.5 rounded-none fresh:rounded-md text-xs font-semibold border transition-colors',
               awardsListType === 'ordered'
-                ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-black dark:border-white'
+                ? 'bg-brand text-white border-brand dark:bg-brand dark:text-white dark:border-brand'
                 : 'bg-white dark:bg-neutral-900/30 text-gray-700 dark:text-neutral-200 border-black fresh:border-slate-200 dark:border-white hover:bg-slate-50 dark:hover:bg-neutral-800/60',
             )}
           >
