@@ -24,7 +24,7 @@ export default function LoginPage() {
           <p className="mt-3 text-sm text-ink-500">{t('login.redirectingDesc')}</p>
           <a
             href={authWebUrl}
-            className="mt-6 inline-flex w-full items-center justify-center rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-paper hover:bg-ink-700 neo:rounded-none"
+            className="mt-6 inline-flex w-full items-center justify-center rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-deep neo:rounded-none"
           >
             {t('login.continue')}
           </a>

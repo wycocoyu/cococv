@@ -4,7 +4,6 @@ import {
   LogIn,
   LogOut,
   Github,
-  Bot,
   Sun,
   Moon,
   X,
@@ -29,6 +28,7 @@ import type { ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Avatar } from '@/components/Avatar'
 import { BrandLogo } from '@/components/BrandLogo'
+import { AiSparkIcon, MyResumesIcon } from '@/components/icons/NavIcons'
 import { LanguageToggle } from '@/components/LanguageSwitch'
 import { BrushFilter, BrushStroke } from '@/components/BrushStroke'
 import { TemplateThumbnail } from '@/pages/Builder/components/TemplateSelector'
@@ -535,16 +535,16 @@ export default function LandingPage() {
                 onClick={handleOpenAgent}
                 className="hidden h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-ink-700 transition-colors hover:bg-paper-100 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand md:flex"
               >
-                <Bot className="h-4 w-4 shrink-0 text-brand" />
+                <AiSparkIcon active className="h-[17px] w-[17px] text-brand" />
                 <span>{t('nav.agent')}</span>
               </button>
             )}
             <button
               type="button"
               onClick={() => navigate('/my-resumes')}
-              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full bg-ink px-4 text-xs font-medium text-paper transition-colors hover:bg-[#4454E8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 neo:rounded-none"
+              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full bg-brand px-4 text-xs font-medium text-white shadow-sm transition-colors hover:bg-brand-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 neo:rounded-none"
             >
-              <FileText className="h-3.5 w-3.5 shrink-0" />
+              <MyResumesIcon active className="h-[15px] w-[15px]" />
               {t('nav.myResumes')}
             </button>
           </div>
@@ -1117,7 +1117,7 @@ export default function LandingPage() {
             <div className="flex shrink-0 flex-wrap items-center gap-3">
               <button
                 onClick={() => navigate('/create-new')}
-                className="inline-flex h-11 items-center gap-2 rounded-lg bg-ink px-6 text-sm font-medium text-paper transition-colors hover:bg-brand neo:rounded-none"
+                className="inline-flex h-11 items-center gap-2 rounded-lg bg-brand px-6 text-sm font-medium text-white shadow-sm transition-colors hover:bg-brand-deep neo:rounded-none"
               >
                 <span>{t('landing.startCreate')}</span>
                 <ArrowRight className="h-4 w-4" />
@@ -1233,8 +1233,8 @@ export default function LandingPage() {
               onClick={() => openModal('login')}
               className="flex items-center gap-2.5 rounded-full border border-hairline bg-paper-50 py-1.5 pl-2 pr-5 shadow-elev-sm transition-colors hover:border-paper-300"
             >
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-ink">
-                <LogIn className="h-4 w-4 text-paper" strokeWidth={2.5} />
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand">
+                <LogIn className="h-4 w-4 text-white" strokeWidth={2.5} />
               </span>
               <span className="text-sm font-medium text-ink">{t('nav.login')}</span>
             </button>

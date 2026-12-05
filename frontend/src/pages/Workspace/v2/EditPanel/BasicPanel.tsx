@@ -288,7 +288,7 @@ const BasicPanel = ({ basic, onUpdate, globalSettings, updateGlobalSettings }: B
                           className={cn(
                             'min-w-0 rounded-lg px-2 text-xs font-semibold transition-[background-color,color,box-shadow] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-40 neo:rounded-none neo:font-bold neo:focus-visible:ring-blue-500',
                             active
-                              ? 'bg-ink text-paper neo:bg-[#4285F4] neo:text-white neo:shadow-[1px_1px_0_0_#000] dark:bg-[#4285F4] dark:text-white dark:shadow-[1px_1px_0_0_#fff]'
+                              ? 'bg-brand text-white neo:bg-[#4285F4] neo:text-white neo:shadow-[1px_1px_0_0_#000] dark:bg-[#4285F4] dark:text-white dark:shadow-[1px_1px_0_0_#fff]'
                               : 'bg-transparent text-ink-500 hover:bg-paper-50 hover:text-ink neo:text-slate-600 neo:hover:bg-white dark:text-slate-300 dark:hover:bg-slate-800'
                           )}
                         >

@@ -6,20 +6,22 @@ import { useState, useEffect, useRef, type MouseEvent } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useNavigate, useLocation } from "react-router-dom";
 import {
-  Edit,
-  FileText,
   Settings,
   ChevronDown,
   LogIn,
   LogOut,
-  Bot,
-  Shield,
   Sun,
   Moon,
   Zap,
   Palette,
-  LayoutGrid,
 } from "lucide-react";
+import {
+  EditResumeIcon,
+  AiSparkIcon,
+  MyResumesIcon,
+  TemplatesIcon,
+  AdminShieldIcon,
+} from "@/components/icons/NavIcons";
 import { cn } from "@/lib/utils";
 import { useLocale } from "@/contexts/LocaleContext";
 import { Avatar } from "@/components/Avatar";
@@ -164,7 +166,7 @@ export default function WorkspaceLayout({
         ? "flex items-center justify-center px-0"
         : "flex items-center gap-3 px-3",
       active
-        ? "border-transparent bg-paper-100 text-ink"
+        ? "border-transparent bg-brand-soft/80 text-brand-deep font-semibold"
         : "border-transparent text-ink-500 hover:bg-paper-100/70 hover:text-ink",
       // NEO 皮肤：直角 + 等宽大写 + 选中态蓝底硬投影
       "neo:rounded-none neo:font-mono neo:uppercase neo:tracking-wide",
@@ -393,9 +395,12 @@ export default function WorkspaceLayout({
               aria-current={currentWorkspace === "edit" ? "page" : undefined}
             >
               {currentWorkspace === "edit" && (
-                <span className="absolute inset-y-2.5 left-0 w-0.5 rounded-r-full bg-ink neo:hidden" />
+                <span className="absolute inset-y-2.5 left-0 w-[3px] rounded-r-full bg-brand neo:hidden" />
               )}
-              <Edit className={cn("w-5 h-5 shrink-0", currentWorkspace === "edit" && "text-ink neo:text-white")} />
+              <EditResumeIcon
+                active={currentWorkspace === "edit"}
+                className={cn("w-[19px] h-[19px]", currentWorkspace === "edit" && "text-brand neo:text-white")}
+              />
               {!sidebarCollapsed && (
                 <span>{t('nav.editResume')}</span>
               )}
@@ -410,9 +415,12 @@ export default function WorkspaceLayout({
                 aria-current={currentWorkspace === "agent" ? "page" : undefined}
               >
                 {currentWorkspace === "agent" && (
-                  <span className="absolute inset-y-2.5 left-0 w-0.5 rounded-r-full bg-ink neo:hidden" />
+                  <span className="absolute inset-y-2.5 left-0 w-[3px] rounded-r-full bg-brand neo:hidden" />
                 )}
-                <Bot className={cn("w-5 h-5 shrink-0", currentWorkspace === "agent" && "text-ink neo:text-white")} />
+                <AiSparkIcon
+                  active={currentWorkspace === "agent"}
+                  className={cn("w-[19px] h-[19px]", currentWorkspace === "agent" && "text-brand neo:text-white")}
+                />
                 {!sidebarCollapsed && (
                   <span>{t('nav.agent')}</span>
                 )}
@@ -427,9 +435,12 @@ export default function WorkspaceLayout({
               aria-current={currentWorkspace === "myResumes" ? "page" : undefined}
             >
               {currentWorkspace === "myResumes" && (
-                <span className="absolute inset-y-2.5 left-0 w-0.5 rounded-r-full bg-ink neo:hidden" />
+                <span className="absolute inset-y-2.5 left-0 w-[3px] rounded-r-full bg-brand neo:hidden" />
               )}
-              <FileText className={cn("w-5 h-5 shrink-0", currentWorkspace === "myResumes" && "text-ink neo:text-white")} />
+              <MyResumesIcon
+                active={currentWorkspace === "myResumes"}
+                className={cn("w-[19px] h-[19px]", currentWorkspace === "myResumes" && "text-brand neo:text-white")}
+              />
               {!sidebarCollapsed && (
                 <span>{t('nav.myResumes')}</span>
               )}
@@ -443,9 +454,12 @@ export default function WorkspaceLayout({
               aria-current={currentWorkspace === "templates" ? "page" : undefined}
             >
               {currentWorkspace === "templates" && (
-                <span className="absolute inset-y-2.5 left-0 w-0.5 rounded-r-full bg-ink neo:hidden" />
+                <span className="absolute inset-y-2.5 left-0 w-[3px] rounded-r-full bg-brand neo:hidden" />
               )}
-              <LayoutGrid className={cn("w-5 h-5 shrink-0", currentWorkspace === "templates" && "text-ink neo:text-white")} />
+              <TemplatesIcon
+                active={currentWorkspace === "templates"}
+                className={cn("w-[19px] h-[19px]", currentWorkspace === "templates" && "text-brand neo:text-white")}
+              />
               {!sidebarCollapsed && (
                 <span>{t('nav.templates')}</span>
               )}
@@ -459,9 +473,12 @@ export default function WorkspaceLayout({
                 aria-current={currentWorkspace === "admin" ? "page" : undefined}
               >
                 {currentWorkspace === "admin" && (
-                  <span className="absolute inset-y-2.5 left-0 w-0.5 rounded-r-full bg-ink neo:hidden" />
+                  <span className="absolute inset-y-2.5 left-0 w-[3px] rounded-r-full bg-brand neo:hidden" />
                 )}
-                <Shield className={cn("w-5 h-5 shrink-0", currentWorkspace === "admin" && "text-ink neo:text-white")} />
+                <AdminShieldIcon
+                  active={currentWorkspace === "admin"}
+                  className={cn("w-[19px] h-[19px]", currentWorkspace === "admin" && "text-brand neo:text-white")}
+                />
                 {!sidebarCollapsed && (
                   <span>后台管理系统</span>
                 )}

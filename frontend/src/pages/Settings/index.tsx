@@ -795,7 +795,7 @@ export default function SettingsPage() {
                       type="button"
                       onClick={() => handleSaveKey('deepseek')}
                       disabled={savingProvider === 'deepseek'}
-                      className="px-4 py-2 text-sm font-semibold rounded-lg bg-ink text-paper hover:bg-ink-700 transition shrink-0 disabled:opacity-50 neo:rounded-none"
+                      className="px-4 py-2 text-sm font-semibold rounded-lg bg-brand text-white hover:bg-brand-deep transition shrink-0 disabled:opacity-50 neo:rounded-none"
                     >
                       {savingProvider === 'deepseek' ? t('settings.keys.saving') : t('settings.keys.saveDeepseek')}
                     </button>
@@ -948,7 +948,7 @@ export default function SettingsPage() {
                       type="button"
                       onClick={() => handleSaveKey('zhipu')}
                       disabled={savingProvider === 'zhipu'}
-                      className="px-4 py-2 text-sm font-semibold rounded-lg bg-ink text-paper hover:bg-ink-700 transition shrink-0 disabled:opacity-50 neo:rounded-none"
+                      className="px-4 py-2 text-sm font-semibold rounded-lg bg-brand text-white hover:bg-brand-deep transition shrink-0 disabled:opacity-50 neo:rounded-none"
                     >
                       {savingProvider === 'zhipu' ? t('settings.keys.saving') : t('settings.keys.saveZhipu')}
                     </button>
@@ -1055,7 +1055,7 @@ export default function SettingsPage() {
               <button
                 type="button"
                 onClick={handleSaveAccount}
-                className="px-4 py-2 text-sm font-semibold rounded-lg bg-ink text-paper hover:bg-ink-700 neo:rounded-none"
+                className="px-4 py-2 text-sm font-semibold rounded-lg bg-brand text-white hover:bg-brand-deep neo:rounded-none"
               >
                 {saved ? t('settings.account.saved') : t('settings.account.saveChanges')}
               </button>
@@ -1202,7 +1202,7 @@ export default function SettingsPage() {
                     type="button"
                     onClick={handlePickPDFDirectory}
                     disabled={savingPdfDir}
-                    className="px-3 py-2 text-sm font-semibold rounded-lg bg-ink text-paper hover:bg-ink-700 disabled:opacity-60 disabled:cursor-not-allowed neo:rounded-none"
+                    className="px-3 py-2 text-sm font-semibold rounded-lg bg-brand text-white hover:bg-brand-deep disabled:opacity-60 disabled:cursor-not-allowed neo:rounded-none"
                   >
                     {savingPdfDir ? t('settings.pdf.picking') : t('settings.pdf.pickDir')}
                   </button>

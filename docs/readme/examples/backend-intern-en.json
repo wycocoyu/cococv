@@ -86,18 +86,11 @@
         "description": "<ul><li><strong>Profile Prompt Management (<a href='https://github.com/oceanbase/powercontext/pull/2721'>PR #2721</a>):</strong> Added online viewing and editing for generated Profile prompts in the Dashboard to close config observability gaps.</li><li><strong>Persistent Env Identity Fix (<a href='https://github.com/oceanbase/powercontext/pull/2939'>PR #2939</a>):</strong> Ignored transient st_dev device-id drift during persistent env-file verification after container rebuilds.</li></ul>"
       }
     ],
+    "skillContent": "<ul><li><strong>Languages: </strong>Proficient in <strong>Go</strong> (concurrency, GMP scheduler, pprof) and <strong>Java</strong> (JVM, Spring Boot); familiar with C++, Python, Shell</li><li><strong>Storage & Middleware: </strong>Deep knowledge of <strong>MySQL</strong> (InnoDB indexing & locks), <strong>Redis</strong> (persistence & cluster sharding), <strong>Kafka</strong>, and <strong>RocksDB</strong></li><li><strong>Cloud Native: </strong>Experienced with Docker, Kubernetes, Prometheus, OpenTelemetry, high-QPS load testing, and production debugging</li></ul>",
     "skills": [
       {
-        "category": "Languages",
-        "details": "Proficient in <strong>Go</strong> (concurrency, GMP scheduler, pprof) and <strong>Java</strong> (JVM, Spring Boot); familiar with C++, Python, Shell"
-      },
-      {
-        "category": "Storage & Middleware",
-        "details": "Deep knowledge of <strong>MySQL</strong> (InnoDB indexing & locks), <strong>Redis</strong> (persistence & cluster sharding), <strong>Kafka</strong>, and <strong>RocksDB</strong>"
-      },
-      {
-        "category": "Cloud Native",
-        "details": "Experienced with Docker, Kubernetes, Prometheus, OpenTelemetry, high-QPS load testing, and production debugging"
+        "category": "",
+        "details": "<ul><li><strong>Languages: </strong>Proficient in <strong>Go</strong> (concurrency, GMP scheduler, pprof) and <strong>Java</strong> (JVM, Spring Boot); familiar with C++, Python, Shell</li><li><strong>Storage & Middleware: </strong>Deep knowledge of <strong>MySQL</strong> (InnoDB indexing & locks), <strong>Redis</strong> (persistence & cluster sharding), <strong>Kafka</strong>, and <strong>RocksDB</strong></li><li><strong>Cloud Native: </strong>Experienced with Docker, Kubernetes, Prometheus, OpenTelemetry, high-QPS load testing, and production debugging</li></ul>"
       }
     ]
   }

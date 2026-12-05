@@ -86,18 +86,11 @@
         "description": "<ul><li><strong>Profile Prompt 可视化管理（<a href='https://github.com/oceanbase/powercontext/pull/2721'>PR #2721</a>）：</strong>为 Dashboard 新增 Profile 生成 Prompt 的在线查看与编辑能力，补齐配置审计与可观测性闭环。</li><li><strong>持久化环境身份校验修复（<a href='https://github.com/oceanbase/powercontext/pull/2939'>PR #2939</a>）：</strong>忽略临时设备号 st_dev 漂移对持久化 env-file 身份校验的误判，修复容器重建后的误报警。</li></ul>"
       }
     ],
+    "skillContent": "<ul><li><strong>编程语言：</strong>熟练掌握 <strong>Go</strong>（并发模型、GMP 调度、pprof 调优）与 <strong>Java</strong>（JVM 内存模型、Spring Boot），熟悉 C++ / Python / Shell</li><li><strong>存储与中间件：</strong>深入理解 <strong>MySQL</strong>（InnoDB 索引与事务锁）、<strong>Redis</strong>（持久化、集群分片与热点治理）与 <strong>Kafka / RocksDB</strong> 底层原理</li><li><strong>云原生与工程：</strong>熟练使用 Docker、Kubernetes、Prometheus、OpenTelemetry，具备高并发线上压测、链路追踪与故障排查经验</li></ul>",
     "skills": [
       {
-        "category": "编程语言",
-        "details": "熟练掌握 <strong>Go</strong>（并发模型、GMP 调度、pprof 调优）与 <strong>Java</strong>（JVM 内存模型、Spring Boot），熟悉 C++ / Python / Shell"
-      },
-      {
-        "category": "存储与中间件",
-        "details": "深入理解 <strong>MySQL</strong>（InnoDB 索引与事务锁）、<strong>Redis</strong>（持久化、集群分片与热点治理）与 <strong>Kafka / RocksDB</strong> 底层原理"
-      },
-      {
-        "category": "云原生与工程",
-        "details": "熟练使用 Docker、Kubernetes、Prometheus、OpenTelemetry，具备高并发线上压测、链路追踪与故障排查经验"
+        "category": "",
+        "details": "<ul><li><strong>编程语言：</strong>熟练掌握 <strong>Go</strong>（并发模型、GMP 调度、pprof 调优）与 <strong>Java</strong>（JVM 内存模型、Spring Boot），熟悉 C++ / Python / Shell</li><li><strong>存储与中间件：</strong>深入理解 <strong>MySQL</strong>（InnoDB 索引与事务锁）、<strong>Redis</strong>（持久化、集群分片与热点治理）与 <strong>Kafka / RocksDB</strong> 底层原理</li><li><strong>云原生与工程：</strong>熟练使用 Docker、Kubernetes、Prometheus、OpenTelemetry，具备高并发线上压测、链路追踪与故障排查经验</li></ul>"
       }
     ]
   }

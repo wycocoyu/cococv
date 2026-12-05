@@ -115,7 +115,7 @@ function SettingsSegmented({
             className={cn(
               'flex-1 px-3 py-2 text-sm font-semibold transition-colors neo:font-mono neo:font-bold',
               isActive
-                ? 'bg-ink text-paper neo:bg-[#4285F4] neo:text-white'
+                ? 'bg-brand text-white neo:bg-[#4285F4] neo:text-white'
                 : 'bg-paper-50 text-ink-500 hover:bg-paper-100 hover:text-ink neo:bg-white neo:text-slate-700 neo:hover:bg-slate-100 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
             )}
           >

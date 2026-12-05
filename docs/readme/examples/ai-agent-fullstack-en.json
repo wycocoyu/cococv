@@ -90,18 +90,11 @@
         "description": "<ul><li><strong>Antigravity Host Plugin (<a href='https://github.com/oceanbase/powercontext/pull/2876'>PR #2876</a>):</strong> Added Antigravity (AGY) host adapter to PowerContext for seamless cross-client memory and workspace sync.</li><li><strong>Subagent Context Append Fix (<a href='https://github.com/agegr/pi-web/pull/1896'>PR #1896</a>):</strong> Fixed race condition where subagent project-context loading overwrote base instructions.</li></ul>"
       }
     ],
+    "skillContent": "<ul><li><strong>AI & Agents: </strong>Proficient in <strong>LLM Agent Orchestration, Function Calling, Hybrid RAG</strong>, Prompt Eval, Context Budgeting, and SSE Streaming</li><li><strong>Full-Stack: </strong>Proficient in <strong>Python (FastAPI / SQLAlchemy)</strong> & <strong>TypeScript (React 18 / Next.js)</strong>; experienced with PostgreSQL, Redis, Kafka</li><li><strong>Infra & QA: </strong>Experienced with Docker Compose, Nginx SSE proxying, XeLaTeX pipelines, and Playwright / Vitest / Pytest automation</li></ul>",
     "skills": [
       {
-        "category": "AI & Agents",
-        "details": "Proficient in <strong>LLM Agent Orchestration, Function Calling, Hybrid RAG</strong>, Prompt Eval, Context Budgeting, and SSE Streaming"
-      },
-      {
-        "category": "Full-Stack",
-        "details": "Proficient in <strong>Python (FastAPI / SQLAlchemy)</strong> & <strong>TypeScript (React 18 / Next.js)</strong>; experienced with PostgreSQL, Redis, Kafka"
-      },
-      {
-        "category": "Infra & QA",
-        "details": "Experienced with Docker Compose, Nginx SSE proxying, XeLaTeX pipelines, and Playwright / Vitest / Pytest automation"
+        "category": "",
+        "details": "<ul><li><strong>AI & Agents: </strong>Proficient in <strong>LLM Agent Orchestration, Function Calling, Hybrid RAG</strong>, Prompt Eval, Context Budgeting, and SSE Streaming</li><li><strong>Full-Stack: </strong>Proficient in <strong>Python (FastAPI / SQLAlchemy)</strong> & <strong>TypeScript (React 18 / Next.js)</strong>; experienced with PostgreSQL, Redis, Kafka</li><li><strong>Infra & QA: </strong>Experienced with Docker Compose, Nginx SSE proxying, XeLaTeX pipelines, and Playwright / Vitest / Pytest automation</li></ul>"
       }
     ]
   }

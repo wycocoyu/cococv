@@ -86,18 +86,11 @@
         "description": "<ul><li><strong>全端性能与内存治理（<a href='https://github.com/wycocoyu/agy-context-dashboard/pull/177'>PR #177</a>）：</strong>收敛桌面端、IDE 与 CLI 缓存上限，降低 GC 抖动、DOM Observer 与无效 I/O 开销。</li><li><strong>用量面板交互优化（<a href='https://github.com/wycocoyu/agy-context-dashboard/pull/181'>PR #181</a>）：</strong>优化柱状图旁 Tooltip 定位与高密度模型行折叠展示，避免视图遮挡。</li></ul>"
       }
     ],
+    "skillContent": "<ul><li><strong>前端核心：</strong>精通 <strong>TypeScript、React 18、Next.js</strong>，深入理解 Fiber 调度、Hooks 原理、事件循环与浏览器渲染管线</li><li><strong>图形与测试：</strong>熟悉 <strong>Canvas2D / WebGL</strong> 渲染优化、CRDT 协同协议，以及 Playwright / Vitest 自动化回归测试</li><li><strong>工程化与跨端：</strong>熟练使用 Vite / Webpack 性能调优、pnpm Monorepo、微前端隔离、Electron 桌面端与 Core Web Vitals 治理</li></ul>",
     "skills": [
       {
-        "category": "前端核心",
-        "details": "精通 <strong>TypeScript、React 18、Next.js</strong>，深入理解 Fiber 调度、Hooks 原理、事件循环与浏览器渲染管线"
-      },
-      {
-        "category": "图形与测试",
-        "details": "熟悉 <strong>Canvas2D / WebGL</strong> 渲染优化、CRDT 协同协议，以及 Playwright / Vitest 自动化回归测试"
-      },
-      {
-        "category": "工程化与跨端",
-        "details": "熟练使用 Vite / Webpack 性能调优、pnpm Monorepo、微前端隔离、Electron 桌面端与 Core Web Vitals 治理"
+        "category": "",
+        "details": "<ul><li><strong>前端核心：</strong>精通 <strong>TypeScript、React 18、Next.js</strong>，深入理解 Fiber 调度、Hooks 原理、事件循环与浏览器渲染管线</li><li><strong>图形与测试：</strong>熟悉 <strong>Canvas2D / WebGL</strong> 渲染优化、CRDT 协同协议，以及 Playwright / Vitest 自动化回归测试</li><li><strong>工程化与跨端：</strong>熟练使用 Vite / Webpack 性能调优、pnpm Monorepo、微前端隔离、Electron 桌面端与 Core Web Vitals 治理</li></ul>"
       }
     ]
   }

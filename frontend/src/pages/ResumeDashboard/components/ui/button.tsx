@@ -23,8 +23,8 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: [
-          "bg-ink text-paper border border-ink shadow-elev-xs",
-          "hover:bg-ink-700",
+          "bg-brand text-white border border-brand shadow-elev-xs",
+          "hover:bg-brand-deep",
           "neo:bg-[#4285F4] neo:text-white neo:border-black neo:shadow-[2px_2px_0px_0px_#000000]",
           "neo:hover:bg-[#3367D6] neo:hover:translate-x-[1px] neo:hover:translate-y-[1px] neo:hover:shadow-none",
           "neo:active:translate-x-[2px] neo:active:translate-y-[2px]",

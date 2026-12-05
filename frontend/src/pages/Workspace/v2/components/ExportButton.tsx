@@ -143,11 +143,11 @@ export function ExportButton({
         onClick={() => setIsOpen(true)}
         className={cn(
           'inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-5',
-          'text-sm font-semibold text-paper',
+          'text-sm font-semibold text-white',
           'transition-[background-color,transform] duration-150 ease-out',
           'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2',
           'disabled:opacity-50',
-          'bg-ink hover:bg-ink-700 active:scale-[0.98]',
+          'bg-brand hover:bg-brand-deep active:scale-[0.98]',
           'neo:rounded-none neo:border neo:border-black neo:bg-blue-700 neo:font-mono neo:font-medium neo:uppercase neo:tracking-wide neo:text-white neo:shadow-[2px_2px_0px_0px_#000000]',
           'neo:hover:bg-blue-800 neo:hover:translate-x-[1px] neo:hover:translate-y-[1px] neo:hover:shadow-none',
           'dark:border-white dark:shadow-[2px_2px_0px_0px_#ffffff]',
