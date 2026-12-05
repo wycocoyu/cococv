@@ -6,6 +6,7 @@
  * 完整管理入口在「设置 → 界面皮肤」，这里只是快捷切换。
  */
 import { createPortal } from 'react-dom'
+import { useLocale } from '@/contexts/LocaleContext'
 import {
   getSkinOrDefault,
   setStoredSkin,
@@ -13,6 +14,7 @@ import {
   type SkinMeta,
   type WorkspaceSkin,
 } from '@/lib/skin'
+import { cn } from '@/lib/utils'
 
 interface SkinPickerModalProps {
   open: boolean
@@ -63,33 +65,36 @@ function SkinCard({
   active: boolean
   onClick: () => void
 }) {
+  const { t } = useLocale()
   return (
     <button
       type="button"
       onClick={onClick}
-      className={`group min-w-0 flex-1 rounded-xl border bg-white p-3 text-left transition-all hover:shadow-md dark:bg-slate-900 ${
+      className={cn(
+        'group min-w-0 flex-1 rounded-xl border bg-paper-50 p-3 text-left transition-all hover:shadow-elev-sm neo:rounded-none neo:border-2 neo:border-black neo:bg-white neo:shadow-[3px_3px_0px_0px_#000000]',
         active
-          ? 'border-brand ring-2 ring-brand/25'
-          : 'border-hairline hover:border-paper-300'
-      }`}
+          ? 'border-brand ring-2 ring-brand/25 neo:ring-0 neo:bg-brand-soft'
+          : 'border-hairline hover:border-paper-300',
+      )}
     >
-      <div className="h-24 overflow-hidden rounded-lg border border-hairline">
+      <div className="h-20 overflow-hidden rounded-lg border border-hairline neo:rounded-none neo:border-black">
         <SkinThumb skin={skin} />
       </div>
-      <div className="mt-3 flex items-center gap-2">
-        <span className="text-sm font-semibold text-ink">{skin.name}</span>
+      <div className="mt-2.5 flex items-center gap-1.5">
+        <span className="text-sm font-semibold text-ink">{t(skin.nameKey)}</span>
         {active && (
-          <span className="rounded-full bg-brand-soft px-1.5 py-0.5 text-[10px] font-semibold text-brand-deep">
-            当前
+          <span className="rounded-full bg-brand-soft px-1.5 py-0.5 text-[10px] font-semibold text-brand-deep neo:rounded-none">
+            {t('settings.skin.current')}
           </span>
         )}
       </div>
-      <div className="mt-0.5 text-xs leading-relaxed text-ink-500">{skin.desc}</div>
+      <div className="mt-0.5 text-xs leading-relaxed text-ink-500">{t(skin.descKey)}</div>
     </button>
   )
 }
 
 export function SkinPickerModal({ open, onPicked, onClose }: SkinPickerModalProps) {
+  const { t } = useLocale()
   if (!open) return null
 
   const current = getSkinOrDefault()
@@ -101,18 +106,18 @@ export function SkinPickerModal({ open, onPicked, onClose }: SkinPickerModalProp
 
   return createPortal(
     <div
-      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/40 p-4"
+      className="fixed inset-0 z-[200] flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs"
       onClick={onClose ? () => onClose() : undefined}
     >
       <div
-        className="w-full max-w-2xl rounded-2xl bg-white p-6 shadow-xl dark:bg-slate-900"
+        className="w-full max-w-3xl rounded-2xl border border-hairline bg-paper-50 p-6 shadow-elev-lg neo:rounded-none neo:border-2 neo:border-black neo:bg-white neo:shadow-[8px_8px_0px_0px_#000000]"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className="text-lg font-bold text-ink">界面皮肤</h2>
+        <h2 className="font-serif text-lg font-bold text-ink">{t('settings.skin.title')}</h2>
         <p className="mt-1 text-sm text-ink-500">
-          选择首页与工作台的界面风格，随时可切换。完整说明见「设置 → 界面皮肤」。
+          {t('skin.modalDesc')}
         </p>
-        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {SKINS.map((skin) => (
             <SkinCard
               key={skin.id}

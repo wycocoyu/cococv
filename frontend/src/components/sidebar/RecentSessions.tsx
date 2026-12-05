@@ -7,6 +7,7 @@ import CustomScrollbar from '../common/CustomScrollbar';
 import ActionMenu from '../common/ActionMenu';
 import { useEnvironment } from '@/contexts/EnvironmentContext';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLocale } from '@/contexts/LocaleContext';
 import { useRuntimeFeatures } from '@/lib/runtimeEnv';
 import { getAuthHeaders as buildAuthHeaders } from '@/lib/authHeaders';
 import { getAgentRequestHeaders } from '@/services/agentByokConfig';
@@ -78,6 +79,7 @@ export function RecentSessions({
 
   const { apiBaseUrl } = useEnvironment();  // 动态获取 API 地址
   const { isAuthenticated, loading: authLoading } = useAuth();
+  const { t } = useLocale();
   const [sessions, setSessions] = useState<SessionMeta[]>([]);
   const [pagination, setPagination] = useState<Pagination | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -557,12 +559,12 @@ export function RecentSessions({
 
       {/* Header */}
       <div className="px-3 pt-6 mb-2 flex items-center justify-between">
-        <div className="text-xs font-normal text-gray-500 truncate whitespace-nowrap">
-          历史会话
-          <span className="ml-1 text-[10px] text-gray-400">
+        <div className="text-xs font-normal text-ink-500 truncate whitespace-nowrap">
+          {t('nav.sessions')}
+          <span className="ml-1 text-[10px] text-ink-400">
             ({sessionLimits.current_count}
             {sessionLimits.max_sessions === null
-              ? ' · 无限制'
+              ? ' · ∞'
               : `/${sessionLimits.max_sessions}`}
             )
           </span>
@@ -611,18 +613,18 @@ export function RecentSessions({
 
       {/* Loading state */}
       {isLoading ? (
-        <div className="mt-2 flex items-center justify-center gap-1.5 py-2 text-xs text-slate-900">
+        <div className="mt-2 flex items-center justify-center gap-1.5 py-2 text-xs text-ink-700">
           <Loader2 className="w-3 h-3 animate-spin" />
-          <span>加载中</span>
+          <span>{t('common.loading')}</span>
         </div>
       ) : errorMessage ? (
         <div className="px-3 py-3">
           <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
-            历史会话加载失败：{errorMessage}
+            {errorMessage}
           </div>
         </div>
       ) : sessions.length === 0 ? (
-        <div className="px-3 py-4 text-xs text-gray-400">暂无历史会话</div>
+        <div className="px-3 py-4 text-xs text-ink-400">{t('nav.noSessions')}</div>
       ) : (
         <CustomScrollbar 
           ref={listContainerRef as any} 

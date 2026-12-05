@@ -1,9 +1,11 @@
 import { useEffect } from 'react'
 import { buildAuthWebUrl, isAuthWebEnabled } from '@/lib/runtimeEnv'
+import { useLocale } from '@/contexts/LocaleContext'
 
 // 2026-07-17 身份统一：旧 JWT 用户名/密码表单已随 JWT 下架删除。
 // 登录唯一入口 = Next.js(BetterAuth)；未配置 VITE_AUTH_WEB_URL 时无登录方式（部署必配）。
 export default function LoginPage() {
+  const { t } = useLocale()
   const authWebUrl = isAuthWebEnabled()
     ? buildAuthWebUrl('/account', `${window.location.origin}/workspace`)
     : ''
@@ -16,15 +18,15 @@ export default function LoginPage() {
 
   if (authWebUrl) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
-        <div className="w-full max-w-md bg-white shadow-md rounded-lg p-6 text-center">
-          <h1 className="text-xl font-bold text-gray-900">正在前往登录</h1>
-          <p className="mt-3 text-sm text-gray-500">登录由 Next.js + BetterAuth 统一处理。</p>
+      <div className="min-h-screen flex items-center justify-center ed-canvas text-ink px-4">
+        <div className="w-full max-w-md ed-card p-6 text-center">
+          <h1 className="font-serif text-xl font-bold text-ink">{t('login.redirectingTitle')}</h1>
+          <p className="mt-3 text-sm text-ink-500">{t('login.redirectingDesc')}</p>
           <a
             href={authWebUrl}
-            className="mt-6 inline-flex w-full items-center justify-center rounded-md bg-black px-4 py-2 text-white"
+            className="mt-6 inline-flex w-full items-center justify-center rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-paper hover:bg-ink-700 neo:rounded-none"
           >
-            继续登录
+            {t('login.continue')}
           </a>
         </div>
       </div>
@@ -32,11 +34,11 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gray-50 px-4">
-      <div className="w-full max-w-md bg-white shadow-md rounded-lg p-6 text-center">
-        <h1 className="text-xl font-bold text-gray-900">登录暂不可用</h1>
-        <p className="mt-3 text-sm text-gray-500">
-          本部署未配置认证服务（VITE_AUTH_WEB_URL），请联系管理员启用 BetterAuth 登录。
+    <div className="min-h-screen flex items-center justify-center ed-canvas text-ink px-4">
+      <div className="w-full max-w-md ed-card p-6 text-center">
+        <h1 className="font-serif text-xl font-bold text-ink">{t('login.unavailableTitle')}</h1>
+        <p className="mt-3 text-sm text-ink-500">
+          {t('login.unavailableDesc')}
         </p>
       </div>
     </div>
