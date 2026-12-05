@@ -13,9 +13,12 @@ import {
   Palette,
   LayoutGrid,
   Clock,
-  CornerDownLeft,
   ArrowRight,
+  ArrowUp,
+  Plus,
   Sparkles,
+  Target,
+  Wand2,
 } from 'lucide-react'
 import { useEffect, useState, useRef, useMemo } from 'react'
 import type { ReactNode } from 'react'
@@ -278,7 +281,7 @@ export default function LandingPage() {
   }
 
   // 粘贴截图：从剪贴板取图片文件，挂到 hero（最多 2 张），阻止默认的图片/文件名文本粘贴
-  const handleHeroPaste = (e: React.ClipboardEvent<HTMLTextAreaElement>) => {
+  const handleHeroPaste = (e: React.ClipboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
     const files = Array.from(e.clipboardData?.items || [])
       .filter((it) => it.kind === 'file' && it.type.startsWith('image/'))
       .map((it) => it.getAsFile())
@@ -393,14 +396,14 @@ export default function LandingPage() {
     <div className="ed-canvas min-h-screen font-hero text-ink antialiased selection:bg-brand-soft selection:text-ink">
       <BrushFilter />
       {/* 顶部导航 */}
-      <nav className="fixed left-0 right-0 top-0 z-50 border-b border-hairline/90 bg-paper/90 backdrop-blur-md">
+      <nav className="fixed left-0 right-0 top-0 z-50 border-b border-hairline/70 bg-paper/90 backdrop-blur-md">
         <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-6">
           <button
             type="button"
             className="group flex min-w-0 shrink-0 cursor-pointer items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             onClick={() => navigate('/')}
           >
-            <BrandLogo size="md" showBeta />
+            <BrandLogo size="md" />
           </button>
 
           <div className="flex items-center gap-1">
@@ -516,130 +519,142 @@ export default function LandingPage() {
             <button
               type="button"
               onClick={() => navigate('/my-resumes')}
-              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md bg-ink px-3 text-sm font-medium text-paper transition-colors hover:bg-ink-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
+              className="inline-flex h-8 items-center justify-center gap-1.5 rounded-full bg-ink px-4 text-xs font-medium text-paper transition-colors hover:bg-[#4454E8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 neo:rounded-none"
             >
-              <FileText className="h-4 w-4 shrink-0" />
+              <FileText className="h-3.5 w-3.5 shrink-0" />
               {t('nav.myResumes')}
             </button>
           </div>
         </div>
       </nav>
 
-      {/* 首屏：左栏交互式输入框 + 右栏叠层 A4 简历纸 */}
-      <section className="relative overflow-hidden px-6 pb-24 pt-28 sm:pt-32 lg:pb-28 lg:pt-36">
-        {/* 极细纸面点阵背景纹理，只在首屏上缘轻度铺开 */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(rgb(var(--ed-ink)/0.055)_1px,transparent_1px)] [background-size:24px_24px] [mask-image:linear-gradient(to_bottom,rgba(0,0,0,0.8),transparent_85%)]"
-        />
-
-        <div className="relative mx-auto grid max-w-6xl items-center gap-14 lg:grid-cols-[1.08fr_460px] lg:gap-16">
-          <motion.div {...heroIn}>
-            <div className="inline-flex items-center gap-2 rounded-full border border-hairline bg-paper-50 px-3 py-1 text-xs font-medium text-ink-500 shadow-elev-xs neo:rounded-none neo:border-black">
-              <Sparkles className="h-3.5 w-3.5 text-brand" />
-              <span>{t('landing.eyebrow')}</span>
-            </div>
-
-            <h1 className="mt-5 font-serif text-[2.25rem] font-bold leading-[1.18] tracking-tight text-ink sm:text-[2.85rem] lg:text-[3.2rem]">
+      {/* 首屏：参考 Clico / ToneBird 的居中工作室首屏——轻盈无压、一眼入戏 */}
+      <section className="relative overflow-hidden px-6 pb-20 pt-28 sm:pt-32 lg:pb-24 lg:pt-36">
+        <div className="relative mx-auto max-w-6xl">
+          <motion.div {...heroIn} className="mx-auto max-w-3xl text-center">
+            <h1 className="font-serif text-[2.45rem] font-normal leading-[1.14] tracking-[-0.03em] text-ink sm:text-[3.25rem] lg:text-[3.6rem]">
               {t('landing.title1')}
-              <br />
-              {t('landing.title2')}
+              {t('landing.title2') ? (
+                <>
+                  <br />
+                  {t('landing.title2')}
+                </>
+              ) : null}
             </h1>
 
-            <p className="mt-5 max-w-xl text-base leading-relaxed text-ink-500 sm:text-[17px]">
+            <p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-ink-500 sm:text-[16.5px]">
               {t('landing.sub')}
             </p>
 
             {agentEnabled ? (
-              <div className="mt-8 max-w-xl">
+              <div className="mx-auto mt-7 max-w-[640px]">
+                {heroImages.length > 0 && (
+                  <div className="mb-2.5 flex flex-wrap justify-center gap-2">
+                    {heroImages.map((file, i) => (
+                      <div key={i} className="relative h-14 w-14 overflow-hidden rounded-xl border border-hairline shadow-elev-xs">
+                        <img src={URL.createObjectURL(file)} alt="粘贴的简历截图" className="h-full w-full object-cover" />
+                        <button
+                          type="button"
+                          aria-label={t('common.close')}
+                          onClick={() => removeHeroImage(i)}
+                          className="absolute right-0.5 top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-ink text-paper transition-colors hover:bg-red-600"
+                        >
+                          <X className="h-2.5 w-2.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Clico 风格居中药丸输入条 */}
                 <form
                   onSubmit={handleHeroSubmit}
-                  className="overflow-hidden rounded-2xl border border-hairline bg-paper-50 shadow-[0_10px_30px_-14px_rgba(10,10,11,0.12),0_1px_3px_rgba(10,10,11,0.04)] transition-all focus-within:border-brand/60 focus-within:ring-4 focus-within:ring-brand/10 neo:rounded-none neo:border-2 neo:border-black neo:shadow-[4px_4px_0px_0px_#000000]"
+                  className="flex items-center gap-2 rounded-full border border-hairline bg-paper-50 p-1.5 pl-2.5 shadow-[0_8px_30px_-14px_rgba(15,23,42,0.14),0_1px_3px_rgba(15,23,42,0.04)] transition-all focus-within:border-[#4454E8]/60 focus-within:ring-4 focus-within:ring-[#4454E8]/10 neo:rounded-none neo:border-2 neo:border-black neo:shadow-[4px_4px_0px_0px_#000000]"
                 >
-                  {heroImages.length > 0 && (
-                    <div className="flex flex-wrap gap-2 px-4 pt-4">
-                      {heroImages.map((file, i) => (
-                        <div key={i} className="relative h-16 w-16 overflow-hidden rounded-lg border border-hairline">
-                          <img src={URL.createObjectURL(file)} alt="粘贴的简历截图" className="h-full w-full object-cover" />
-                          <button
-                            type="button"
-                            aria-label={t('common.close')}
-                            onClick={() => removeHeroImage(i)}
-                            className="absolute right-0.5 top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-ink text-paper transition-colors hover:bg-red-600"
-                          >
-                            <X className="h-2.5 w-2.5" />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  <textarea
-                    value={heroInput}
-                    onChange={(e) => setHeroInput(e.target.value)}
-                    onPaste={handleHeroPaste}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
-                        e.preventDefault()
-                        startWithText(heroInput)
-                      }
-                    }}
-                    rows={3}
-                    placeholder={t('landing.placeholder')}
-                    className="w-full resize-none bg-transparent px-4 pb-2 pt-4 text-[15px] leading-relaxed text-ink placeholder:text-ink-400 focus:outline-none"
-                  />
-                  <div className="flex items-center justify-between border-t border-hairline/70 bg-paper-100/50 px-3.5 py-2.5">
-                    <span className="text-[11px] text-ink-400">
-                      {t('landing.pasteHint')}
-                    </span>
-                    <button
-                      type="submit"
-                      aria-label={t('landing.start')}
-                      disabled={!heroInput.trim() && heroImages.length === 0}
-                      className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-ink px-3.5 text-xs font-medium text-paper transition-all hover:bg-brand disabled:cursor-not-allowed disabled:opacity-30 neo:rounded-none"
-                    >
-                      <span>{t('landing.start')}</span>
-                      <CornerDownLeft className="h-3.5 w-3.5" strokeWidth={2.25} />
-                    </button>
-                  </div>
-                </form>
-
-                <div className="mt-3.5 flex flex-wrap items-center gap-2">
-                  {heroChips.map((chip) => (
-                    <button
-                      key={chip.label}
-                      type="button"
-                      onClick={() => (chip.action === 'jd' || chip.label === JD_OPTIMIZE_CHIP ? startJdOptimize() : startWithText(chip.label))}
-                      className="rounded-full border border-hairline bg-paper-50 px-3 py-1.5 text-xs text-ink-500 shadow-elev-xs transition-all hover:border-brand/40 hover:bg-brand-soft/40 hover:text-ink neo:rounded-none neo:border-black"
-                    >
-                      {chip.label}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="mt-7 flex flex-wrap items-center gap-3 text-sm">
                   <button
                     type="button"
                     onClick={() => navigate('/create-new')}
-                    className="inline-flex h-9 items-center gap-2 rounded-lg border border-hairline bg-paper-50 px-3.5 font-medium text-ink-700 shadow-elev-xs transition-all hover:border-paper-300 hover:bg-paper-100 hover:text-ink neo:rounded-none neo:border-black"
+                    title={t('landing.importExisting')}
+                    aria-label={t('landing.importExisting')}
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-400 transition-colors hover:bg-paper-100 hover:text-ink"
                   >
-                    <Upload className="h-3.5 w-3.5 text-brand" strokeWidth={2} />
-                    {t('landing.importExisting')}
+                    <Plus className="h-4 w-4" strokeWidth={2} />
+                  </button>
+                  <input
+                    type="text"
+                    value={heroInput}
+                    onChange={(e) => setHeroInput(e.target.value)}
+                    onPaste={handleHeroPaste}
+                    placeholder={t('landing.placeholder')}
+                    className="h-10 min-w-0 flex-1 bg-transparent px-1 text-[15px] text-ink placeholder:text-ink-400 focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    aria-label={t('landing.start')}
+                    disabled={!heroInput.trim() && heroImages.length === 0}
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#4454E8] text-white shadow-sm transition-all hover:bg-[#3544D6] disabled:cursor-not-allowed disabled:opacity-40 neo:rounded-none"
+                  >
+                    <ArrowUp className="h-4 w-4" strokeWidth={2.25} />
+                  </button>
+                </form>
+
+                {/* 横向轻盈能力快捷条（单行居中不折行） */}
+                <div className="mt-5 -mx-8 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-[13px] text-ink-500 sm:gap-x-5">
+                  <button
+                    type="button"
+                    onClick={() => startWithText(heroChips[0]?.label || t('landing.chipFreshman'))}
+                    className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 transition-colors hover:bg-paper-100 hover:text-ink"
+                  >
+                    <Sparkles className="h-3.5 w-3.5 text-ink-400" />
+                    <span>{t('landing.stripBuild')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/create-new')}
+                    className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 transition-colors hover:bg-paper-100 hover:text-ink"
+                  >
+                    <Upload className="h-3.5 w-3.5 text-ink-400" />
+                    <span>{t('landing.stripImport')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={startJdOptimize}
+                    className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 transition-colors hover:bg-paper-100 hover:text-ink"
+                  >
+                    <Target className="h-3.5 w-3.5 text-ink-400" />
+                    <span>{t('landing.stripJd')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => startWithText(t('landing.chipQuantify'))}
+                    className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 transition-colors hover:bg-paper-100 hover:text-ink"
+                  >
+                    <Wand2 className="h-3.5 w-3.5 text-ink-400" />
+                    <span>{t('landing.stripQuantify')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/templates')}
+                    className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 transition-colors hover:bg-paper-100 hover:text-ink"
+                  >
+                    <LayoutGrid className="h-3.5 w-3.5 text-ink-400" />
+                    <span>{t('landing.stripTemplates')}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => navigate('/my-resumes')}
-                    className="inline-flex h-9 items-center gap-2 rounded-lg px-3 font-medium text-ink-500 transition-colors hover:bg-paper-100 hover:text-ink"
+                    className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 transition-colors hover:bg-paper-100 hover:text-ink"
                   >
-                    <FileText className="h-3.5 w-3.5" strokeWidth={2} />
-                    {t('landing.openMine')}
+                    <FileText className="h-3.5 w-3.5 text-ink-400" />
+                    <span>{t('landing.stripLatex')}</span>
                   </button>
                 </div>
               </div>
             ) : (
-              <div className="mt-9">
+              <div className="mt-8 flex justify-center">
                 <button
                   onClick={() => navigate('/create-new')}
-                  className="inline-flex h-11 items-center rounded-lg bg-ink px-6 text-base font-medium text-paper transition-colors hover:bg-brand"
+                  className="inline-flex h-11 items-center rounded-full bg-[#4454E8] px-7 text-sm font-medium text-white transition-colors hover:bg-[#3544D6]"
                 >
                   {t('landing.startCreate')}
                 </button>
@@ -647,7 +662,56 @@ export default function LandingPage() {
             )}
           </motion.div>
 
-          <ResumeSheet t={t} />
+          {/* 工作室作品陈列台：居中真实 A4 简历样张 + 两侧轻倾斜模板卡片 + 柔和方格展台底纹 */}
+          <div className="relative mt-12 pt-4">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -inset-x-8 bottom-0 top-12 bg-[conic-gradient(rgb(var(--ed-ink)/0.028)_90deg,transparent_90deg_180deg,rgb(var(--ed-ink)/0.028)_180deg_270deg,transparent_270deg)] [background-size:28px_28px] [mask-image:radial-gradient(ellipse_80%_75%_at_50%_60%,black,transparent_85%)]"
+            />
+            <div className="relative mx-auto flex max-w-5xl items-center justify-center gap-6 lg:gap-8">
+              {/* 左侧轻倾斜模板卡 */}
+              <button
+                type="button"
+                onClick={() => navigate('/templates')}
+                className="group hidden w-[210px] shrink-0 -rotate-3 flex-col items-center rounded-2xl border border-hairline bg-paper-50 p-5 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.16)] transition-all duration-300 hover:-translate-y-1.5 hover:rotate-0 hover:border-[#4454E8]/40 lg:flex neo:rounded-none neo:border-2 neo:border-black"
+              >
+                <div className="flex h-[175px] w-full items-center justify-center overflow-hidden rounded-xl bg-paper-100/70">
+                  <div className="scale-[2.1] origin-center transition-transform duration-300 group-hover:scale-[2.2]">
+                    <TemplateThumbnail type="latex" isActive={true} />
+                  </div>
+                </div>
+                <span className="mt-3.5 text-xs font-medium text-ink-700 group-hover:text-[#4454E8]">
+                  {t('landing.tplLatex')}
+                </span>
+              </button>
+
+              {/* 中央主展示：真实 A4 简历纸 + 红笔改写 */}
+              <div className="z-10 w-full max-w-[460px]">
+                <ResumeSheet t={t} />
+              </div>
+
+              {/* 右侧轻倾斜模板卡 + 轻盈靛蓝标注贴片 */}
+              <div className="relative hidden w-[210px] shrink-0 lg:block">
+                <span className="pointer-events-none absolute -top-3.5 right-3 z-20 rotate-2 rounded-lg bg-[#E4E7FF] px-2.5 py-1 text-[11px] font-medium text-[#2E3FD8] shadow-sm">
+                  {t('landing.showcaseTag')}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => navigate('/templates')}
+                  className="group flex w-full rotate-3 flex-col items-center rounded-2xl border border-hairline bg-paper-50 p-5 shadow-[0_14px_34px_-18px_rgba(15,23,42,0.16)] transition-all duration-300 hover:-translate-y-1.5 hover:rotate-0 hover:border-[#4454E8]/40 neo:rounded-none neo:border-2 neo:border-black"
+                >
+                  <div className="flex h-[175px] w-full items-center justify-center overflow-hidden rounded-xl bg-paper-100/70">
+                    <div className="scale-[2.1] origin-center transition-transform duration-300 group-hover:scale-[2.2]">
+                      <TemplateThumbnail type="asu-tech" isActive={false} />
+                    </div>
+                  </div>
+                  <span className="mt-3.5 text-xs font-medium text-ink-700 group-hover:text-[#4454E8]">
+                    {t('landing.tplTech')}
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -832,7 +896,7 @@ export default function LandingPage() {
       <footer className="border-t border-hairline px-6 py-10">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 sm:flex-row">
           <div className="flex items-center gap-3">
-            <BrandLogo size="sm" showBeta />
+            <BrandLogo size="sm" />
             <span className="text-sm text-ink-400">·</span>
             <span className="text-sm text-ink-500">{t('footer.tagline')}</span>
           </div>
