@@ -1,0 +1,102 @@
+{
+  "section_order": [
+    "education",
+    "workExperience",
+    "internships",
+    "projects",
+    "opensource",
+    "skills"
+  ],
+  "resume": {
+    "name": "Liam Li (AI Agent Example)",
+    "objective": "AI Agent / Full-Stack Engineer",
+    "blog": "https://github.com/wycocoyu",
+    "contact": {
+      "phone": "+1 (415) ***-0000",
+      "email": "demo@cococv.cn",
+      "location": "Shanghai"
+    },
+    "globalSettings": {
+      "baseFontSize": 10,
+      "pageMargin": "compact",
+      "lineSpacing": 1.0,
+      "experienceListType": "none",
+      "projectLinkDisplay": "icon",
+      "openSourceRepoDisplay": "inline",
+      "openSourceRepoLabel": "GitHub",
+      "fieldLabelModes": {
+        "blog": "icon"
+      }
+    },
+    "sectionTitles": {
+      "education": "Education",
+      "workExperience": "Work Experience",
+      "internships": "Internship Experience",
+      "projects": "Selected Projects",
+      "openSource": "Open Source & PRs",
+      "skills": "Tech Stack"
+    },
+    "education": [
+      {
+        "school": "Peking University",
+        "major": "Software Engineering",
+        "degree": "M.S.",
+        "date": "2020.09 - 2023.06",
+        "logo": "北京大学"
+      }
+    ],
+    "workExperience": [
+      {
+        "title": "Alibaba",
+        "subtitle": "Intelligent Engine · Full-Stack Engineer",
+        "date": "2023.07 - Present",
+        "logo": "alibaba",
+        "highlights": [
+          "<ul><li><strong>Enterprise Agent Studio:</strong> Led React 18 + FastAPI streaming chat workspace development, designing an <strong>SSE incremental tool-call protocol & scoped state rollback</strong> that significantly cut time-to-first-token.</li><li><strong>Hybrid RAG Retrieval Pipeline:</strong> Built BM25 + dense vector dual recall with Cross-Encoder reranking and inline source citation verification, boosting enterprise knowledge-base QA accuracy.</li><li><strong>Multi-Model Routing & Cost Control:</strong> Introduced intent-aware routing and KV-Cache prefix reuse to reduce inference spend without compromising complex reasoning quality.</li></ul>"
+        ]
+      }
+    ],
+    "internships": [
+      {
+        "title": "Xiaohongshu",
+        "subtitle": "Community Tech · Full-Stack Intern",
+        "date": "2022.06 - 2022.10",
+        "logo": "xiaohongshu",
+        "highlights": [
+          "<ul><li><strong>Rich Editor & Resumable Uploads:</strong> Rebuilt TypeScript chunked media upload and resumable retry queue for rich-text publishing, improving reliability on weak mobile networks.</li></ul>"
+        ]
+      }
+    ],
+    "projects": [
+      {
+        "name": "CocoCV AI Resume & LaTeX Typesetting Engine",
+        "role": "Core Author",
+        "date": "2025.01 - Present",
+        "link": "https://github.com/wycocoyu/cococv",
+        "highlights": [
+          "<strong>In-Process Single-Coroutine Agent:</strong> Built FastAPI tool chain for resume drafting, ATS diagnostics, and JSON Patch edits synced live with XeLaTeX PDF compilation preview.",
+          "<strong>CJK /ToUnicode CMap Injection:</strong> Dual-layer PyMuPDF + stdlib incremental CMap fixer eliminating garbled CJK copy/paste and ATS parsing failures in exported XeLaTeX PDFs."
+        ]
+      }
+    ],
+    "openSource": [
+      {
+        "name": "oceanbase/powercontext & agegr/pi-web",
+        "role": "Contributor",
+        "date": "2025.01 - Present",
+        "repo": "https://github.com/oceanbase/powercontext/pull/2876",
+        "description": "<ul><li><strong>Antigravity Host Plugin (<a href='https://github.com/oceanbase/powercontext/pull/2876'>PR #2876</a>):</strong> Added Antigravity (AGY) host adapter to PowerContext for seamless cross-client context synchronization.</li><li><strong>Subagent Context Append Fix (<a href='https://github.com/agegr/pi-web/pull/1896'>PR #1896</a>):</strong> Fixed subagent project-context loading so appended rules never overwrite existing base instructions.</li></ul>"
+      }
+    ],
+    "skills": [
+      {
+        "category": "AI & Agents",
+        "details": "Proficient in <strong>LLM Agent Orchestration, Function Calling, Hybrid RAG</strong>, Prompt Evaluation, and SSE Streaming"
+      },
+      {
+        "category": "Full-Stack",
+        "details": "Proficient in Python (FastAPI / SQLAlchemy) & TypeScript (React 18 / Next.js); experienced with PostgreSQL, Redis, Docker"
+      }
+    ]
+  }
+}

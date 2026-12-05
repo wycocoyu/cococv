@@ -1,0 +1,98 @@
+{
+  "section_order": [
+    "education",
+    "internships",
+    "projects",
+    "opensource",
+    "skills"
+  ],
+  "resume": {
+    "name": "Evan Wang (Frontend Example)",
+    "objective": "Frontend / Cross-Platform Engineer",
+    "blog": "https://github.com/wycocoyu",
+    "contact": {
+      "phone": "+1 (415) ***-0000",
+      "email": "demo@cococv.cn",
+      "location": "Hangzhou"
+    },
+    "globalSettings": {
+      "baseFontSize": 10,
+      "pageMargin": "compact",
+      "lineSpacing": 1.0,
+      "experienceListType": "none",
+      "projectLinkDisplay": "icon",
+      "openSourceRepoDisplay": "inline",
+      "openSourceRepoLabel": "GitHub",
+      "fieldLabelModes": {
+        "blog": "icon"
+      }
+    },
+    "sectionTitles": {
+      "education": "Education",
+      "internships": "Internship Experience",
+      "projects": "Selected Projects",
+      "openSource": "Open Source & PRs",
+      "skills": "Technical Skills"
+    },
+    "education": [
+      {
+        "school": "Harbin Institute of Technology",
+        "major": "Software Engineering",
+        "degree": "B.S. (GPA X.XX / 4.0)",
+        "date": "2022.09 - 2026.06",
+        "logo": "哈尔滨工业大学"
+      }
+    ],
+    "internships": [
+      {
+        "title": "Meituan",
+        "subtitle": "In-Store Business · Frontend Engineer Intern",
+        "date": "2025.05 - 2025.09",
+        "logo": "meituan",
+        "highlights": [
+          "<ul><li><strong>Merchant Console Performance:</strong> Led virtual scrolling and route-level lazy loading refactor with <strong>Web Worker offline filter indexing</strong>, cutting FCP and keeping large product tables smooth.</li><li><strong>Micro-Frontend Sandbox Isolation:</strong> Standardized cross-app event bus and CSS scoping rules, eliminating style leaks and memory retention across parallel business releases.</li></ul>"
+        ]
+      },
+      {
+        "title": "Ant Group",
+        "subtitle": "Experience Tech · Frontend Engineer Intern",
+        "date": "2024.11 - 2025.03",
+        "logo": "antgroup",
+        "highlights": [
+          "<ul><li><strong>Low-Code Canvas State Engine:</strong> Implemented an immutable Undo/Redo command stack with JSON Patch delta persistence, substantially reducing history snapshot memory usage.</li><li><strong>Accessibility & Visual Regression:</strong> Shipped full keyboard navigation & ARIA semantics and built a Playwright visual diff pipeline in CI to catch layout regressions.</li></ul>"
+        ]
+      }
+    ],
+    "projects": [
+      {
+        "name": "MotionCanvas Collaborative Whiteboard",
+        "role": "Sole Author",
+        "date": "2024.07 - 2024.12",
+        "link": "https://github.com/wycocoyu/agy-context-dashboard",
+        "highlights": [
+          "<strong>Real-Time CRDT Sync:</strong> Built millisecond state sync and conflict-free offline merges using Yjs + WebSocket with low-latency multi-user cursor presence.",
+          "<strong>Offscreen Canvas2D Pipeline:</strong> Introduced quadtree spatial indexing and dirty-rect partial redraws for smooth 60fps pan and zoom across massive canvases."
+        ]
+      }
+    ],
+    "openSource": [
+      {
+        "name": "wycocoyu/agy-context-dashboard",
+        "role": "Author & Maintainer",
+        "date": "2025.01 - Present",
+        "repo": "https://github.com/wycocoyu/agy-context-dashboard",
+        "description": "<ul><li><strong>Cross-Client Memory Governance (<a href='https://github.com/wycocoyu/agy-context-dashboard/pull/177'>PR #177</a>):</strong> Bounded desktop, IDE, and CLI cache footprints to eliminate GC pauses, DOM observer leaks, and redundant I/O.</li><li><strong>Usage Panel UX Polish (<a href='https://github.com/wycocoyu/agy-context-dashboard/pull/181'>PR #181</a>):</strong> Refined chart tooltip anchoring and collapsible high-density model rows to prevent viewport occlusion.</li></ul>"
+      }
+    ],
+    "skills": [
+      {
+        "category": "Frontend Core",
+        "details": "Proficient in <strong>TypeScript, React 18, Next.js</strong>; deep understanding of Fiber scheduling, Hooks internals, and browser rendering"
+      },
+      {
+        "category": "Graphics & Tooling",
+        "details": "Experienced with Vite / Webpack optimization, <strong>Canvas2D / WebGL</strong> rendering, and Playwright / Vitest automated testing"
+      }
+    ]
+  }
+}
