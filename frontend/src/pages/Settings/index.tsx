@@ -257,6 +257,7 @@ export default function SettingsPage() {
 
   // 从 /api/auth/me 实时读 role（用 getApiBaseUrl 确保经过 BetterAuth 代理层）
   useEffect(() => {
+    if (!isAuthenticated) return
     const url = `${getApiBaseUrl()}/api/auth/me`
     fetch(url, { headers: getAuthHeaders(), credentials: 'include' })
       .then((r) => (r.ok ? r.json() : null))
@@ -264,7 +265,7 @@ export default function SettingsPage() {
         if (data?.role) setLiveRole(String(data.role).toLowerCase())
       })
       .catch(() => {})
-  }, [])
+  }, [isAuthenticated])
 
   // ============ AI 与 OCR 密钥管理状态 ============
   const [keysLoading, setKeysLoading] = useState(false)

@@ -709,6 +709,11 @@ def test_remote_asset_cache_ttl_lru_and_cos_logo_cross_compile_cache(
         Path(local_path).write_bytes(FAKE_PNG)
 
     monkeypatch.setattr(company_logos, "_download_url_to_path", _fake_download)
+    monkeypatch.setattr(
+        pdf_guard.socket,
+        "getaddrinfo",
+        lambda host, port, **_k: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", port))],
+    )
     monkeypatch.setattr(latex_generator, "resolve_xelatex_executable", lambda: "/usr/bin/xelatex")
     monkeypatch.setattr(
         latex_generator.subprocess,
