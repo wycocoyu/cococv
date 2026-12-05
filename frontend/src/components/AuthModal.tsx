@@ -2,6 +2,7 @@ import React, { useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Loader2, LogIn } from 'lucide-react'
 import { useAuth } from '@/contexts/AuthContext'
+import { useLocale } from '@/contexts/LocaleContext'
 import { buildAuthWebUrl, isAuthWebEnabled, useRuntimeFeatures } from '@/lib/runtimeEnv'
 
 /**
@@ -16,6 +17,7 @@ import { buildAuthWebUrl, isAuthWebEnabled, useRuntimeFeatures } from '@/lib/run
  */
 export const AuthModal: React.FC = () => {
   const { isModalOpen, closeModal } = useAuth()
+  const { t } = useLocale()
   const { authEnabled } = useRuntimeFeatures()
   const authWebEnabled = authEnabled && isAuthWebEnabled()
 
@@ -42,26 +44,27 @@ export const AuthModal: React.FC = () => {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm"
+            className="absolute inset-0 bg-black/45 backdrop-blur-xs"
           />
           <motion.div
             initial={{ opacity: 0, scale: 0.9, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.9, y: 20 }}
             transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-            className="relative w-full max-w-[400px] bg-white rounded-[32px] shadow-2xl border border-slate-100 overflow-hidden p-10 text-center"
+            className="relative w-full max-w-[400px] ed-card overflow-hidden p-10 text-center neo:shadow-[8px_8px_0px_0px_#000000]"
           >
-            <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-blue-500 via-indigo-500 to-violet-500" />
+            <div className="absolute top-0 left-0 right-0 h-1 bg-brand" />
             <button
               onClick={closeModal}
-              className="absolute top-6 right-6 p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-all"
+              aria-label={t('common.close')}
+              className="absolute top-6 right-6 p-2 text-ink-400 hover:text-ink hover:bg-paper-100 rounded-full transition-all"
             >
               <X className="w-5 h-5" />
             </button>
             <div className="flex flex-col items-center gap-4 py-8">
-              <Loader2 className="w-8 h-8 text-blue-500 animate-spin" />
-              <p className="text-slate-600 font-medium">正在跳转登录页…</p>
-              <LogIn className="w-5 h-5 text-slate-300" />
+              <Loader2 className="w-8 h-8 text-brand animate-spin" />
+              <p className="text-ink-700 font-medium">{t('login.modalLoading')}</p>
+              <LogIn className="w-5 h-5 text-ink-300" />
             </div>
           </motion.div>
         </div>

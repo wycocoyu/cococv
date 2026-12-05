@@ -9,6 +9,7 @@ import { saveAs } from 'file-saver'
 import type { ResumeData } from './Workspace/v2/types'
 import { getApiBaseUrl, useRuntimeFeatures } from '@/lib/runtimeEnv'
 import { useAuth } from '@/contexts/AuthContext'
+import { useLocale } from '@/contexts/LocaleContext'
 import { saveResume, setCurrentResumeId } from '@/services/resumeStorage'
 import { toast } from '@/lib/toast'
 
@@ -24,6 +25,7 @@ export default function SharePage() {
   const { shareId } = useParams<{ shareId: string }>()
   const navigate = useNavigate()
   const { isAuthenticated, loading: authLoading, openModal } = useAuth()
+  const { t } = useLocale()
   const { authEnabled } = useRuntimeFeatures()
   const [resume, setResume] = useState<SharedResume | null>(null)
   const [loading, setLoading] = useState(true)
@@ -42,9 +44,9 @@ export default function SharePage() {
         
         if (!response.ok) {
           if (response.status === 404) {
-            setError('分享链接不存在或已过期')
+            setError(t('share.notFound'))
           } else {
-            setError('获取简历失败')
+            setError(t('share.loadFail'))
           }
           return
         }
@@ -53,7 +55,7 @@ export default function SharePage() {
         setResume(data)
       } catch (err) {
         console.error('获取分享简历失败:', err)
-        setError('获取简历失败，请稍后重试')
+        setError(t('share.loadRetry'))
       } finally {
         setLoading(false)
       }
@@ -62,49 +64,49 @@ export default function SharePage() {
     if (shareId) {
       fetchSharedResume()
     }
-  }, [shareId])
+  }, [shareId, t])
 
   // 使用正确的 API 渲染 PDF
   const handleRenderPDF = useCallback(async () => {
     if (!resume?.data) return
     if (authEnabled && !isAuthenticated) {
-      setPdfProgress('登录后可预览和下载 PDF')
+      setPdfProgress(t('share.loginPrompt'))
       openModal('login')
       return
     }
     
     setPdfLoading(true)
-    setPdfProgress('正在准备数据...')
+    setPdfProgress(t('share.preparing'))
     
     try {
       // 使用 convertToBackendFormat 转换数据格式
       const backendData = convertToBackendFormat(resume.data)
-      setPdfProgress('正在渲染 PDF...')
+      setPdfProgress(t('share.rendering'))
       
       // 使用 renderPDFStream 渲染 PDF
       const blob = await renderPDFStream(
         backendData as any,
         backendData.sectionOrder,
         (p) => setPdfProgress(p),
-        () => setPdfProgress('渲染完成！'),
-        (err) => setPdfProgress(`错误: ${err}`)
+        () => setPdfProgress(t('share.renderDone')),
+        (err) => setPdfProgress(t('share.renderErr', { err }))
       )
       
       setPdfBlob(blob)
       setPdfProgress('')
     } catch (error) {
       console.error('渲染 PDF 失败:', error)
-      setPdfProgress(`渲染失败: ${(error as Error).message}`)
+      setPdfProgress(t('share.renderFail', { err: (error as Error).message }))
     } finally {
       setPdfLoading(false)
     }
-  }, [authEnabled, isAuthenticated, openModal, resume?.data])
+  }, [authEnabled, isAuthenticated, openModal, resume?.data, t])
 
   // 页面加载时自动渲染 PDF（关闭登录限制时直接匿名预览）
   useEffect(() => {
     if (authLoading) return
     if (authEnabled && !isAuthenticated) {
-      setPdfProgress('登录后可预览和下载 PDF')
+      setPdfProgress(t('share.loginPrompt'))
       return
     }
     if (resume?.data && !pdfBlob && !pdfLoading) {
@@ -113,7 +115,7 @@ export default function SharePage() {
       }, 300)
       return () => clearTimeout(timer)
     }
-  }, [authEnabled, authLoading, handleRenderPDF, isAuthenticated, pdfBlob, pdfLoading, resume?.data])
+  }, [authEnabled, authLoading, handleRenderPDF, isAuthenticated, pdfBlob, pdfLoading, resume?.data, t])
 
   // 清理文件名：去除首尾空格，将多个连续空格替换为单个空格
   const cleanFileName = (name: string | undefined): string => {
@@ -182,10 +184,10 @@ export default function SharePage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 via-blue-50/50 to-indigo-100 dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950">
+      <div className="min-h-screen flex items-center justify-center ed-canvas text-ink">
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">正在加载简历...</p>
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-brand mx-auto mb-4"></div>
+          <p className="text-ink-500">{t('common.loading')}</p>
         </div>
       </div>
     )
@@ -193,10 +195,10 @@ export default function SharePage() {
 
   if (error) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-slate-50 via-blue-50/50 to-indigo-100 dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950">
-        <div className="text-center p-8 bg-white dark:bg-slate-800 rounded-xl shadow-lg border border-slate-200 dark:border-slate-700">
-          <h2 className="text-2xl font-bold text-slate-900 dark:text-slate-100 mb-2">出错了</h2>
-          <p className="text-slate-600 dark:text-slate-300">{error}</p>
+      <div className="min-h-screen flex items-center justify-center ed-canvas text-ink">
+        <div className="text-center p-8 ed-card">
+          <h2 className="font-serif text-2xl font-bold text-ink mb-2">{t('share.loadFail')}</h2>
+          <p className="text-ink-500">{error}</p>
         </div>
       </div>
     )
@@ -207,56 +209,45 @@ export default function SharePage() {
   }
 
   return (
-    <div className={cn(
-      'w-full h-screen flex flex-col',
-      'bg-gradient-to-br from-slate-50 via-blue-50/50 to-indigo-100 dark:from-slate-950 dark:via-slate-900 dark:to-indigo-950'
-    )}>
+    <div className="w-full h-screen flex flex-col ed-canvas text-ink">
       {/* 顶部工具栏 - 居中布局 */}
-      <div
-        className={cn(
-          'flex flex-col items-center justify-center px-6 py-4',
-          'bg-white/70 dark:bg-slate-800/70',
-          'backdrop-blur-md',
-          'border-b border-slate-200/50 dark:border-slate-700/50',
-          'shadow-sm'
-        )}
-      >
+      <div className="flex flex-col items-center justify-center px-6 py-4 bg-paper-50/90 backdrop-blur-md border-b border-hairline shadow-elev-xs neo:border-black">
         {/* 标题 */}
-        <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100">{resume.name}</h1>
+        <h1 className="font-serif text-xl font-bold text-ink">{resume.name}</h1>
         
         {/* 信息和按钮 */}
-        <div className="flex items-center gap-4 mt-2">
-          <span className="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
+        <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4 mt-2">
+          <span className="flex items-center gap-1 text-xs text-ink-500">
             <Eye className="w-3.5 h-3.5" />
-            {resume.views} 次查看
+            {resume.views}
           </span>
-          <span className="text-slate-300 dark:text-slate-600">•</span>
-          <span className="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
+          <span className="text-ink-300">•</span>
+          <span className="flex items-center gap-1 text-xs text-ink-500">
             <Calendar className="w-3.5 h-3.5" />
-            到期: {new Date(resume.expires_at).toLocaleDateString()}
+            {new Date(resume.expires_at).toLocaleDateString()}
           </span>
-          <span className="text-slate-300 dark:text-slate-600">•</span>
+          <span className="text-ink-300">•</span>
           
           {/* 复制链接按钮 */}
           <button
             onClick={handleCopyLink}
             className={cn(
-              'px-3 py-1.5 rounded-lg flex items-center gap-1.5 text-xs font-medium',
+              'px-3 py-1.5 rounded-lg flex items-center gap-1.5 text-xs font-medium neo:rounded-none neo:border neo:border-black',
               'transition-all duration-200',
               copied
-                ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400'
-                : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-600'
+                ? 'bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400'
+                : 'bg-paper-100 text-ink-700 hover:bg-paper-200'
             )}
           >
             {copied ? (
               <>
                 <Check className="w-3.5 h-3.5" />
-                已复制
+                {t('share.copied')}
               </>
             ) : (
               <>
                 <Copy className="w-3.5 h-3.5" />
-                复制链接
+                {t('share.copyLink')}
               </>
             )}
           </button>
@@ -265,38 +256,38 @@ export default function SharePage() {
             onClick={handleImportToWorkspace}
             disabled={importing}
             className={cn(
-              'px-3 py-1.5 rounded-lg flex items-center gap-1.5 text-xs font-medium',
+              'px-3 py-1.5 rounded-lg flex items-center gap-1.5 text-xs font-medium neo:rounded-none neo:border neo:border-black',
               'bg-emerald-600 text-white hover:bg-emerald-700',
               'disabled:opacity-50 disabled:cursor-not-allowed',
               'transition-all duration-200'
             )}
           >
             <Edit3 className="w-3.5 h-3.5" />
-            {importing ? '导入中...' : isAuthenticated ? '导入工作台编辑' : '免登录存本机编辑'}
+            {importing ? t('common.loading') : isAuthenticated ? t('share.importEdit') : t('share.saveLocalEdit')}
           </button>
 
           {authEnabled && !isAuthenticated ? (
             <button
               onClick={() => openModal('login')}
               className={cn(
-                'px-3 py-1.5 rounded-lg flex items-center gap-1.5 text-xs font-medium',
-                'bg-blue-600 text-white hover:bg-blue-700',
+                'px-3 py-1.5 rounded-lg flex items-center gap-1.5 text-xs font-medium neo:rounded-none neo:border neo:border-black',
+                'bg-brand text-white hover:bg-brand-deep',
                 'transition-all duration-200'
               )}
             >
-              登录后下载
+              {t('share.loginToDownload')}
             </button>
           ) : !pdfBlob && !pdfLoading ? (
             <button
               onClick={handleRenderPDF}
               className={cn(
-                'px-3 py-1.5 rounded-lg flex items-center gap-1.5 text-xs font-medium',
-                'bg-blue-600 text-white hover:bg-blue-700',
+                'px-3 py-1.5 rounded-lg flex items-center gap-1.5 text-xs font-medium neo:rounded-none neo:border neo:border-black',
+                'bg-brand text-white hover:bg-brand-deep',
                 'transition-all duration-200'
               )}
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              生成 PDF
+              PDF
             </button>
           ) : null}
 
@@ -305,43 +296,43 @@ export default function SharePage() {
             onClick={handleDownloadPDF}
             disabled={!pdfBlob || pdfLoading}
             className={cn(
-              'px-3 py-1.5 rounded-lg flex items-center gap-1.5 text-xs font-medium',
-              'bg-blue-600 text-white',
-              'hover:bg-blue-700',
+              'px-3 py-1.5 rounded-lg flex items-center gap-1.5 text-xs font-medium neo:rounded-none neo:border neo:border-black',
+              'bg-brand text-white',
+              'hover:bg-brand-deep',
               'disabled:opacity-50 disabled:cursor-not-allowed',
               'transition-all duration-200'
             )}
           >
             <Download className="w-3.5 h-3.5" />
-            下载 PDF
+            {t('share.downloadPdf')}
           </button>
         </div>
       </div>
 
       {/* PDF 预览区域 */}
-      <div className="flex-1 min-h-0 flex flex-col bg-slate-100 dark:bg-slate-900/50 overflow-hidden">
+      <div className="flex-1 min-h-0 flex flex-col bg-paper-100/70 overflow-hidden">
         {/* 缩放控制 */}
         <div className="flex justify-center pt-4 pb-3 shrink-0">
-          <div className="flex items-center gap-1 bg-white/60 dark:bg-slate-700/60 backdrop-blur-sm rounded-xl px-2 py-1 border border-slate-200/50 dark:border-slate-600/50">
+          <div className="flex items-center gap-1 bg-paper-50/90 backdrop-blur-sm rounded-xl px-2 py-1 border border-hairline neo:rounded-none neo:border-black">
             <button
               onClick={() => setZoom((z) => Math.max(50, z - 10))}
-              className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-600 transition-colors text-slate-600 dark:text-slate-300"
+              className="p-2 rounded-lg hover:bg-paper-100 transition-colors text-ink-700"
             >
               <ZoomOut className="w-4 h-4" />
             </button>
-            <span className="text-sm font-medium text-slate-600 dark:text-slate-300 min-w-[4ch] text-center tabular-nums">
+            <span className="text-sm font-medium text-ink-700 min-w-[4ch] text-center tabular-nums">
               {zoom}%
             </span>
             <button
               onClick={() => setZoom((z) => Math.min(200, z + 10))}
-              className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-600 transition-colors text-slate-600 dark:text-slate-300"
+              className="p-2 rounded-lg hover:bg-paper-100 transition-colors text-ink-700"
             >
               <ZoomIn className="w-4 h-4" />
             </button>
-            <div className="w-px h-5 bg-slate-200 dark:bg-slate-600 mx-1" />
+            <div className="w-px h-5 bg-hairline mx-1" />
             <button
               onClick={() => setZoom(100)}
-              className="p-2 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-600 transition-colors text-slate-600 dark:text-slate-300"
+              className="p-2 rounded-lg hover:bg-paper-100 transition-colors text-ink-700"
             >
               <Maximize2 className="w-4 h-4" />
             </button>
@@ -359,21 +350,18 @@ export default function SharePage() {
               <div className="text-center">
                 {pdfLoading ? (
                   <>
-                    <RefreshCw className="w-12 h-12 mx-auto mb-4 text-blue-500 animate-spin" />
-                    <p className="text-lg font-medium text-slate-500 dark:text-slate-400 mb-2">
-                      {pdfProgress || '正在生成 PDF 预览...'}
+                    <RefreshCw className="w-12 h-12 mx-auto mb-4 text-brand animate-spin" />
+                    <p className="text-lg font-medium text-ink-500 mb-2">
+                      {pdfProgress || t('share.rendering')}
                     </p>
                   </>
                 ) : (
                   <>
-                    <div className="w-20 h-20 mx-auto mb-6 rounded-2xl bg-gradient-to-br from-slate-100 to-slate-200 dark:from-slate-700 dark:to-slate-800 flex items-center justify-center">
-                      <FileText className="w-10 h-10 text-slate-400 dark:text-slate-500" />
+                    <div className="w-20 h-20 mx-auto mb-6 rounded-2xl bg-paper-200 flex items-center justify-center">
+                      <FileText className="w-10 h-10 text-ink-400" />
                     </div>
-                    <p className="text-lg font-medium text-slate-500 dark:text-slate-400 mb-2">
-                      {pdfProgress || '正在准备 PDF 预览'}
-                    </p>
-                    <p className="text-sm text-slate-400 dark:text-slate-500">
-                      请稍候...
+                    <p className="text-lg font-medium text-ink-500 mb-2">
+                      {pdfProgress || t('share.preparing')}
                     </p>
                   </>
                 )}

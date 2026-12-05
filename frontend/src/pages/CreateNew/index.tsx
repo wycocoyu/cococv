@@ -1,26 +1,23 @@
 /**
  * 创建简历入口页面
- * 复刻 Resume-Matcher 弹窗布局 + Resume-Agent Swiss 风格微调：
- *  - 全屏遮罩 + 居中白底模态框
- *  - 两列卡片：左"从文件导入"、右"AI 智能生成"
- *  - 文案去英文化，贴合项目风格
+ * 统一接入 Editorial 设计系统与全站皮肤变量，同时保留 NEO 粗野风变体覆盖
  */
 import { motion } from 'framer-motion'
 import {
   ArrowLeft,
-  FileCode,
-  FileText,
-  Sparkles,
   Wand2,
   Upload,
+  X,
 } from 'lucide-react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { setCurrentResumeId } from '@/services/resumeStorage'
+import { useLocale } from '@/contexts/LocaleContext'
 import { cn } from '@/lib/utils'
 
 export default function CreateNew() {
   const navigate = useNavigate()
   const location = useLocation()
+  const { t } = useLocale()
   const returnPath = location.state?.from === '/my-resumes' ? '/my-resumes' : '/'
 
   const handleUpload = () => {
@@ -40,17 +37,7 @@ export default function CreateNew() {
   const handleClose = () => navigate(returnPath)
 
   return (
-    <div className="min-h-screen bg-[#F0F0E8] fresh:bg-slate-50 text-black font-sans overflow-hidden">
-      {/* 格子纹理背景 */}
-      <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          backgroundImage:
-            'linear-gradient(rgba(0,0,0,0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(0,0,0,0.04) 1px, transparent 1px)',
-          backgroundSize: '40px 40px',
-        }}
-      />
-
+    <div className="relative min-h-screen ed-canvas text-ink font-sans overflow-hidden">
       {/* 左上角返回 */}
       <div className="fixed top-6 left-6 z-50">
         <motion.button
@@ -58,17 +45,13 @@ export default function CreateNew() {
           whileTap={{ scale: 0.97 }}
           onClick={handleClose}
           className={cn(
-            'inline-flex items-center gap-2',
-            'font-mono text-xs font-bold uppercase tracking-wide fresh:font-sans fresh:normal-case fresh:tracking-normal',
-            'border-2 border-black bg-[#F0F0E8] fresh:border-slate-200 fresh:bg-white',
-            'shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm',
-            'px-4 py-2 text-black',
-            'hover:translate-y-[1px] hover:translate-x-[1px] hover:shadow-none',
-            'transition-[transform,box-shadow,background-color] duration-100',
+            'inline-flex items-center gap-2 rounded-lg border border-hairline bg-paper-50 px-4 py-2 text-xs font-semibold text-ink shadow-elev-xs',
+            'hover:bg-paper-100 transition-colors',
+            'neo:rounded-none neo:border-2 neo:border-black neo:bg-[#F0F0E8] neo:font-mono neo:font-bold neo:uppercase neo:tracking-wide neo:shadow-[2px_2px_0px_0px_#000000]',
           )}
         >
           <ArrowLeft className="w-4 h-4" />
-          返回
+          {t('common.back')}
         </motion.button>
       </div>
 
@@ -79,30 +62,28 @@ export default function CreateNew() {
           animate={{ opacity: 1, scale: 1, y: 0 }}
           transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
           className={cn(
-            'w-full max-w-3xl',
-            'bg-white',
-            'border-2 border-black fresh:border-slate-200',
-            'shadow-[8px_8px_0px_0px_#000000] fresh:shadow-xl',
-            'overflow-hidden',
+            'ed-card w-full max-w-3xl overflow-hidden',
+            'neo:shadow-[8px_8px_0px_0px_#000000]',
           )}
         >
           {/* 标题区 */}
           <div className="relative px-8 pt-7 pb-6">
             <button
+              type="button"
               onClick={handleClose}
-              aria-label="关闭"
-              className="absolute top-5 right-5 w-8 h-8 flex items-center justify-center border border-gray-300 text-gray-400 hover:text-black hover:border-black transition-colors"
+              aria-label={t('common.close')}
+              className="absolute top-5 right-5 flex h-8 w-8 items-center justify-center rounded-lg border border-hairline text-ink-400 hover:text-ink hover:border-paper-300 transition-colors neo:rounded-none neo:border-black/40"
             >
-              ✕
+              <X className="h-4 w-4" />
             </button>
-            <div className="font-mono text-xs font-bold text-blue-700 uppercase tracking-wider fresh:font-sans fresh:normal-case fresh:tracking-normal mb-2">
-              // NEW RESUME
+            <div className="ed-eyebrow mb-3">
+              {t('create.eyebrow')}
             </div>
-            <h2 className="text-3xl md:text-4xl font-serif font-bold text-black leading-tight mb-2">
-              从哪里开始？
-            </h2>
-            <p className="text-sm text-gray-500">
-              有现成简历？直接导入。没有？让 AI 帮你从零构建。
+            <h1 className="text-3xl md:text-4xl font-serif font-bold text-ink leading-tight mb-2">
+              {t('create.title')}
+            </h1>
+            <p className="text-sm text-ink-500">
+              {t('create.subtitle')}
             </p>
           </div>
 
@@ -110,35 +91,27 @@ export default function CreateNew() {
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5 px-8 pb-8">
             {/* 左卡片：从文件导入 */}
             <motion.div
-              whileHover={{ y: -3 }}
+              whileHover={{ y: -2 }}
               className="group cursor-pointer"
               onClick={handleUpload}
             >
-              <div
-                className={cn(
-                  'h-full border-2 border-black bg-white fresh:border-slate-200',
-                  'shadow-[4px_4px_0px_0px_#000000] fresh:shadow-md',
-                  'group-hover:translate-y-[2px] group-hover:translate-x-[2px] group-hover:shadow-none',
-                  'transition-[transform,box-shadow] duration-100',
-                  'flex flex-col',
-                )}
-              >
+              <div className="ed-card h-full flex flex-col">
                 <div className="p-6 pb-2">
-                  <div className="w-14 h-14 flex items-center justify-center border-2 border-black bg-gray-100 shadow-[2px_2px_0px_0px_#000000] fresh:rounded-lg fresh:border-slate-200 fresh:bg-slate-100 fresh:shadow-sm">
-                    <Upload className="w-7 h-7 text-black" strokeWidth={1.5} />
+                  <div className="w-12 h-12 flex items-center justify-center rounded-xl border border-hairline bg-paper-100 text-ink neo:rounded-none neo:border-2 neo:border-black neo:shadow-[2px_2px_0px_0px_#000000]">
+                    <Upload className="w-6 h-6" strokeWidth={1.6} />
                   </div>
                 </div>
 
-                <div className="px-6 pb-3">
-                  <div className="text-xs font-mono text-gray-500 fresh:font-sans mb-1">已有简历文件</div>
-                  <h3 className="text-2xl font-serif font-bold text-black leading-tight">
-                    从文件导入
-                  </h3>
+                <div className="px-6 pb-2">
+                  <div className="text-xs font-medium text-ink-400 mb-1 neo:font-mono">{t('create.importTag')}</div>
+                  <h2 className="text-2xl font-serif font-bold text-ink leading-tight">
+                    {t('create.importTitle')}
+                  </h2>
                 </div>
 
                 <div className="px-6 pb-5 flex-1">
-                  <p className="text-sm text-gray-500 leading-relaxed">
-                    支持 PDF、图片等格式，AI 自动解析并结构化，一次导入永久使用。
+                  <p className="text-sm text-ink-500 leading-relaxed">
+                    {t('create.importDesc')}
                   </p>
                 </div>
 
@@ -150,51 +123,39 @@ export default function CreateNew() {
                       handleUpload()
                     }}
                     className={cn(
-                      'w-full flex items-center justify-center gap-2 px-4 py-3',
-                      'border-2 border-black bg-white fresh:border-slate-200',
-                      'shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm',
-                      'font-mono text-sm font-bold uppercase tracking-wide text-black fresh:font-sans fresh:normal-case fresh:tracking-normal',
-                      'group-hover:translate-y-[1px] group-hover:translate-x-[1px] group-hover:shadow-none',
-                      'transition-[transform,box-shadow] duration-100',
+                      'w-full flex items-center justify-center gap-2 rounded-lg border border-hairline bg-paper-50 px-4 py-2.5 text-sm font-semibold text-ink hover:bg-paper-100 transition-colors',
+                      'neo:rounded-none neo:border-2 neo:border-black neo:font-mono neo:font-bold neo:uppercase neo:tracking-wide neo:shadow-[2px_2px_0px_0px_#000000]',
                     )}
                   >
-                    导入文件
+                    {t('create.importBtn')}
                   </button>
                 </div>
               </div>
             </motion.div>
 
-            {/* 右卡片：AI 智能生成 */}
+            {/* 右卡片：从对话开始 */}
             <motion.div
-              whileHover={{ y: -3 }}
+              whileHover={{ y: -2 }}
               className="group cursor-pointer"
               onClick={handleWizard}
             >
-              <div
-                className={cn(
-                  'h-full border-2 border-black bg-white fresh:border-slate-200',
-                  'shadow-[4px_4px_0px_0px_#000000] fresh:shadow-md',
-                  'group-hover:translate-y-[2px] group-hover:translate-x-[2px] group-hover:shadow-none',
-                  'transition-[transform,box-shadow] duration-100',
-                  'flex flex-col',
-                )}
-              >
+              <div className="ed-card h-full flex flex-col">
                 <div className="p-6 pb-2">
-                    <div className="w-14 h-14 flex items-center justify-center border-2 border-black bg-blue-700 shadow-[2px_2px_0px_0px_#000000] fresh:rounded-lg fresh:border-blue-600 fresh:shadow-sm">
-                    <Wand2 className="w-7 h-7 text-white" strokeWidth={1.5} />
+                  <div className="w-12 h-12 flex items-center justify-center rounded-xl bg-brand text-white neo:rounded-none neo:border-2 neo:border-black neo:shadow-[2px_2px_0px_0px_#000000]">
+                    <Wand2 className="w-6 h-6" strokeWidth={1.6} />
                   </div>
                 </div>
 
-                <div className="px-6 pb-3">
-                  <div className="text-xs font-mono text-blue-700 fresh:font-sans mb-1">AI 引导式创建</div>
-                  <h3 className="text-2xl font-serif font-bold text-black leading-tight">
-                    AI 智能生成
-                  </h3>
+                <div className="px-6 pb-2">
+                  <div className="text-xs font-medium text-brand mb-1 neo:font-mono">{t('create.chatTag')}</div>
+                  <h2 className="text-2xl font-serif font-bold text-ink leading-tight">
+                    {t('create.chatTitle')}
+                  </h2>
                 </div>
 
                 <div className="px-6 pb-5 flex-1">
-                  <p className="text-sm text-gray-500 leading-relaxed">
-                    没有现成简历？回答几个问题、AI 帮你从零构建专业简历。
+                  <p className="text-sm text-ink-500 leading-relaxed">
+                    {t('create.chatDesc')}
                   </p>
                 </div>
 
@@ -206,16 +167,11 @@ export default function CreateNew() {
                       handleWizard()
                     }}
                     className={cn(
-                      'w-full flex items-center justify-center gap-2 px-4 py-3',
-                      'border-2 border-black bg-blue-700 fresh:border-blue-600',
-                      'shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm',
-                      'font-mono text-sm font-bold uppercase tracking-wide text-white fresh:font-sans fresh:normal-case fresh:tracking-normal',
-                      'group-hover:translate-y-[1px] group-hover:translate-x-[1px] group-hover:shadow-none',
-                      'transition-[transform,box-shadow,background-color] duration-100',
-                      'hover:bg-blue-700',
+                      'w-full flex items-center justify-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-deep transition-colors',
+                      'neo:rounded-none neo:border-2 neo:border-black neo:font-mono neo:font-bold neo:uppercase neo:tracking-wide neo:shadow-[2px_2px_0px_0px_#000000]',
                     )}
                   >
-                    开始对话
+                    {t('create.chatBtn')}
                   </button>
                 </div>
               </div>
@@ -223,15 +179,13 @@ export default function CreateNew() {
           </div>
 
           {/* 底部 Skip */}
-          <div className="px-8 pb-6 text-center border-t border-gray-200 pt-5">
+          <div className="px-8 pb-6 text-center border-t border-hairline pt-5">
             <button
+              type="button"
               onClick={handleBlank}
-              className={cn(
-                'font-mono text-xs text-[#878E99] hover:text-black fresh:font-sans transition-colors',
-                'underline-offset-2 hover:underline',
-              )}
+              className="text-xs text-ink-500 hover:text-ink transition-colors underline-offset-2 hover:underline neo:font-mono"
             >
-              跳过 — 直接使用 LaTeX 模板从零创建
+              {t('create.blankLink')}
             </button>
           </div>
         </motion.div>

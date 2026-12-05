@@ -1,10 +1,111 @@
 import { LegalLayout, LegalSection, LegalList, SUPPORT_EMAIL } from './LegalLayout'
+import { useLocale } from '@/contexts/LocaleContext'
 
-const LAST_UPDATED = '2026 年 6 月 23 日'
+const LAST_UPDATED_ZH = '2026 年 6 月 23 日'
+const LAST_UPDATED_EN = 'June 23, 2026'
 
 export default function Privacy() {
+  const { locale, t } = useLocale()
+  const isEn = locale === 'en'
+
+  if (isEn) {
+    return (
+      <LegalLayout title={t('legal.privacyTitle')} lastUpdated={LAST_UPDATED_EN}>
+        <LegalSection heading="1. Introduction">
+          <p>
+            This Privacy Policy explains how CocoCV collects, uses, stores, and protects your information when you use the service.
+          </p>
+        </LegalSection>
+
+        <LegalSection heading="2. Information we collect">
+          <LegalList
+            items={[
+              'Account details: email, display name, and avatar when you sign in.',
+              'Resume content: name, contact details, education, work history, and projects you enter or upload.',
+              'Usage logs: essential request, device, and error logs needed to keep the service running.',
+              'Uploaded files: PDF or plain-text resumes submitted for parsing.',
+            ]}
+          />
+        </LegalSection>
+
+        <LegalSection heading="3. How we use information">
+          <LegalList
+            items={[
+              'Provide resume parsing, editing, diagnosis, and PDF export.',
+              'Send necessary snippets to AI models when you request drafting or feedback.',
+              'Keep accounts secure, debug failures, and improve stability.',
+              'Comply with applicable legal requirements.',
+            ]}
+          />
+        </LegalSection>
+
+        <LegalSection heading="4. Storage & third-party processors">
+          <p>To run the features you invoke, data may pass through:</p>
+          <LegalList
+            items={[
+              'AI model providers (such as DeepSeek, Zhipu, Doubao) for text drafting and OCR.',
+              'Authentication providers (BetterAuth, Google Sign-In) for account sessions.',
+              'Local and server storage (browser IndexedDB / localStorage and backend storage) to save your drafts, photos, and exported files.',
+            ]}
+          />
+          <p>We only send what is strictly required for each feature you trigger.</p>
+        </LegalSection>
+
+        <LegalSection heading="5. Cookies & local storage">
+          <p>
+            We use cookies and browser storage to maintain login sessions, local resume drafts, and display preferences (such as skin and language). Clearing browser storage may remove local-only drafts.
+          </p>
+        </LegalSection>
+
+        <LegalSection heading="6. Security">
+          <p>
+            We use encrypted transport and access controls to safeguard data, though no internet transmission or storage system is 100% immune to risk.
+          </p>
+        </LegalSection>
+
+        <LegalSection heading="7. Retention">
+          <p>
+            We keep your data only as long as needed to provide the service. When you delete your account, we delete or anonymize associated records within a reasonable period unless required by law.
+          </p>
+        </LegalSection>
+
+        <LegalSection heading="8. Your rights">
+          <LegalList
+            items={[
+              'Access, edit, or update your account and resume data.',
+              'Delete your resumes or close your account.',
+              'Export your resume data in JSON or PDF format.',
+            ]}
+          />
+        </LegalSection>
+
+        <LegalSection heading="9. Children’s privacy">
+          <p>
+            CocoCV is built for job seekers and is not directed at children under 14. We do not knowingly collect data from children under 14.
+          </p>
+        </LegalSection>
+
+        <LegalSection heading="10. Policy updates">
+          <p>
+            We may update this policy over time. Material changes will be notified in-app or through other reasonable channels.
+          </p>
+        </LegalSection>
+
+        <LegalSection heading="11. Contact">
+          <p>
+            Questions about privacy or your data? Email{' '}
+            <a className="text-brand hover:underline" href={`mailto:${SUPPORT_EMAIL}`}>
+              {SUPPORT_EMAIL}
+            </a>
+            .
+          </p>
+        </LegalSection>
+      </LegalLayout>
+    )
+  }
+
   return (
-    <LegalLayout title="隐私政策" lastUpdated={LAST_UPDATED}>
+    <LegalLayout title={t('legal.privacyTitle')} lastUpdated={LAST_UPDATED_ZH}>
       <LegalSection heading="1. 引言">
         <p>
           本隐私政策说明 CocoCV（以下简称“本服务”）在您使用过程中如何收集、使用、存储与保护您的个人信息。我们重视您的隐私，并按本政策处理您的数据。
@@ -88,7 +189,7 @@ export default function Privacy() {
       <LegalSection heading="11. 联系我们">
         <p>
           如对本政策或您的数据有任何疑问，请通过{' '}
-          <a className="text-blue-600 dark:text-blue-400 hover:underline" href={`mailto:${SUPPORT_EMAIL}`}>
+          <a className="text-brand hover:underline" href={`mailto:${SUPPORT_EMAIL}`}>
             {SUPPORT_EMAIL}
           </a>{' '}
           与我们联系。

@@ -72,6 +72,7 @@ describe('App first-visit modals', () => {
 
   beforeEach(() => {
     localStorage.clear()
+    localStorage.setItem('app-language', 'zh')
     window.history.pushState({}, '', '/')
     container = document.createElement('div')
     document.body.appendChild(container)

@@ -1,10 +1,101 @@
 import { LegalLayout, LegalSection, LegalList, SUPPORT_EMAIL } from './LegalLayout'
+import { useLocale } from '@/contexts/LocaleContext'
 
-const LAST_UPDATED = '2026 年 6 月 23 日'
+const LAST_UPDATED_ZH = '2026 年 6 月 23 日'
+const LAST_UPDATED_EN = 'June 23, 2026'
 
 export default function Terms() {
+  const { locale, t } = useLocale()
+  const isEn = locale === 'en'
+
+  if (isEn) {
+    return (
+      <LegalLayout title={t('legal.termsTitle')} lastUpdated={LAST_UPDATED_EN}>
+        <LegalSection heading="1. About the service">
+          <p>
+            CocoCV provides resume parsing, structured editing, AI-assisted drafting, live preview, quality checks, and PDF export. By using CocoCV, you agree to these terms.
+          </p>
+        </LegalSection>
+
+        <LegalSection heading="2. Accounts & login">
+          <p>
+            You may sign in with email or a supported third-party provider such as Google. You are responsible for keeping your credentials safe and for activity under your account. Contact us if you notice unauthorized access.
+          </p>
+        </LegalSection>
+
+        <LegalSection heading="3. Your content">
+          <p>You retain full rights and responsibility for all resume data you upload, enter, or generate. You confirm that:</p>
+          <LegalList
+            items={[
+              'Your information is accurate, lawful, and does not infringe third-party rights.',
+              'You will not upload unlawful, fraudulent, defamatory, or malicious content.',
+              'You verify the accuracy of your own resume; CocoCV does not endorse or verify claims.',
+            ]}
+          />
+        </LegalSection>
+
+        <LegalSection heading="4. Acceptable use">
+          <p>When using CocoCV, you agree not to:</p>
+          <LegalList
+            items={[
+              'Scrape, overload, or disrupt the service through automated traffic.',
+              'Bypass authentication or access other users’ accounts or unauthorized data.',
+              'Use the service for anything prohibited by applicable law.',
+            ]}
+          />
+        </LegalSection>
+
+        <LegalSection heading="5. AI-generated drafts">
+          <p>
+            CocoCV uses third-party language models to suggest phrasing and structure. AI output is a draft and may contain mistakes or invented details. Review and verify everything before sending; we are not responsible for hiring outcomes.
+          </p>
+        </LegalSection>
+
+        <LegalSection heading="6. Intellectual property">
+          <p>
+            CocoCV’s software, interface, and branding belong to their respective owners. Your resume content belongs to you; you grant us a limited license to store, process, and render it solely to run the features you use.
+          </p>
+        </LegalSection>
+
+        <LegalSection heading="7. Changes & termination">
+          <p>
+            We may update, adjust, or discontinue features over time. We may suspend or end access if these terms are violated, and you may stop using the service or delete your account at any time.
+          </p>
+        </LegalSection>
+
+        <LegalSection heading="8. Disclaimers">
+          <p>
+            The service is provided “as is” without warranties of uninterrupted availability, error-free operation, or fitness for a specific purpose. To the extent permitted by law, we are not liable for indirect or consequential damages.
+          </p>
+        </LegalSection>
+
+        <LegalSection heading="9. Limitation of liability">
+          <p>
+            To the maximum extent permitted by applicable law, our total liability under these terms will not exceed the fees you actually paid to us in the 12 months preceding the claim (zero for free use).
+          </p>
+        </LegalSection>
+
+        <LegalSection heading="10. Updates to these terms">
+          <p>
+            We may revise these terms from time to time. Material changes will be announced through in-app notices or other reasonable channels. Continued use after updates means you accept the revised terms.
+          </p>
+        </LegalSection>
+
+        <LegalSection heading="11. Contact">
+          <p>
+            Questions about these terms? Reach us at{' '}
+            <a className="text-brand hover:underline" href={`mailto:${SUPPORT_EMAIL}`}>
+              {SUPPORT_EMAIL}
+            </a>
+            .
+          </p>
+        </LegalSection>
+      </LegalLayout>
+    )
+  }
+
   return (
-    <LegalLayout title="服务条款" lastUpdated={LAST_UPDATED}>
+    <LegalLayout title={t('legal.termsTitle')} lastUpdated={LAST_UPDATED_ZH}>
       <LegalSection heading="1. 服务说明">
         <p>
           CocoCV（以下简称“本服务”）是一款面向中文求职场景的 AI 简历工具，提供自然语言生成、简历解析、结构化编辑、AI 对话式修改、实时预览、简历质量分析与 PDF 导出等功能。您使用本服务即表示已阅读、理解并同意本条款的全部内容。
@@ -78,7 +169,7 @@ export default function Terms() {
       <LegalSection heading="11. 联系我们">
         <p>
           如对本条款有任何疑问，请通过{' '}
-          <a className="text-blue-600 dark:text-blue-400 hover:underline" href={`mailto:${SUPPORT_EMAIL}`}>
+          <a className="text-brand hover:underline" href={`mailto:${SUPPORT_EMAIL}`}>
             {SUPPORT_EMAIL}
           </a>{' '}
           与我们联系。

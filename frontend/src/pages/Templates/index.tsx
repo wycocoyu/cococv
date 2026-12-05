@@ -37,20 +37,22 @@ import { saveResume, setCurrentResumeId } from '@/services/resumeStorage'
 import type { ResumeData } from '@/pages/Workspace/v2/types'
 import { toast } from '@/lib/toast'
 import { cn } from '@/lib/utils'
+import { useLocale } from '@/contexts/LocaleContext'
+import type { DictKey } from '@/i18n/dict'
 
 const A4_PREVIEW_WIDTH = 794
 const A4_PREVIEW_HEIGHT = 1123
 
 type FilterTab = 'all' | 'recommended' | 'LaTeX' | '单栏' | '侧栏' | '双栏' | '双页'
 
-const FILTER_TABS: { id: FilterTab; label: string }[] = [
-  { id: 'all', label: '全部模板' },
-  { id: 'recommended', label: '推荐默认' },
-  { id: 'LaTeX', label: 'LaTeX 精排' },
-  { id: '单栏', label: '单栏' },
-  { id: '侧栏', label: '侧栏双列' },
-  { id: '双栏', label: '双栏' },
-  { id: '双页', label: '双页' },
+const FILTER_TABS: { id: FilterTab; labelKey: DictKey }[] = [
+  { id: 'all', labelKey: 'tpl.tab.all' },
+  { id: 'recommended', labelKey: 'tpl.tab.recommended' },
+  { id: 'LaTeX', labelKey: 'tpl.tab.latex' },
+  { id: '单栏', labelKey: 'tpl.tab.single' },
+  { id: '侧栏', labelKey: 'tpl.tab.sidebar' },
+  { id: '双栏', labelKey: 'tpl.tab.twoCol' },
+  { id: '双页', labelKey: 'tpl.tab.twoPage' },
 ]
 
 function buildSkillPrompt(templateId: string): string {
@@ -172,6 +174,7 @@ function ScaledResumePreview({
 export default function TemplatesPage() {
   const navigate = useNavigate()
   const { isAuthenticated } = useAuth()
+  const { t } = useLocale()
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const [activeTab, setActiveTab] = useState<FilterTab>('all')
@@ -214,9 +217,9 @@ export default function TemplatesPage() {
         setCopiedKey((prev) => (prev === key ? null : prev))
       }, 2000)
     } else {
-      toast.error('复制失败，请手动复制文本')
+      toast.error(t('tpl.copyFail'))
     }
-  }, [])
+  }, [t])
 
   const handleTryTemplate = useCallback(
     async (templateId: string) => {
@@ -232,17 +235,17 @@ export default function TemplatesPage() {
         setCurrentResumeId(saved.id)
         toast.success(
           isAuthenticated
-            ? '已应用模板并保存到云端工作台'
-            : '已保存到本机浏览器，正在打开工作台（免登录）',
+            ? t('tpl.savedCloud')
+            : t('tpl.savedLocal'),
         )
         navigate(`/workspace/${saved.id}`)
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : '载入工作台失败，请重试')
+        toast.error(err instanceof Error ? err.message : t('tpl.loadFail'))
       } finally {
         setTryingId(null)
       }
     },
-    [importedResume, isAuthenticated, navigate, tryingId],
+    [importedResume, isAuthenticated, navigate, t, tryingId],
   )
 
   const handleFileSelected = useCallback(async (e: ChangeEvent<HTMLInputElement>) => {
@@ -253,11 +256,11 @@ export default function TemplatesPage() {
       const raw = await file.text()
       const parsed = parseImportedResumeJson(raw)
       setImportedResume(parsed)
-      toast.success(`已载入「${parsed.basic.name || '本地简历'}」，下方模板已实时切换为你的内容`)
+      toast.success(t('tpl.importSuccess', { name: parsed.basic.name || t('tpl.localResumeFallback') }))
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : '导入 JSON 失败，请确认文件格式')
+      toast.error(err instanceof Error ? err.message : t('tpl.importFail'))
     }
-  }, [])
+  }, [t])
 
   const settingsForTemplate = useCallback((templateId: string): TemplateSettings => {
     return applyTemplatePreset(DEFAULT_TEMPLATE_SETTINGS, resolveBuilderTemplateType(templateId))
@@ -299,41 +302,41 @@ export default function TemplatesPage() {
           <article
             key={tpl.id}
             data-testid={`template-card-${tpl.id}`}
-            className="group flex flex-col border-2 fresh:border border-black fresh:border-slate-200 bg-white dark:bg-[#1C1C1C] dark:border-white shadow-[4px_4px_0px_0px_#000000] fresh:rounded-xl fresh:shadow-sm dark:shadow-[4px_4px_0px_0px_#ffffff] overflow-hidden transition-transform hover:-translate-y-0.5"
+            className="ed-card group flex flex-col overflow-hidden transition-[box-shadow,border-color,transform] duration-150 hover:-translate-y-0.5"
           >
             {/* 顶部标签条（不遮挡简历正文抬头） */}
-            <div className="flex items-center justify-between gap-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/90 px-3 py-2">
+            <div className="flex items-center justify-between gap-2 border-b border-hairline bg-paper-100/80 px-3 py-2 neo:border-black">
               <span
                 className={cn(
-                  'border px-2 py-0.5 text-[10px] font-bold fresh:rounded-md',
+                  'rounded-md border px-2 py-0.5 text-[10px] font-semibold neo:rounded-none',
                   tpl.type === 'latex'
-                    ? 'border-amber-700/40 bg-amber-100 text-amber-900'
+                    ? 'border-amber-700/30 bg-amber-50 text-amber-900 dark:bg-amber-950/50 dark:text-amber-200'
                     : supportsCli
-                      ? 'border-emerald-700/30 bg-emerald-50 text-emerald-800'
-                      : 'border-slate-300 bg-white text-slate-700',
+                      ? 'border-emerald-700/30 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200'
+                      : 'border-hairline bg-paper-50 text-ink-700',
                 )}
               >
-                {tpl.type === 'latex' ? 'XeLaTeX · 网站云端编译' : supportsCli ? 'HTML · 支持 CLI' : '网页专属 HTML'}
+                {tpl.type === 'latex' ? t('tpl.tagLatex') : supportsCli ? t('tpl.tagCli') : t('tpl.tagWebOnly')}
               </span>
               {tpl.recommended && (
-                <span className="border border-black fresh:border-blue-600 bg-[#4285F4] px-2 py-0.5 text-[10px] font-bold text-white fresh:rounded-md">
-                  推荐
+                <span className="rounded-md border border-brand bg-brand px-2 py-0.5 text-[10px] font-bold text-white neo:rounded-none neo:border-black">
+                  {t('tpl.recommendedBadge')}
                 </span>
               )}
             </div>
 
             {/* 真实渲染缩略图区 */}
-            <div className="relative border-b border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-900 p-3">
+            <div className="relative border-b border-hairline bg-paper-100 p-3 neo:border-black">
               <button
                 type="button"
                 onClick={() => setPreviewTemplate(tpl)}
-                className="relative block w-full text-left overflow-hidden border border-slate-300 bg-white shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4285F4]"
-                aria-label={`放大预览 ${tpl.name}`}
+                className="relative block w-full overflow-hidden border border-hairline bg-white text-left shadow-elev-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                aria-label={t('tpl.zoomAria', { name: tpl.name })}
               >
                 {isXeLatexStatic ? (
                   <img
                     src={tpl.thumbnail}
-                    alt={`${tpl.name} XeLaTeX 真实渲染预览`}
+                    alt={`${tpl.name} XeLaTeX`}
                     className="w-full aspect-[210/297] object-cover object-top bg-white"
                   />
                 ) : (
@@ -345,7 +348,7 @@ export default function TemplatesPage() {
                 <div className="absolute inset-0 flex items-center justify-center bg-slate-900/0 opacity-0 transition-all group-hover:bg-slate-900/20 group-hover:opacity-100">
                   <span className="inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-xs font-bold text-slate-900 shadow">
                     <Eye className="h-3.5 w-3.5" />
-                    放大预览
+                    {t('tpl.zoomPreview')}
                   </span>
                 </div>
               </button>
@@ -355,14 +358,14 @@ export default function TemplatesPage() {
             <div className="flex flex-1 flex-col justify-between gap-3 p-4">
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="text-base font-bold text-slate-900 dark:text-white truncate">
+                  <h2 className="truncate text-base font-bold text-ink">
                     {tpl.name}
                   </h2>
-                  <code className="shrink-0 bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-[11px] font-mono text-slate-700 dark:text-slate-300 rounded">
+                  <code className="shrink-0 rounded bg-paper-100 px-1.5 py-0.5 text-[11px] font-mono text-ink-700">
                     {tpl.id}
                   </code>
                 </div>
-                <p className="mt-1 text-xs text-slate-600 dark:text-slate-300 line-clamp-2">
+                <p className="mt-1 line-clamp-2 text-xs text-ink-500">
                   {tpl.description}
                 </p>
               </div>
@@ -372,10 +375,10 @@ export default function TemplatesPage() {
                   type="button"
                   onClick={() => void handleTryTemplate(tpl.id)}
                   disabled={tryingId === tpl.id}
-                  className="inline-flex items-center justify-center gap-1 whitespace-nowrap border border-black fresh:border-[#356fd6] bg-[#4285F4] px-2.5 py-2 text-xs font-bold text-white fresh:rounded-lg hover:bg-[#3367D6] disabled:opacity-60 transition-colors"
+                  className="inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg bg-brand px-2.5 py-2 text-xs font-bold text-white transition-colors hover:bg-brand-deep disabled:opacity-60 neo:rounded-none neo:border neo:border-black"
                 >
                   <Play className="h-3.5 w-3.5 shrink-0" />
-                  <span>{importedResume ? '套用模板' : '在线体验'}</span>
+                  <span>{importedResume ? t('tpl.applyTemplate') : t('tpl.tryOnline')}</span>
                 </button>
                 {supportsCli ? (
                   <button
@@ -384,25 +387,25 @@ export default function TemplatesPage() {
                       void handleCopy(
                         promptKey,
                         buildSkillPrompt(tpl.id),
-                        `已复制口令：${buildSkillPrompt(tpl.id)}`,
+                        t('tpl.copyPromptToast', { text: buildSkillPrompt(tpl.id) }),
                       )
                     }
                     className={cn(
-                      'inline-flex items-center justify-center gap-1 whitespace-nowrap border px-2.5 py-2 text-xs font-bold fresh:rounded-lg transition-colors',
+                      'inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border px-2.5 py-2 text-xs font-bold transition-colors neo:rounded-none',
                       isCopied
-                        ? 'border-emerald-600 bg-emerald-50 text-emerald-700'
-                        : 'border-black/40 fresh:border-slate-300 bg-white dark:bg-[#2A2A2A] text-slate-800 dark:text-slate-100 hover:bg-slate-50',
+                        ? 'border-emerald-600 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300'
+                        : 'border-hairline bg-paper-50 text-ink-700 hover:bg-paper-100 hover:text-ink neo:border-black',
                     )}
                   >
                     {isCopied ? (
                       <>
                         <Check className="h-3.5 w-3.5 shrink-0" />
-                        <span>已复制</span>
+                        <span>{t('tpl.copied')}</span>
                       </>
                     ) : (
                       <>
                         <Copy className="h-3.5 w-3.5 shrink-0" />
-                        <span>复制口令</span>
+                        <span>{t('tpl.copyPrompt')}</span>
                       </>
                     )}
                   </button>
@@ -410,10 +413,10 @@ export default function TemplatesPage() {
                   <button
                     type="button"
                     onClick={() => setPreviewTemplate(tpl)}
-                    className="inline-flex items-center justify-center gap-1 whitespace-nowrap border border-black/40 fresh:border-slate-300 bg-white dark:bg-[#2A2A2A] px-2.5 py-2 text-xs font-bold text-slate-800 dark:text-slate-100 fresh:rounded-lg hover:bg-slate-50 transition-colors"
+                    className="inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-lg border border-hairline bg-paper-50 px-2.5 py-2 text-xs font-bold text-ink-700 transition-colors hover:bg-paper-100 hover:text-ink neo:rounded-none neo:border-black"
                   >
                     <Eye className="h-3.5 w-3.5 shrink-0" />
-                    <span>放大预览</span>
+                    <span>{t('tpl.zoomPreview')}</span>
                   </button>
                 )}
               </div>
@@ -426,27 +429,27 @@ export default function TemplatesPage() {
 
   return (
     <WorkspaceLayout>
-      <div className="h-full overflow-y-auto bg-[#F6F3EC] fresh:bg-slate-50 dark:bg-[#141414]">
+      <div className="h-full overflow-y-auto ed-canvas text-ink">
         <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-6 lg:px-8 space-y-6">
           {/* 顶部说明与导入区 */}
-          <section className="border-2 fresh:border border-black fresh:border-slate-200 bg-white dark:bg-[#1C1C1C] dark:border-white p-5 sm:p-6 shadow-[4px_4px_0px_0px_#000000] fresh:rounded-xl fresh:shadow-sm dark:shadow-[4px_4px_0px_0px_#ffffff]">
+          <section className="ed-card p-5 sm:p-6">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 border border-black fresh:border-blue-200 bg-[#D7E7FF] fresh:bg-blue-50 px-2.5 py-0.5 text-xs font-mono fresh:font-sans font-bold text-[#1a73e8] fresh:rounded-full">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-brand-soft px-2.5 py-0.5 text-xs font-semibold text-brand-deep neo:rounded-none neo:border-black">
                     <LayoutGrid className="h-3.5 w-3.5" />
-                    {TEMPLATE_METADATA.length} 套真实工作台模板
+                    {t('tpl.badgeCount', { n: TEMPLATE_METADATA.length })}
                   </span>
-                  <span className="inline-flex items-center gap-1.5 border border-black/20 fresh:border-emerald-200 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300 fresh:rounded-full">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-0.5 text-xs font-medium text-emerald-700 dark:text-emerald-300 neo:rounded-none">
                     <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-                    {isAuthenticated ? '已登录 · 支持云端同步' : '免登录可用 · 编辑内容留在本地浏览器'}
+                    {isAuthenticated ? t('tpl.authCloud') : t('tpl.authLocal')}
                   </span>
                 </div>
-                <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-slate-900 dark:text-white">
-                  所见即工作台真实排版，选好直接写或交给 AI Agent
+                <h1 className="font-serif text-2xl sm:text-3xl font-bold tracking-tight text-ink">
+                  {t('tpl.heroTitle')}
                 </h1>
-                <p className="text-sm text-slate-600 dark:text-slate-300 max-w-3xl">
-                  与工作台抽屉 1:1 对齐：全部模板都能免登录直接在线写；ASu 系列复制口令后可在本地 AI 助手直接出稿，Classic LaTeX 需要专门排版环境，一般人直接在我们网站用自带的云端编译环境导出 PDF 最省事。
+                <p className="text-sm text-ink-500 max-w-3xl leading-relaxed">
+                  {t('tpl.heroDesc')}
                 </p>
               </div>
 
@@ -456,43 +459,45 @@ export default function TemplatesPage() {
                   type="file"
                   accept=".json,application/json"
                   className="hidden"
-                  aria-label="选择本地 resume.json 文件"
+                  aria-label={t('tpl.fileAria')}
                   onChange={handleFileSelected}
                 />
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-2 border-2 fresh:border border-black fresh:border-slate-300 bg-[#F6F3EC] fresh:bg-white dark:bg-[#2A2A2A] dark:border-white px-4 py-2.5 text-sm font-bold text-slate-900 dark:text-white shadow-[2px_2px_0px_0px_#000000] fresh:rounded-lg fresh:shadow-sm hover:bg-[#E5E5E0] dark:hover:bg-[#333333] transition-colors"
+                  className="inline-flex items-center gap-2 rounded-lg border border-hairline bg-paper-50 px-4 py-2.5 text-sm font-semibold text-ink transition-colors hover:bg-paper-100 neo:rounded-none neo:border-2 neo:border-black neo:shadow-[2px_2px_0px_0px_#000000]"
                 >
-                  <FileJson className="h-4 w-4 text-[#3367D6]" />
-                  <span>导入我的 JSON 试套</span>
+                  <FileJson className="h-4 w-4 text-brand" />
+                  <span>{t('tpl.importJson')}</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => navigate('/create-new', { state: { from: '/templates' } })}
-                  className="inline-flex items-center gap-2 border-2 fresh:border border-black fresh:border-[#356fd6] bg-[#4285F4] px-4 py-2.5 text-sm font-bold text-white shadow-[2px_2px_0px_0px_#000000] fresh:rounded-lg fresh:shadow-sm hover:bg-[#3367D6] transition-colors"
+                  className="inline-flex items-center gap-2 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-deep neo:rounded-none neo:border-2 neo:border-black neo:shadow-[2px_2px_0px_0px_#000000]"
                 >
                   <Upload className="h-4 w-4" />
-                  <span>导入 PDF / AI 从零创建</span>
+                  <span>{t('tpl.importOrCreate')}</span>
                 </button>
               </div>
             </div>
 
             {importedResume && (
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border border-blue-300 bg-blue-50 dark:bg-blue-950/30 dark:border-blue-800 px-3.5 py-2.5 text-sm fresh:rounded-lg">
-                <div className="flex items-center gap-2 text-blue-900 dark:text-blue-200">
-                  <Sparkles className="h-4 w-4 shrink-0 text-blue-600" />
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-brand/30 bg-brand-soft px-3.5 py-2.5 text-sm neo:rounded-none neo:border-black">
+                <div className="flex items-center gap-2 text-ink">
+                  <Sparkles className="h-4 w-4 shrink-0 text-brand" />
                   <span>
-                    正在用「<strong>{importedResume.basic.name || importedResume.title || '本地简历'}</strong>」的 JSON 实时预览模板（仅保留在当前浏览器）
+                    {t('tpl.importingBanner', {
+                      name: importedResume.basic.name || importedResume.title || t('tpl.localResumeFallback'),
+                    })}
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => setImportedResume(null)}
-                  className="inline-flex items-center gap-1 text-xs font-bold text-blue-700 dark:text-blue-300 hover:underline"
+                  className="inline-flex items-center gap-1 text-xs font-bold text-brand hover:underline"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
-                  恢复默认样例
+                  {t('tpl.resetSample')}
                 </button>
               </div>
             )}
@@ -500,7 +505,7 @@ export default function TemplatesPage() {
 
           {/* 筛选条与搜索 */}
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label="模板分类筛选">
+            <div className="flex flex-wrap items-center gap-2" role="tablist" aria-label={t('tpl.filterAria')}>
               {FILTER_TABS.map((tab) => {
                 const active = activeTab === tab.id
                 return (
@@ -511,70 +516,70 @@ export default function TemplatesPage() {
                     aria-selected={active}
                     onClick={() => setActiveTab(tab.id)}
                     className={cn(
-                      'px-3.5 py-1.5 text-xs font-bold border transition-all fresh:rounded-full',
+                      'rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all neo:rounded-none',
                       active
-                        ? 'border-black fresh:border-[#4285F4] bg-[#4285F4] text-white shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm'
-                        : 'border-black/30 fresh:border-slate-200 bg-white dark:bg-[#222] dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:border-black',
+                        ? 'border-brand bg-brand text-white shadow-elev-xs neo:border-black neo:shadow-[2px_2px_0px_0px_#000000]'
+                        : 'border-hairline bg-paper-50 text-ink-700 hover:border-paper-300 hover:text-ink neo:border-black/40',
                     )}
                   >
-                    {tab.label}
+                    {t(tab.labelKey)}
                   </button>
                 )
               })}
             </div>
 
             <label className="relative w-full sm:w-64">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-400" />
               <input
                 type="search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="搜模板 ID / 风格 / 场景..."
-                className="w-full border border-black/30 fresh:border-slate-200 bg-white dark:bg-[#222] dark:border-slate-700 py-2 pl-9 pr-3 text-sm text-slate-900 dark:text-white fresh:rounded-lg focus:border-[#4285F4] focus:outline-none"
+                placeholder={t('tpl.searchPlaceholder')}
+                className="w-full rounded-lg border border-hairline bg-paper-50 py-2 pl-9 pr-3 text-sm text-ink placeholder:text-ink-400 focus:border-brand focus:outline-none neo:rounded-none neo:border-black/40"
               />
             </label>
           </div>
 
           {/* 模板卡片网格 */}
           {filteredTemplates.length === 0 ? (
-            <div className="border-2 border-dashed border-slate-300 dark:border-slate-700 bg-white/70 dark:bg-[#1C1C1C] py-16 text-center fresh:rounded-xl">
-              <p className="text-sm text-slate-500 dark:text-slate-400">没有找到匹配的模板，试试清空搜索条件</p>
+            <div className="rounded-xl border border-dashed border-hairline bg-paper-50/70 py-16 text-center neo:rounded-none">
+              <p className="text-sm text-ink-500">{t('tpl.empty')}</p>
             </div>
           ) : activeTab === 'all' && recommendedInView.length > 0 && otherInView.length > 0 ? (
             <div className="space-y-6">
-              <section className="space-y-3" aria-label="推荐默认模板">
+              <section className="space-y-3" aria-label={t('tpl.tab.recommended')}>
                 <div className="flex items-center gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
-                    推荐默认（{recommendedInView.length}）
+                  <span className="text-xs font-bold uppercase tracking-wider text-ink-700">
+                    {t('tpl.sectionRecommended', { n: recommendedInView.length })}
                   </span>
-                  <div className="h-px flex-1 bg-slate-200 dark:bg-slate-800" />
+                  <div className="h-px flex-1 bg-hairline" />
                 </div>
                 {renderTemplateGrid(recommendedInView, 'recommended-templates-section')}
               </section>
 
               <div data-testid="other-templates-section" className="space-y-6">
                 {singleColumnOtherInView.length > 0 && (
-                  <section className="space-y-3" aria-label="单栏模板优先推荐">
-                    <div className="flex items-center gap-2.5 py-1" role="separator" aria-label="单栏模板分割线">
-                      <span className="text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
-                        全部其他模板 · 单栏（{singleColumnOtherInView.length}）
+                  <section className="space-y-3" aria-label={t('tpl.preferSingleCol')}>
+                    <div className="flex items-center gap-2.5 py-1" role="separator" aria-label={t('tpl.preferSingleCol')}>
+                      <span className="text-xs font-bold uppercase tracking-wider text-ink-700">
+                        {t('tpl.sectionSingleCol', { n: singleColumnOtherInView.length })}
                       </span>
-                      <span className="rounded bg-blue-50 px-2 py-0.5 text-[11px] font-bold text-[#1a73e8] border border-blue-200 dark:bg-blue-950/50 dark:text-blue-300 dark:border-blue-800">
-                        优先推荐单栏
+                      <span className="rounded border border-brand/30 bg-brand-soft px-2 py-0.5 text-[11px] font-semibold text-brand-deep neo:rounded-none">
+                        {t('tpl.preferSingleCol')}
                       </span>
-                      <div className="h-px flex-1 bg-slate-300 dark:bg-slate-700" />
+                      <div className="h-px flex-1 bg-hairline" />
                     </div>
                     {renderTemplateGrid(singleColumnOtherInView, 'single-column-templates-section')}
                   </section>
                 )}
 
                 {twoColumnOtherInView.length > 0 && (
-                  <section className="space-y-3" aria-label="双栏与侧栏模板">
-                    <div className="flex items-center gap-2.5 py-1" role="separator" aria-label="双栏模板分割线">
-                      <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                        双栏 / 侧栏模板（{twoColumnOtherInView.length}）
+                  <section className="space-y-3" aria-label={t('tpl.tab.twoCol')}>
+                    <div className="flex items-center gap-2.5 py-1" role="separator" aria-label={t('tpl.tab.twoCol')}>
+                      <span className="text-xs font-bold uppercase tracking-wider text-ink-500">
+                        {t('tpl.sectionTwoCol', { n: twoColumnOtherInView.length })}
                       </span>
-                      <div className="h-px flex-1 bg-slate-300 dark:bg-slate-700" />
+                      <div className="h-px flex-1 bg-hairline" />
                     </div>
                     {renderTemplateGrid(twoColumnOtherInView, 'two-column-templates-section')}
                   </section>
@@ -593,19 +598,19 @@ export default function TemplatesPage() {
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
-          aria-label={`预览模板 ${previewTemplate.name}`}
+          aria-label={t('tpl.modalAria', { name: previewTemplate.name })}
           onClick={() => setPreviewTemplate(null)}
         >
           <div
-            className="flex max-h-[92vh] w-full max-w-[1180px] flex-col border-2 border-black bg-white dark:bg-[#1C1C1C] dark:border-white shadow-[8px_8px_0px_0px_#000000] fresh:rounded-2xl overflow-hidden"
+            className="flex max-h-[92vh] w-full max-w-[1180px] flex-col overflow-hidden rounded-2xl border border-hairline bg-paper-50 shadow-elev-lg neo:rounded-none neo:border-2 neo:border-black neo:bg-white neo:shadow-[8px_8px_0px_0px_#000000]"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 px-5 py-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-5 py-3.5 neo:border-black">
               <div className="flex items-center gap-2.5 min-w-0">
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white truncate">
+                <h3 className="truncate text-lg font-bold text-ink">
                   {previewTemplate.name}
                 </h3>
-                <code className="bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs font-mono text-slate-700 dark:text-slate-300 rounded">
+                <code className="rounded bg-paper-100 px-2 py-0.5 text-xs font-mono text-ink-700">
                   {previewTemplate.id}
                 </code>
               </div>
@@ -617,28 +622,28 @@ export default function TemplatesPage() {
                       void handleCopy(
                         `modal-prompt:${previewTemplate.id}`,
                         buildSkillPrompt(previewTemplate.id),
-                        `已复制口令：${buildSkillPrompt(previewTemplate.id)}`,
+                        t('tpl.copyPromptToast', { text: buildSkillPrompt(previewTemplate.id) }),
                       )
                     }
-                    className="inline-flex items-center gap-1.5 border border-slate-300 bg-white dark:bg-[#2A2A2A] px-3 py-1.5 text-xs font-bold text-slate-800 dark:text-slate-100 fresh:rounded-lg hover:bg-slate-50"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-paper-50 px-3 py-1.5 text-xs font-bold text-ink hover:bg-paper-100 neo:rounded-none neo:border-black"
                   >
                     <Copy className="h-3.5 w-3.5" />
-                    复制 Agent 口令
+                    {t('tpl.modalCopyAgent')}
                   </button>
                 )}
                 <button
                   type="button"
                   onClick={() => void handleTryTemplate(previewTemplate.id)}
-                  className="inline-flex items-center gap-1.5 bg-[#4285F4] px-3.5 py-1.5 text-xs font-bold text-white fresh:rounded-lg hover:bg-[#3367D6]"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3.5 py-1.5 text-xs font-bold text-white hover:bg-brand-deep neo:rounded-none neo:border neo:border-black"
                 >
                   <Play className="h-3.5 w-3.5" />
-                  {importedResume ? '套用并进入编辑' : '免登录用此模板编辑'}
+                  {importedResume ? t('tpl.modalApply') : t('tpl.modalTry')}
                 </button>
                 <button
                   type="button"
                   onClick={() => setPreviewTemplate(null)}
-                  aria-label="关闭预览"
-                  className="p-1.5 text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                  aria-label={t('tpl.modalClose')}
+                  className="p-1.5 text-ink-500 hover:text-ink"
                 >
                   <X className="h-5 w-5" />
                 </button>
@@ -646,12 +651,12 @@ export default function TemplatesPage() {
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-[1fr_320px] flex-1 min-h-0 overflow-hidden">
-              <div className="overflow-y-auto bg-slate-100 dark:bg-slate-950 p-4 sm:p-6 flex justify-center">
-                <div className="w-full max-w-[794px] border border-slate-300 bg-white shadow-lg">
+              <div className="flex justify-center overflow-y-auto bg-paper-100 p-4 sm:p-6">
+                <div className="w-full max-w-[794px] border border-hairline bg-white shadow-elev-md">
                   {useStaticXeLatexPreview(previewTemplate) ? (
                     <img
                       src={previewTemplate.thumbnail}
-                      alt={`${previewTemplate.name} XeLaTeX 真实渲染预览`}
+                      alt={`${previewTemplate.name} XeLaTeX`}
                       className="w-full h-auto block bg-white"
                     />
                   ) : (
@@ -665,15 +670,15 @@ export default function TemplatesPage() {
                 </div>
               </div>
 
-              <aside className="border-t lg:border-t-0 lg:border-l border-slate-200 dark:border-slate-800 p-5 space-y-4 overflow-y-auto bg-white dark:bg-[#1C1C1C]">
+              <aside className="space-y-4 overflow-y-auto border-t border-hairline bg-paper-50 p-5 lg:border-t-0 lg:border-l neo:border-black">
                 <div>
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">模板说明</h4>
-                  <p className="mt-1.5 text-sm text-slate-700 dark:text-slate-300">
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-ink-400">{t('tpl.modalDescTitle')}</h4>
+                  <p className="mt-1.5 text-sm text-ink-700">
                     {previewTemplate.description}
                   </p>
                   {previewTemplate.type === 'latex' && importedResume && (
-                    <p className="mt-2 rounded-md bg-amber-50 p-2 text-xs text-amber-800 border border-amber-200">
-                      已加载你导入的 JSON（上方为排版结构示意；点击「套用并进入编辑」即可在工作台调用 XeLaTeX 编译真实矢量 PDF）。
+                    <p className="mt-2 rounded-md border border-amber-300 bg-amber-50 p-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+                      {t('tpl.modalLatexImportedNote')}
                     </p>
                   )}
                   {previewTemplate.tags && previewTemplate.tags.length > 0 && (
@@ -681,7 +686,7 @@ export default function TemplatesPage() {
                       {previewTemplate.tags.map((tag) => (
                         <span
                           key={tag}
-                          className="bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-xs text-slate-600 dark:text-slate-300 rounded"
+                          className="rounded bg-paper-100 px-2 py-0.5 text-xs text-ink-700"
                         >
                           {tag}
                         </span>
@@ -695,20 +700,22 @@ export default function TemplatesPage() {
                     {previewTemplate.type === 'latex' && (
                       <div
                         data-testid="latex-remote-first-banner"
-                        className="rounded-lg border border-amber-300 bg-amber-50 dark:border-amber-700/70 dark:bg-amber-950/40 p-3 text-xs text-amber-900 dark:text-amber-200 space-y-1"
+                        className="space-y-1 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-700/70 dark:bg-amber-950/40 dark:text-amber-200"
                       >
-                        <div className="font-bold">直接用我们网站的云端编译环境最省事</div>
+                        <div className="font-bold">{t('tpl.modalCloudTitle')}</div>
                         <p className="leading-relaxed">
-                          这套模板需要专门的排版软件，普通电脑一般没装。直接点上方「{importedResume ? '套用并进入编辑' : '免登录用此模板编辑'}」就能用我们网站自带的云端编译环境一键做完导出 PDF；把下面口令发给 AI 助手整理好后，也会发你网址点回来用网站云端环境导出（只有自己电脑装过排版环境的才用最下面命令行）。
+                          {t('tpl.modalCloudDesc', {
+                            btn: importedResume ? t('tpl.modalApply') : t('tpl.modalTry'),
+                          })}
                         </p>
                       </div>
                     )}
 
-                    <div className="space-y-2 border-t border-slate-200 dark:border-slate-800 pt-4">
+                    <div className="space-y-2 border-t border-hairline pt-4">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-700 dark:text-slate-200">
-                          <Sparkles className="h-3.5 w-3.5 shrink-0 text-[#4285F4]" />
-                          发给 Codex / Claude Code
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-ink-700">
+                          <Sparkles className="h-3.5 w-3.5 shrink-0 text-brand" />
+                          {t('tpl.modalSendTo')}
                         </span>
                         <button
                           type="button"
@@ -716,12 +723,12 @@ export default function TemplatesPage() {
                             void handleCopy(
                               `side-prompt:${previewTemplate.id}`,
                               buildSkillPrompt(previewTemplate.id),
-                              '已复制 Skill 对话口令',
+                              t('tpl.modalCopyPromptToast'),
                             )
                           }
-                          className="shrink-0 whitespace-nowrap text-xs font-bold text-[#4285F4] hover:underline"
+                          className="shrink-0 whitespace-nowrap text-xs font-bold text-brand hover:underline"
                         >
-                          {copiedKey === `side-prompt:${previewTemplate.id}` ? '已复制 ✓' : '复制'}
+                          {copiedKey === `side-prompt:${previewTemplate.id}` ? t('tpl.copiedBtn') : t('tpl.copyBtn')}
                         </button>
                       </div>
                       <pre className="whitespace-pre-wrap break-all rounded-lg bg-slate-900 p-2.5 text-xs text-slate-100 font-mono">
@@ -731,11 +738,11 @@ export default function TemplatesPage() {
 
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1 text-xs font-bold text-slate-700 dark:text-slate-200">
+                        <span className="inline-flex items-center gap-1 text-xs font-bold text-ink-700">
                           <Terminal className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
                           {previewTemplate.type === 'latex'
-                            ? '本地命令行（电脑已装环境才用）'
-                            : '本地 CLI 命令'}
+                            ? t('tpl.modalCliLatex')
+                            : t('tpl.modalCliHtml')}
                         </span>
                         <button
                           type="button"
@@ -743,12 +750,12 @@ export default function TemplatesPage() {
                             void handleCopy(
                               `side-cli:${previewTemplate.id}`,
                               buildCliCommand(previewTemplate.id),
-                              '已复制本地 CLI 命令',
+                              t('tpl.modalCopyCliToast'),
                             )
                           }
-                          className="shrink-0 whitespace-nowrap text-xs font-bold text-[#4285F4] hover:underline"
+                          className="shrink-0 whitespace-nowrap text-xs font-bold text-brand hover:underline"
                         >
-                          {copiedKey === `side-cli:${previewTemplate.id}` ? '已复制 ✓' : '复制'}
+                          {copiedKey === `side-cli:${previewTemplate.id}` ? t('tpl.copiedBtn') : t('tpl.copyBtn')}
                         </button>
                       </div>
                       <pre className="whitespace-pre-wrap break-all rounded-lg bg-slate-900 p-2.5 text-xs text-emerald-300 font-mono">
@@ -757,22 +764,22 @@ export default function TemplatesPage() {
                     </div>
                   </>
                 ) : (
-                  <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 p-3 text-xs text-slate-600 dark:text-slate-300 space-y-1.5">
-                    <div className="font-bold text-slate-800 dark:text-slate-100">网页工作台专属模板</div>
+                  <div className="space-y-1.5 rounded-lg border border-hairline bg-paper-100 p-3 text-xs text-ink-700">
+                    <div className="font-bold text-ink">{t('tpl.modalWebOnlyTitle')}</div>
                     <p>
-                      此版式仅在网页工作台提供，无需登录即可直接在线编辑并导出；如果想让本地 AI 助手直接在电脑里离线出稿，推荐选用「ASu」系列模板（Classic LaTeX 建议直接通过我们网站的云端编译环境导出 PDF）。
+                      {t('tpl.modalWebOnlyDesc')}
                     </p>
                   </div>
                 )}
 
-                <div className="border-t border-slate-200 dark:border-slate-800 pt-4 space-y-2">
+                <div className="border-t border-hairline pt-4 space-y-2">
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="w-full inline-flex items-center justify-center gap-1.5 border border-slate-300 bg-slate-50 dark:bg-[#2A2A2A] px-3 py-2 text-xs font-bold text-slate-800 dark:text-slate-100 fresh:rounded-lg hover:bg-slate-100"
+                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-hairline bg-paper-100 px-3 py-2 text-xs font-bold text-ink hover:bg-paper-200 neo:rounded-none neo:border-black"
                   >
-                    <FileJson className="h-3.5 w-3.5 text-[#3367D6]" />
-                    导入我的 resume.json 试套这套
+                    <FileJson className="h-3.5 w-3.5 text-brand" />
+                    {t('tpl.modalImportJson')}
                   </button>
                 </div>
               </aside>

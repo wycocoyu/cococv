@@ -144,9 +144,9 @@ const LANG_OPTIONS = [
 ]
 
 const SHORTCUTS = [
-  { action: '打开命令面板', keys: ['Ctrl', 'K'] },
-  { action: '保存当前简历', keys: ['Ctrl', 'S'] },
-  { action: '下载 PDF', keys: ['Ctrl', 'D'] },
+  { key: 'settings.shortcuts.cmdPalette' as const, keys: ['Ctrl', 'K'] },
+  { key: 'settings.shortcuts.save' as const, keys: ['Ctrl', 'S'] },
+  { key: 'settings.shortcuts.download' as const, keys: ['Ctrl', 'D'] },
 ]
 
 /**
@@ -215,17 +215,17 @@ function Card({
   children: React.ReactNode
 }) {
   return (
-    <section className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-sm overflow-hidden">
+    <section className="ed-card overflow-hidden">
       <div className="px-5 pt-5 pb-3 flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2.5 flex-wrap">
-            <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-paper-100 text-ink-700 flex items-center justify-center neo:rounded-none neo:border neo:border-black">
               {icon}
             </div>
-            <h2 className="text-base font-bold text-slate-800 dark:text-slate-100">{title}</h2>
+            <h2 className="text-base font-bold text-ink">{title}</h2>
             {badge}
           </div>
-          {desc && <p className="text-sm text-slate-500 dark:text-slate-400 mt-2">{desc}</p>}
+          {desc && <p className="text-sm text-ink-500 mt-2">{desc}</p>}
         </div>
         {headerAction}
       </div>
@@ -585,19 +585,19 @@ export default function SettingsPage() {
 
   return (
     <WorkspaceLayout>
-      <div className="h-full overflow-y-auto bg-slate-50 dark:bg-slate-950">
-        <div className="max-w-3xl mx-auto p-6 sm:p-8 space-y-6">
+      <div className="h-full overflow-y-auto ed-canvas text-ink">
+        <div className="max-w-4xl mx-auto p-6 sm:p-8 space-y-6">
           <div className="space-y-1">
-            <h1 className="text-2xl font-bold text-slate-900 dark:text-slate-100">设置</h1>
-            <p className="text-sm text-slate-500 dark:text-slate-400">
-              管理账号、AI 与 OCR 密钥、显示偏好与工作区行为。
+            <h1 className="font-serif text-2xl font-bold text-ink">{t('settings.title')}</h1>
+            <p className="text-sm text-ink-500">
+              {t('settings.subtitle')}
             </p>
           </div>
 
           {canManageKeys && (
             <Card
               icon={<KeyRound className="w-4 h-4" />}
-              title="AI 与 OCR 服务配置"
+              title={t('settings.keys.title')}
               badge={
                 <span
                   className={cn(
@@ -609,16 +609,16 @@ export default function SettingsPage() {
                         : 'bg-red-500/15 text-red-600 dark:text-red-400'
                   )}
                 >
-                  {readyCount} / 2 已就绪
+                  {t('settings.keys.ready', { n: readyCount })}
                 </span>
               }
               desc={
                 <>
-                  配置驱动系统所需的 2 个核心密钥，保存后直接写入服务端{' '}
-                  <code className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-xs font-mono">
+                  {t('settings.keys.descPrefix')}{' '}
+                  <code className="px-1.5 py-0.5 rounded bg-paper-100 text-ink text-xs font-mono">
                     .env
                   </code>{' '}
-                  并立即生效（无需重启后端）。
+                  {t('settings.keys.descSuffix')}
                 </>
               }
               headerAction={
@@ -627,8 +627,8 @@ export default function SettingsPage() {
                     type="button"
                     onClick={() => fetchKeysStatus()}
                     disabled={keysLoading}
-                    title="刷新配置状态"
-                    className="inline-flex items-center gap-1 px-2.5 py-2 text-xs font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition disabled:opacity-50"
+                    title={t('settings.keys.refresh')}
+                    className="inline-flex items-center gap-1 px-2.5 py-2 text-xs font-medium rounded-lg border border-hairline bg-paper-50 hover:bg-paper-100 text-ink-700 transition disabled:opacity-50 neo:rounded-none neo:border-black"
                   >
                     <RefreshCw className={cn('w-3.5 h-3.5', keysLoading && 'animate-spin')} />
                   </button>
@@ -636,30 +636,30 @@ export default function SettingsPage() {
                     type="button"
                     onClick={() => handleTestProvider()}
                     disabled={testingAll || readyCount === 0}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg border border-hairline bg-paper-50 hover:bg-paper-100 text-ink transition disabled:opacity-50 disabled:cursor-not-allowed neo:rounded-none neo:border-black"
                   >
                     {testingAll ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
                     ) : (
                       <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                     )}
-                    <span>{testingAll ? '正在检测...' : '一键检测连通性'}</span>
+                    <span>{testingAll ? t('settings.keys.testing') : t('settings.keys.testAll')}</span>
                   </button>
                 </div>
               }
             >
-              <div className="space-y-4 border-t border-slate-100 dark:border-slate-800 pt-4">
+              <div className="space-y-4 border-t border-hairline pt-4">
                 {/* 1. DeepSeek 官方 API Key */}
-                <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-4 space-y-3">
+                <div className="rounded-xl border border-hairline bg-paper-100/70 p-4 space-y-3 neo:rounded-none neo:border-black">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <DeepSeekLogo size={20} className="shrink-0" />
-                        <span className="text-sm font-bold text-slate-800 dark:text-slate-100">
-                          1. DeepSeek 官方 API Key
+                        <span className="text-sm font-bold text-ink">
+                          {t('settings.keys.deepseekTitle')}
                         </span>
-                        <span className="px-2 py-0.5 text-xs font-semibold rounded bg-indigo-500/15 text-indigo-600 dark:text-indigo-400">
-                          必填 · 核心对话与生成
+                        <span className="px-2 py-0.5 text-xs font-semibold rounded bg-brand-soft text-brand-deep">
+                          {t('settings.keys.requiredBadge')}
                         </span>
                         <span
                           className={cn(
@@ -670,12 +670,12 @@ export default function SettingsPage() {
                           )}
                         >
                           <StatusBreathingDot status={testStates.deepseek.status} configured={keysStatus.deepseek.configured} />
-                          {keysStatus.deepseek.configured ? '● 已配置' : '○ 未配置'}
+                          {keysStatus.deepseek.configured ? t('settings.keys.configured') : t('settings.keys.unconfigured')}
                         </span>
                       </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        用于 AI 助手对话、简历诊断、润色改写及导入后的 JSON 结构化组装。默认模型：
-                        <code className="font-mono ml-1 text-slate-700 dark:text-slate-300">
+                      <p className="text-xs text-ink-500">
+                        {t('settings.keys.deepseekDesc')}
+                        <code className="font-mono ml-1 text-ink-700">
                           {keysStatus.deepseek.model || 'deepseek-flash'}
                         </code>
                       </p>
@@ -684,27 +684,27 @@ export default function SettingsPage() {
                       href="https://platform.deepseek.com/api_keys"
                       target="_blank"
                       rel="noreferrer"
-                      className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1"
+                      className="text-xs font-medium text-brand hover:underline inline-flex items-center gap-1"
                     >
-                      前往 DeepSeek 开放平台获取
+                      {t('settings.keys.deepseekLink')}
                       <ExternalLink className="w-3 h-3" />
                     </a>
                   </div>
 
                   {keysStatus.deepseek.configured && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-paper-50 px-3 py-2 text-xs">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-slate-500 dark:text-slate-400">
-                          当前生效密钥 (<code className="font-mono">DEEPSEEK_API_KEY</code>)：
+                        <span className="text-ink-500">
+                          {t('settings.keys.activeKey')} (<code className="font-mono">DEEPSEEK_API_KEY</code>):
                         </span>
-                        <code className="font-mono font-semibold text-slate-800 dark:text-slate-100">
+                        <code className="font-mono font-semibold text-ink">
                           {keysStatus.deepseek.preview}
                         </code>
                         <button
                           type="button"
                           onClick={() => handleCopyPreview(keysStatus.deepseek.preview, 'DeepSeek')}
-                          className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition rounded"
-                          title="复制脱敏密钥预览"
+                          className="p-1 text-ink-400 hover:text-ink transition rounded"
+                          title={t('settings.keys.copyPreview')}
                         >
                           {copiedKey === keysStatus.deepseek.preview ? (
                             <Check className="w-3.5 h-3.5 text-emerald-500" />
@@ -714,12 +714,12 @@ export default function SettingsPage() {
                         </button>
                         {testStates.deepseek.status === 'testing' && (
                           <span className="px-2 py-0.5 rounded text-xs font-medium bg-amber-500/15 text-amber-600 dark:text-amber-400">
-                            检测中...
+                            {t('settings.keys.checking')}
                           </span>
                         )}
                         {testStates.deepseek.status === 'ok' && (
                           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-xs font-medium bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                            ✓ 连通正常
+                            {t('settings.keys.ok')}
                             {testStates.deepseek.latencyMs !== undefined && (
                               <span className="font-mono text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">
                                 {testStates.deepseek.latencyMs}ms
@@ -732,7 +732,7 @@ export default function SettingsPage() {
                             title={testStates.deepseek.error}
                             className="px-2 py-0.5 rounded text-xs font-medium bg-red-500/15 text-red-600 dark:text-red-400"
                           >
-                            ✗ 检测失败: {testStates.deepseek.error}
+                            {t('settings.keys.fail', { err: testStates.deepseek.error || '' })}
                           </span>
                         )}
                       </div>
@@ -741,9 +741,9 @@ export default function SettingsPage() {
                           type="button"
                           onClick={() => handleTestProvider('deepseek')}
                           disabled={testStates.deepseek.status === 'testing'}
-                          className="text-indigo-600 dark:text-indigo-400 hover:underline font-medium disabled:opacity-50"
+                          className="text-brand hover:underline font-medium disabled:opacity-50"
                         >
-                          测试
+                          {t('settings.keys.test')}
                         </button>
                         {confirmDelete === 'deepseek' ? (
                           <button
@@ -752,7 +752,7 @@ export default function SettingsPage() {
                             onBlur={() => setConfirmDelete(null)}
                             className="px-2 py-0.5 rounded bg-red-600 text-white font-semibold"
                           >
-                            确认删除
+                            {t('settings.keys.confirmDelete')}
                           </button>
                         ) : (
                           <button
@@ -760,7 +760,7 @@ export default function SettingsPage() {
                             onClick={() => setConfirmDelete('deepseek')}
                             className="text-red-600 dark:text-red-400 hover:underline font-medium"
                           >
-                            删除
+                            {t('common.delete')}
                           </button>
                         )}
                       </div>
@@ -777,16 +777,16 @@ export default function SettingsPage() {
                         onChange={(e) => setDeepseekInput(e.target.value)}
                         placeholder={
                           keysStatus.deepseek.configured
-                            ? '输入新的 sk-... 密钥以覆盖（留空则保持不变）'
-                            : '输入 DeepSeek API Key（sk-...）'
+                            ? t('settings.keys.deepseekPlaceholderReplace')
+                            : t('settings.keys.deepseekPlaceholderNew')
                         }
-                        className="w-full pl-3 pr-10 py-2 text-sm font-mono rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                        className="w-full pl-3 pr-10 py-2 text-sm font-mono rounded-lg border border-hairline bg-paper-50 text-ink focus:outline-none focus:ring-2 focus:ring-brand/30 neo:rounded-none neo:border-black"
                       />
                       <button
                         type="button"
                         onClick={() => setShowDeepseekKey((v) => !v)}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-                        title={showDeepseekKey ? '隐藏密钥' : '显示密钥'}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-400 hover:text-ink"
+                        title={showDeepseekKey ? t('settings.keys.hideKey') : t('settings.keys.showKey')}
                       >
                         {showDeepseekKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
@@ -795,24 +795,24 @@ export default function SettingsPage() {
                       type="button"
                       onClick={() => handleSaveKey('deepseek')}
                       disabled={savingProvider === 'deepseek'}
-                      className="px-4 py-2 text-sm font-semibold rounded-lg bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900 hover:bg-slate-700 dark:hover:bg-slate-200 transition shrink-0 disabled:opacity-50"
+                      className="px-4 py-2 text-sm font-semibold rounded-lg bg-ink text-paper hover:bg-ink-700 transition shrink-0 disabled:opacity-50 neo:rounded-none"
                     >
-                      {savingProvider === 'deepseek' ? '保存中...' : '保存 DeepSeek 密钥'}
+                      {savingProvider === 'deepseek' ? t('settings.keys.saving') : t('settings.keys.saveDeepseek')}
                     </button>
                   </div>
                 </div>
 
                 {/* 2. 智谱 GLM-OCR API Key */}
-                <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-4 space-y-3">
+                <div className="rounded-xl border border-hairline bg-paper-100/70 p-4 space-y-3 neo:rounded-none neo:border-black">
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <div className="space-y-1">
                       <div className="flex items-center gap-2 flex-wrap">
                         <ZhipuLogo size={20} className="shrink-0" />
-                        <span className="text-sm font-bold text-slate-800 dark:text-slate-100">
-                          2. 智谱 GLM-OCR API Key
+                        <span className="text-sm font-bold text-ink">
+                          {t('settings.keys.zhipuTitle')}
                         </span>
                         <span className="px-2 py-0.5 text-xs font-semibold rounded bg-amber-500/15 text-amber-600 dark:text-amber-400">
-                          核心推荐 · PDF 与图片导入
+                          {t('settings.keys.ocrBadge')}
                         </span>
                         <span
                           className={cn(
@@ -823,12 +823,12 @@ export default function SettingsPage() {
                           )}
                         >
                           <StatusBreathingDot status={testStates.zhipu.status} configured={keysStatus.zhipu.configured} />
-                          {keysStatus.zhipu.configured ? '● 已配置' : '○ 未配置'}
+                          {keysStatus.zhipu.configured ? t('settings.keys.configured') : t('settings.keys.unconfigured')}
                         </span>
                       </div>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        用于上传 PDF 简历与图片简历时的版面识别与文字提取。默认模型：
-                        <code className="font-mono ml-1 text-slate-700 dark:text-slate-300">
+                      <p className="text-xs text-ink-500">
+                        {t('settings.keys.zhipuDesc')}
+                        <code className="font-mono ml-1 text-ink-700">
                           {keysStatus.zhipu.model || 'glm-ocr'}
                         </code>
                       </p>
@@ -837,27 +837,27 @@ export default function SettingsPage() {
                       href="https://open.bigmodel.cn/usercenter/apikeys"
                       target="_blank"
                       rel="noreferrer"
-                      className="text-xs font-medium text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1"
+                      className="text-xs font-medium text-brand hover:underline inline-flex items-center gap-1"
                     >
-                      前往智谱清言开放平台获取
+                      {t('settings.keys.zhipuLink')}
                       <ExternalLink className="w-3 h-3" />
                     </a>
                   </div>
 
                   {keysStatus.zhipu.configured && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-paper-50 px-3 py-2 text-xs">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-slate-500 dark:text-slate-400">
-                          当前生效密钥 (<code className="font-mono">ZHIPU_API_KEY</code>)：
+                        <span className="text-ink-500">
+                          {t('settings.keys.activeKey')} (<code className="font-mono">ZHIPU_API_KEY</code>):
                         </span>
-                        <code className="font-mono font-semibold text-slate-800 dark:text-slate-100">
+                        <code className="font-mono font-semibold text-ink">
                           {keysStatus.zhipu.preview}
                         </code>
                         <button
                           type="button"
-                          onClick={() => handleCopyPreview(keysStatus.zhipu.preview, '智谱 GLM-OCR')}
-                          className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition rounded"
-                          title="复制脱敏密钥预览"
+                          onClick={() => handleCopyPreview(keysStatus.zhipu.preview, 'Zhipu GLM-OCR')}
+                          className="p-1 text-ink-400 hover:text-ink transition rounded"
+                          title={t('settings.keys.copyPreview')}
                         >
                           {copiedKey === keysStatus.zhipu.preview ? (
                             <Check className="w-3.5 h-3.5 text-emerald-500" />
@@ -867,12 +867,12 @@ export default function SettingsPage() {
                         </button>
                         {testStates.zhipu.status === 'testing' && (
                           <span className="px-2 py-0.5 rounded text-xs font-medium bg-amber-500/15 text-amber-600 dark:text-amber-400">
-                            检测中...
+                            {t('settings.keys.checking')}
                           </span>
                         )}
                         {testStates.zhipu.status === 'ok' && (
                           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-xs font-medium bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                            ✓ 连通正常
+                            {t('settings.keys.ok')}
                             {testStates.zhipu.latencyMs !== undefined && (
                               <span className="font-mono text-[10px] px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">
                                 {testStates.zhipu.latencyMs}ms
@@ -885,7 +885,7 @@ export default function SettingsPage() {
                             title={testStates.zhipu.error}
                             className="px-2 py-0.5 rounded text-xs font-medium bg-red-500/15 text-red-600 dark:text-red-400"
                           >
-                            ✗ 检测失败: {testStates.zhipu.error}
+                            {t('settings.keys.fail', { err: testStates.zhipu.error || '' })}
                           </span>
                         )}
                       </div>
@@ -894,9 +894,9 @@ export default function SettingsPage() {
                           type="button"
                           onClick={() => handleTestProvider('zhipu')}
                           disabled={testStates.zhipu.status === 'testing'}
-                          className="text-indigo-600 dark:text-indigo-400 hover:underline font-medium disabled:opacity-50"
+                          className="text-brand hover:underline font-medium disabled:opacity-50"
                         >
-                          测试
+                          {t('settings.keys.test')}
                         </button>
                         {confirmDelete === 'zhipu' ? (
                           <button
@@ -905,7 +905,7 @@ export default function SettingsPage() {
                             onBlur={() => setConfirmDelete(null)}
                             className="px-2 py-0.5 rounded bg-red-600 text-white font-semibold"
                           >
-                            确认删除
+                            {t('settings.keys.confirmDelete')}
                           </button>
                         ) : (
                           <button
@@ -913,7 +913,7 @@ export default function SettingsPage() {
                             onClick={() => setConfirmDelete('zhipu')}
                             className="text-red-600 dark:text-red-400 hover:underline font-medium"
                           >
-                            删除
+                            {t('common.delete')}
                           </button>
                         )}
                       </div>
@@ -930,16 +930,16 @@ export default function SettingsPage() {
                         onChange={(e) => setZhipuInput(e.target.value)}
                         placeholder={
                           keysStatus.zhipu.configured
-                            ? '输入新的智谱 API Key（格式如 xxx.xxx，留空保持不变）'
-                            : '输入智谱 GLM API Key（用于 PDF 与图片 OCR）'
+                            ? t('settings.keys.zhipuPlaceholderReplace')
+                            : t('settings.keys.zhipuPlaceholderNew')
                         }
-                        className="w-full pl-3 pr-10 py-2 text-sm font-mono rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                        className="w-full pl-3 pr-10 py-2 text-sm font-mono rounded-lg border border-hairline bg-paper-50 text-ink focus:outline-none focus:ring-2 focus:ring-brand/30 neo:rounded-none neo:border-black"
                       />
                       <button
                         type="button"
                         onClick={() => setShowZhipuKey((v) => !v)}
-                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-                        title={showZhipuKey ? '隐藏密钥' : '显示密钥'}
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-ink-400 hover:text-ink"
+                        title={showZhipuKey ? t('settings.keys.hideKey') : t('settings.keys.showKey')}
                       >
                         {showZhipuKey ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
@@ -948,9 +948,9 @@ export default function SettingsPage() {
                       type="button"
                       onClick={() => handleSaveKey('zhipu')}
                       disabled={savingProvider === 'zhipu'}
-                      className="px-4 py-2 text-sm font-semibold rounded-lg bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900 hover:bg-slate-700 dark:hover:bg-slate-200 transition shrink-0 disabled:opacity-50"
+                      className="px-4 py-2 text-sm font-semibold rounded-lg bg-ink text-paper hover:bg-ink-700 transition shrink-0 disabled:opacity-50 neo:rounded-none"
                     >
-                      {savingProvider === 'zhipu' ? '保存中...' : '保存智谱密钥'}
+                      {savingProvider === 'zhipu' ? t('settings.keys.saving') : t('settings.keys.saveZhipu')}
                     </button>
                   </div>
                 </div>
@@ -960,41 +960,41 @@ export default function SettingsPage() {
 
           <Card
             icon={<ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />}
-            title="隐私安全与脱敏保护"
-            desc="保护求职者个人隐私信息，在发起 AI 改写、诊断与流式对话前执行本地匿名化脱敏。"
+            title={t('settings.privacy.title')}
+            desc={t('settings.privacy.desc')}
             badge={
               <span
                 className={cn(
                   'px-2 py-0.5 text-xs font-semibold rounded-full',
                   privacyMode
                     ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                    : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-400'
+                    : 'bg-paper-100 text-ink-500'
                 )}
               >
-                {privacyMode ? '● 已开启本地脱敏' : '○ 已关闭'}
+                {privacyMode ? t('settings.privacy.on') : t('settings.privacy.off')}
               </span>
             }
           >
-            <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40">
+            <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-xl border border-hairline bg-paper-100/70 neo:rounded-none neo:border-black">
               <div className="space-y-1 max-w-xl">
                 <div className="flex items-center gap-2">
-                  <span className="text-sm font-bold text-slate-800 dark:text-slate-100">
-                    客户端 PII 本地双向脱敏 (Client-Side Privacy De-identification)
+                  <span className="text-sm font-bold text-ink">
+                    {t('settings.privacy.cardTitle')}
                   </span>
                   <span className="px-2 py-0.5 text-xs font-semibold rounded bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                    安全推荐
+                    {t('settings.privacy.recommend')}
                   </span>
                 </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-                  在向云端 AI 模型发送对话、润色改写请求时，自动将求职者真实姓名、手机号、邮箱、身份证号及详细住址替换为匿名占位符（如 <code className="font-mono text-indigo-600 dark:text-indigo-400">{'{{PHONE_1}}'}</code>），模型返回补丁后再于浏览器本地逆向还原。真实敏感信息零外泄、不离境。
+                <p className="text-xs text-ink-500 leading-relaxed">
+                  {t('settings.privacy.cardDesc')}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={handleTogglePrivacyMode}
                 className={cn(
-                  'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-indigo-600 focus:ring-offset-2',
-                  privacyMode ? 'bg-indigo-600' : 'bg-slate-300 dark:bg-slate-600'
+                  'relative inline-flex h-6 w-11 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2',
+                  privacyMode ? 'bg-brand' : 'bg-paper-300'
                 )}
                 role="switch"
                 aria-checked={privacyMode}
@@ -1009,7 +1009,7 @@ export default function SettingsPage() {
             </div>
           </Card>
 
-          <Card icon={<Shield className="w-4 h-4" />} title="账号与权限" desc="账号基础信息与当前权限角色。">
+          <Card icon={<Shield className="w-4 h-4" />} title={t('settings.account.title')} desc={t('settings.account.desc')}>
             <div className="flex items-center gap-4 mb-5">
               <Avatar
                 src={user?.image}
@@ -1019,44 +1019,45 @@ export default function SettingsPage() {
                 textClassName="text-2xl"
               />
               <div className="min-w-0">
-                <p className="text-sm font-semibold text-slate-800 dark:text-slate-100 truncate">
-                  {displayName || user?.username || '未设置昵称'}
+                <p className="text-sm font-semibold text-ink truncate">
+                  {displayName || user?.username || t('settings.account.unnamed')}
                 </p>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">头像来自你的登录账户</p>
+                <p className="text-xs text-ink-500 mt-0.5">{t('settings.account.avatarHint')}</p>
               </div>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-medium text-slate-600 dark:text-slate-400 mb-1.5">显示名称</label>
+                <label className="block text-sm font-medium text-ink-500 mb-1.5">{t('settings.account.displayName')}</label>
                 <input
                   type="text"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                   disabled={!isAuthenticated}
-                  className="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                  className="w-full px-3 py-2.5 text-sm rounded-lg border border-hairline bg-paper-50 text-ink focus:outline-none focus:ring-2 focus:ring-brand/30 neo:rounded-none neo:border-black"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-slate-600 dark:text-slate-400 mb-1.5">邮箱</label>
+                <label className="block text-sm font-medium text-ink-500 mb-1.5">{t('settings.account.email')}</label>
                 <input
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   disabled={!isAuthenticated}
-                  className="w-full px-3 py-2.5 text-sm rounded-lg border border-slate-200 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+                  className="w-full px-3 py-2.5 text-sm rounded-lg border border-hairline bg-paper-50 text-ink focus:outline-none focus:ring-2 focus:ring-brand/30 neo:rounded-none neo:border-black"
                 />
               </div>
             </div>
             <div className="mt-4 flex items-center justify-between">
-              <div className="text-sm text-slate-500 dark:text-slate-400">
-                当前角色：<span className="font-semibold text-slate-700 dark:text-slate-200">{liveRole || roleFromToken || (user as any)?.role || 'user'}</span>
+              <div className="text-sm text-ink-500">
+                {t('settings.account.role')}{' '}
+                <span className="font-semibold text-ink">{liveRole || roleFromToken || (user as any)?.role || 'user'}</span>
               </div>
               <button
                 type="button"
                 onClick={handleSaveAccount}
-                className="px-4 py-2 text-sm font-semibold rounded-lg bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900 hover:bg-slate-700 dark:hover:bg-slate-200"
+                className="px-4 py-2 text-sm font-semibold rounded-lg bg-ink text-paper hover:bg-ink-700 neo:rounded-none"
               >
-                {saved ? '已保存' : '保存修改'}
+                {saved ? t('settings.account.saved') : t('settings.account.saveChanges')}
               </button>
             </div>
           </Card>
@@ -1066,7 +1067,7 @@ export default function SettingsPage() {
             title={t('settings.skin.title')}
             desc={t('settings.skin.desc')}
           >
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5">
               {SKINS.map((s) => {
                 const active = skin === s.id
                 return (
@@ -1076,24 +1077,24 @@ export default function SettingsPage() {
                     onClick={() => setStoredSkin(s.id)}
                     aria-pressed={active}
                     className={cn(
-                      'group rounded-xl border p-3 text-left transition-all',
+                      'group rounded-xl border p-3 text-left transition-all neo:rounded-none neo:border-2 neo:border-black',
                       active
-                        ? 'border-brand ring-2 ring-brand/25'
+                        ? 'border-brand ring-2 ring-brand/25 neo:ring-0 neo:bg-brand-soft'
                         : 'border-hairline hover:border-paper-300 hover:shadow-elev-sm',
                     )}
                   >
-                    <div className="h-24 overflow-hidden rounded-lg border border-hairline">
+                    <div className="h-20 overflow-hidden rounded-lg border border-hairline neo:rounded-none neo:border-black">
                       <SkinThumb skin={s} />
                     </div>
-                    <div className="mt-3 flex items-center gap-2">
-                      <span className="text-sm font-semibold text-ink">{s.name}</span>
+                    <div className="mt-2.5 flex items-center gap-1.5">
+                      <span className="text-sm font-semibold text-ink">{t(s.nameKey)}</span>
                       {active && (
-                        <span className="rounded-full bg-brand-soft px-1.5 py-0.5 text-[10px] font-semibold text-brand-deep">
-                          当前
+                        <span className="rounded-full bg-brand-soft px-1.5 py-0.5 text-[10px] font-semibold text-brand-deep neo:rounded-none">
+                          {t('settings.skin.current')}
                         </span>
                       )}
                     </div>
-                    <p className="mt-1 text-xs leading-relaxed text-ink-500">{s.desc}</p>
+                    <p className="mt-1 text-xs leading-relaxed text-ink-500">{t(s.descKey)}</p>
                     {/* 色板：画布 / 卡片 / 文字 / 强调 */}
                     <div className="mt-2.5 flex items-center gap-1">
                       {s.swatches.map((c, i) => (
@@ -1111,12 +1112,12 @@ export default function SettingsPage() {
           </Card>
 
           {canUseDarkMode && (
-          <Card icon={<Palette className="w-4 h-4" />} title="主题" desc="切换工作区外观主题。">
+          <Card icon={<Palette className="w-4 h-4" />} title={t('settings.theme.title')} desc={t('settings.theme.desc')}>
             <div className="flex flex-wrap gap-2">
               {[
-                { value: 'light' as Theme, label: '亮色' },
-                { value: 'dark' as Theme, label: '深色' },
-                { value: 'system' as Theme, label: '系统' },
+                { value: 'light' as Theme, label: t('settings.theme.light') },
+                { value: 'dark' as Theme, label: t('settings.theme.dark') },
+                { value: 'system' as Theme, label: t('settings.theme.system') },
               ].map((opt) => {
                 const active = theme === opt.value
                 return (
@@ -1125,10 +1126,10 @@ export default function SettingsPage() {
                     type="button"
                     onClick={() => setTheme(opt.value)}
                     className={cn(
-                      'px-4 py-2 rounded-lg border text-sm font-medium transition-all',
+                      'px-4 py-2 rounded-lg border text-sm font-medium transition-all neo:rounded-none',
                       active
-                        ? 'bg-indigo-50 dark:bg-indigo-900/20 border-indigo-400 text-indigo-700 dark:text-indigo-300'
-                        : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300'
+                        ? 'bg-brand-soft border-brand text-brand-deep'
+                        : 'bg-paper-100 border-hairline text-ink-700 hover:border-paper-300'
                     )}
                   >
                     {opt.label}
@@ -1143,14 +1144,14 @@ export default function SettingsPage() {
             <LanguagePicker />
           </Card>
 
-          <Card icon={<FolderOpen className="w-4 h-4" />} title="PDF 导出偏好" desc="设置另存为 PDF 时的默认保存行为。">
+          <Card icon={<FolderOpen className="w-4 h-4" />} title={t('settings.pdf.title')} desc={t('settings.pdf.desc')}>
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-slate-600 dark:text-slate-400 mb-1.5">导出行为</label>
+                <label className="block text-sm font-medium text-ink-500 mb-1.5">{t('settings.pdf.behavior')}</label>
                 <div className="flex flex-wrap gap-2">
                   {[
-                    { value: 'alwaysAsk' as const, label: '每次询问保存位置' },
-                    { value: 'preferDefault' as const, label: '优先使用默认路径' },
+                    { value: 'alwaysAsk' as const, label: t('settings.pdf.alwaysAsk') },
+                    { value: 'preferDefault' as const, label: t('settings.pdf.preferDefault') },
                   ].map((opt) => {
                     const active = pdfPrefs.behavior === opt.value
                     return (
@@ -1159,10 +1160,10 @@ export default function SettingsPage() {
                         type="button"
                         onClick={() => handlePDFBehaviorChange(opt.value)}
                         className={cn(
-                          'px-4 py-2 rounded-lg border text-sm font-medium transition-all',
+                          'px-4 py-2 rounded-lg border text-sm font-medium transition-all neo:rounded-none',
                           active
-                            ? 'bg-indigo-50 dark:bg-indigo-900/20 border-indigo-400 text-indigo-700 dark:text-indigo-300'
-                            : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300'
+                            ? 'bg-brand-soft border-brand text-brand-deep'
+                            : 'bg-paper-100 border-hairline text-ink-700 hover:border-paper-300'
                         )}
                       >
                         {opt.label}
@@ -1172,60 +1173,60 @@ export default function SettingsPage() {
                 </div>
               </div>
 
-              <div className="rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 p-3">
-                <div className="text-sm text-slate-700 dark:text-slate-200">
-                  默认路径状态：
+              <div className="rounded-lg border border-hairline bg-paper-100/70 p-3 neo:rounded-none neo:border-black">
+                <div className="text-sm text-ink-700">
+                  {t('settings.pdf.status')}
                   <span className={cn(
                     'ml-1 font-semibold',
-                    hasDefaultPdfDir ? 'text-emerald-600 dark:text-emerald-400' : 'text-slate-500 dark:text-slate-400'
+                    hasDefaultPdfDir ? 'text-emerald-600 dark:text-emerald-400' : 'text-ink-500'
                   )}>
-                    {hasDefaultPdfDir ? '已设置' : '未设置'}
+                    {hasDefaultPdfDir ? t('settings.pdf.set') : t('settings.pdf.unset')}
                   </span>
                 </div>
-                <div className="text-sm text-slate-700 dark:text-slate-200 mt-1">
-                  当前默认保存路径：
+                <div className="text-sm text-ink-700 mt-1">
+                  {t('settings.pdf.currentPath')}
                   <span className={cn(
                     'ml-1 font-medium',
-                    hasDefaultPdfDir ? 'text-slate-700 dark:text-slate-200' : 'text-slate-500 dark:text-slate-400'
+                    hasDefaultPdfDir ? 'text-ink' : 'text-ink-500'
                   )}>
                     {hasDefaultPdfDir
-                      ? (defaultPdfDirLabel ? `${defaultPdfDirLabel}（仅显示目录名）` : '已设置（目录名不可用）')
-                      : '未设置'}
+                      ? (defaultPdfDirLabel ? t('settings.pdf.dirOnly', { dir: defaultPdfDirLabel }) : t('settings.pdf.dirUnavailable'))
+                      : t('settings.pdf.unset')}
                   </span>
                 </div>
-                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                  基于浏览器文件权限能力，若权限失效会自动回退为手动选择路径。
+                <p className="text-xs text-ink-500 mt-1">
+                  {t('settings.pdf.permHint')}
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <button
                     type="button"
                     onClick={handlePickPDFDirectory}
                     disabled={savingPdfDir}
-                    className="px-3 py-2 text-sm font-semibold rounded-lg bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900 hover:bg-slate-700 dark:hover:bg-slate-200 disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="px-3 py-2 text-sm font-semibold rounded-lg bg-ink text-paper hover:bg-ink-700 disabled:opacity-60 disabled:cursor-not-allowed neo:rounded-none"
                   >
-                    {savingPdfDir ? '设置中...' : '选择默认保存路径'}
+                    {savingPdfDir ? t('settings.pdf.picking') : t('settings.pdf.pickDir')}
                   </button>
                   <button
                     type="button"
                     onClick={handleClearPDFDirectory}
                     disabled={!hasDefaultPdfDir}
-                    className="px-3 py-2 text-sm font-medium rounded-lg border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="px-3 py-2 text-sm font-medium rounded-lg border border-hairline text-ink-700 bg-paper-50 hover:bg-paper-100 disabled:opacity-60 disabled:cursor-not-allowed neo:rounded-none neo:border-black"
                   >
-                    清除默认路径
+                    {t('settings.pdf.clearDir')}
                   </button>
                 </div>
               </div>
             </div>
           </Card>
 
-          <Card icon={<Keyboard className="w-4 h-4" />} title="快捷键" desc="常用操作键位说明。">
+          <Card icon={<Keyboard className="w-4 h-4" />} title={t('settings.shortcuts.title')} desc={t('settings.shortcuts.desc')}>
             <div className="space-y-2">
               {SHORTCUTS.map((item) => (
-                <div key={item.action} className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/40 px-3 py-2">
-                  <span className="text-sm text-slate-700 dark:text-slate-200">{item.action}</span>
+                <div key={item.key} className="flex items-center justify-between rounded-lg border border-hairline bg-paper-100/70 px-3 py-2 neo:rounded-none neo:border-black">
+                  <span className="text-sm text-ink-700">{t(item.key)}</span>
                   <span className="inline-flex items-center gap-1">
                     {item.keys.map((k) => (
-                      <kbd key={k} className="px-2 py-0.5 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                      <kbd key={k} className="px-2 py-0.5 rounded border border-hairline bg-paper-50 text-xs font-semibold text-ink-700 neo:rounded-none neo:border-black">
                         {k}
                       </kbd>
                     ))}
