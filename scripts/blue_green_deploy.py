@@ -384,6 +384,7 @@ def _pm2_start_slot(
     runner(["pm2", "delete", slot.app_name], check=False)
     assert config.python_bin is not None
     env = dict(os.environ)
+    env.setdefault("NODE_ENV", "production")
     env["COCOCV_SLOT"] = slot.name
     env["COCOCV_GIT_SHA"] = commit
     env["PORT"] = str(slot.port)
