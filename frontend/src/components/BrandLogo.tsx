@@ -1,53 +1,55 @@
+import { useId } from 'react'
 import { BetaBadge } from '@/components/BetaBadge'
 import { useLocale } from '@/contexts/LocaleContext'
 
 interface BrandLogoProps {
-  size?: 'sm' | 'md'
+  size?: 'sm' | 'md' | 'lg'
   showText?: boolean
   showBeta?: boolean
   className?: string
 }
 
 /**
- * CocoCV 品牌标识：圆角墨底承载折角简历纸几何徽标 + 钴蓝折角点缀，
- * 颜色随 --ed-* 皮肤变量自适应，保留 neo 皮肤的直角硬阴影结构。
+ * CocoCV 品牌徽标：无外框的独立流体双 C 丝带标识（参考 Clico / ToneBird 的轻盈无框设计），
+ * 在浅色与深色画布上均有清晰识别度。
  */
-export function BrandMark({ size = 'md' }: { size?: 'sm' | 'md' }) {
-  const boxClass = size === 'sm' ? 'h-6 w-6 rounded-[7px]' : 'h-8 w-8 rounded-[9px]'
-  const svgClass = size === 'sm' ? 'h-3.5 w-3.5' : 'h-[18px] w-[18px]'
+export function BrandMark({ size = 'md' }: { size?: 'sm' | 'md' | 'lg' }) {
+  const gradId = useId()
+  const sizeClass =
+    size === 'sm' ? 'h-6 w-6' : size === 'lg' ? 'h-9 w-9' : 'h-7 w-7'
 
   return (
-    <span
-      className={`inline-flex shrink-0 items-center justify-center bg-ink text-paper shadow-[0_1px_2px_rgba(0,0,0,0.14)] ring-1 ring-ink/10 transition-transform duration-200 group-hover:scale-[1.04] neo:rounded-none neo:border neo:border-black neo:bg-[#4285F4] neo:text-white neo:shadow-[2px_2px_0px_0px_#000000] ${boxClass}`}
+    <svg
+      viewBox="0 0 32 32"
+      fill="none"
+      className={`shrink-0 transition-transform duration-200 group-hover:scale-[1.06] ${sizeClass}`}
       aria-hidden="true"
     >
-      <svg viewBox="0 0 24 24" fill="none" className={svgClass}>
-        {/* 折角简历纸主体 */}
-        <path
-          d="M6.5 3.5h7.2L18.5 8.3V19a1.5 1.5 0 0 1-1.5 1.5H6.5A1.5 1.5 0 0 1 5 19V5a1.5 1.5 0 0 1 1.5-1.5Z"
-          fill="currentColor"
-          fillOpacity="0.14"
-          stroke="currentColor"
-          strokeWidth="1.75"
-          strokeLinejoin="round"
-        />
-        {/* 右上折角（品牌蓝点缀） */}
-        <path
-          d="M13.5 3.5V7.3a1.2 1.2 0 0 0 1.2 1.2h3.8"
-          stroke="rgb(var(--ed-brand))"
-          strokeWidth="1.75"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-        {/* 排版三条精细横线 */}
-        <path
-          d="M8.5 11.5h4.2M8.5 14.5h6.5M8.5 17.3h4.8"
-          stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
-        />
-      </svg>
-    </span>
+      <defs>
+        <linearGradient id={gradId} x1="4" y1="4" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#6372FF" />
+          <stop offset="55%" stopColor="#4454E8" />
+          <stop offset="100%" stopColor="#2E3FD8" />
+        </linearGradient>
+      </defs>
+      {/* 外环流体 C 弧 */}
+      <path
+        d="M23.8 9.2A10.8 10.8 0 1 0 23.8 22.8"
+        stroke={`url(#${gradId})`}
+        strokeWidth="4.2"
+        strokeLinecap="round"
+      />
+      {/* 内嵌小 C 弧（呼应 Coco 双音节与精致排版节奏） */}
+      <path
+        d="M19.8 12.6a5.4 5.4 0 1 0 0 6.8"
+        stroke={`url(#${gradId})`}
+        strokeWidth="3.2"
+        strokeLinecap="round"
+        opacity="0.72"
+      />
+      {/* 右侧轻盈焦点圆点 */}
+      <circle cx="24.2" cy="16" r="2.3" fill="#4454E8" />
+    </svg>
   )
 }
 
@@ -59,25 +61,22 @@ export function BrandLogo({
 }: BrandLogoProps) {
   const { t } = useLocale()
   const brandText = t('nav.brand')
-  const isDefaultBrand = brandText === 'CocoCV'
+
+  const textClass =
+    size === 'sm'
+      ? 'text-[14px]'
+      : size === 'lg'
+        ? 'text-[20px]'
+        : 'text-[16px]'
 
   return (
     <span className={`inline-flex min-w-0 items-center gap-2 ${className}`}>
       <BrandMark size={size} />
       {showText && (
         <span
-          className={`truncate font-sans tracking-[-0.03em] text-ink neo:font-mono neo:uppercase neo:tracking-wide ${
-            size === 'sm' ? 'text-[14px]' : 'text-[16px]'
-          }`}
+          className={`truncate font-sans font-semibold tracking-[-0.03em] text-ink neo:font-mono neo:uppercase neo:tracking-wide ${textClass}`}
         >
-          {isDefaultBrand ? (
-            <>
-              <span className="font-semibold">Coco</span>
-              <span className="font-bold text-brand">CV</span>
-            </>
-          ) : (
-            <span className="font-semibold">{brandText}</span>
-          )}
+          {brandText}
         </span>
       )}
       {showBeta && <BetaBadge />}
