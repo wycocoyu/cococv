@@ -31,11 +31,6 @@ import { Avatar } from '@/components/Avatar'
 import { BrandLogo } from '@/components/BrandLogo'
 import { LanguageToggle } from '@/components/LanguageSwitch'
 import { BrushFilter, BrushStroke } from '@/components/BrushStroke'
-import {
-  LatexResumeSheet,
-  getShowcaseResumes,
-  type ShowcaseResumeItem,
-} from '@/components/LatexResumeShowcaseCard'
 import { TemplateThumbnail } from '@/pages/Builder/components/TemplateSelector'
 import { useLocale } from '@/contexts/LocaleContext'
 import type { DictKey } from '@/i18n/dict'
@@ -236,7 +231,7 @@ function RewriteExample({
 export default function LandingPage() {
   const navigate = useNavigate()
   const { t, locale } = useLocale()
-  const showcaseResumes = useMemo(() => getShowcaseResumes(locale), [locale])
+  const imgSuffix = locale === 'en' ? '-en' : ''
   const { isAuthenticated, user, logout, openModal } = useAuth()
   const { isDark, setTheme } = useTheme()
   const { agentEnabled, authEnabled } = useRuntimeFeatures()
@@ -251,7 +246,7 @@ export default function LandingPage() {
   const [openFaq, setOpenFaq] = useState<number | null>(0)
   const [heroInput, setHeroInput] = useState('')
   const [heroImages, setHeroImages] = useState<File[]>([])
-  const [previewExample, setPreviewExample] = useState<ShowcaseResumeItem | null>(null)
+  const [previewExample, setPreviewExample] = useState<{ src: string; title: string; sub: string } | null>(null)
   const logoutMenuRef = useRef<HTMLDivElement>(null)
   const wechatMenuRef = useRef<HTMLDivElement>(null)
 
@@ -364,7 +359,24 @@ export default function LandingPage() {
   )
   const faqItems: { q: string; a: ReactNode }[] = useMemo(
     () => [
-      { q: t('faq.q1'), a: t('faq.a1') },
+      {
+        q: t('faq.q1'),
+        a: (
+          <div className="space-y-3">
+            <div className="flex flex-wrap gap-2">
+              {(['faq.a1Pill1', 'faq.a1Pill2', 'faq.a1Pill3', 'faq.a1Pill4', 'faq.a1Pill5'] as const).map((k) => (
+                <span
+                  key={k}
+                  className="inline-flex items-center rounded-full border border-hairline bg-paper-100/90 px-3 py-1 text-xs font-medium text-ink-700"
+                >
+                  {t(k)}
+                </span>
+              ))}
+            </div>
+            <p className="whitespace-pre-wrap">{t('faq.a1')}</p>
+          </div>
+        ),
+      },
       { q: t('faq.q2'), a: t('faq.a2') },
       {
         q: t('faq.q3'),
@@ -610,53 +622,53 @@ export default function LandingPage() {
                 </form>
 
                 {/* 横向轻盈能力快捷条（单行居中不折行） */}
-                <div className="mt-5 -mx-16 flex flex-wrap items-center justify-center gap-x-3.5 gap-y-2 text-[13px] text-ink-500 sm:flex-nowrap sm:gap-x-4">
+                <div className="mt-5 -mx-20 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-[13px] text-ink-500 sm:flex-nowrap sm:gap-x-4">
                   <button
                     type="button"
                     onClick={() => startWithText(heroChips[0]?.label || t('landing.chipFreshman'))}
-                    className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 transition-colors hover:bg-paper-100 hover:text-ink"
+                    className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-1 transition-colors hover:bg-paper-100 hover:text-ink"
                   >
-                    <Sparkles className="h-3.5 w-3.5 text-ink-400" />
+                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-ink-400" />
                     <span>{t('landing.stripBuild')}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => navigate('/create-new')}
-                    className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 transition-colors hover:bg-paper-100 hover:text-ink"
+                    className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-1 transition-colors hover:bg-paper-100 hover:text-ink"
                   >
-                    <Upload className="h-3.5 w-3.5 text-ink-400" />
+                    <Upload className="h-3.5 w-3.5 shrink-0 text-ink-400" />
                     <span>{t('landing.stripImport')}</span>
                   </button>
                   <button
                     type="button"
                     onClick={startJdOptimize}
-                    className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 transition-colors hover:bg-paper-100 hover:text-ink"
+                    className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-1 transition-colors hover:bg-paper-100 hover:text-ink"
                   >
-                    <Target className="h-3.5 w-3.5 text-ink-400" />
+                    <Target className="h-3.5 w-3.5 shrink-0 text-ink-400" />
                     <span>{t('landing.stripJd')}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => startWithText(t('landing.chipQuantify'))}
-                    className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 transition-colors hover:bg-paper-100 hover:text-ink"
+                    className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-1 transition-colors hover:bg-paper-100 hover:text-ink"
                   >
-                    <Wand2 className="h-3.5 w-3.5 text-ink-400" />
+                    <Wand2 className="h-3.5 w-3.5 shrink-0 text-ink-400" />
                     <span>{t('landing.stripQuantify')}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => navigate('/templates')}
-                    className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 transition-colors hover:bg-paper-100 hover:text-ink"
+                    className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-1 transition-colors hover:bg-paper-100 hover:text-ink"
                   >
-                    <LayoutGrid className="h-3.5 w-3.5 text-ink-400" />
+                    <LayoutGrid className="h-3.5 w-3.5 shrink-0 text-ink-400" />
                     <span>{t('landing.stripTemplates')}</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => navigate('/my-resumes')}
-                    className="inline-flex items-center gap-1.5 rounded-full px-2 py-1 transition-colors hover:bg-paper-100 hover:text-ink"
+                    className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-1 transition-colors hover:bg-paper-100 hover:text-ink"
                   >
-                    <FileText className="h-3.5 w-3.5 text-ink-400" />
+                    <FileText className="h-3.5 w-3.5 shrink-0 text-ink-400" />
                     <span>{t('landing.stripLatex')}</span>
                   </button>
                 </div>
@@ -710,34 +722,60 @@ export default function LandingPage() {
             </svg>
 
             <div className="relative mx-auto grid max-w-6xl items-end gap-6 md:grid-cols-3 lg:gap-7">
-              {showcaseResumes.map((ex, idx) => {
-                const baseRotate = idx === 0 ? -2 : idx === 2 ? 2 : 0
-                const floatY = ex.featured ? [0, -7, 0] : [0, -5, 0]
-                const floatDuration = idx === 0 ? 5.4 : idx === 1 ? 4.8 : 5.8
-                const delay = idx * 0.08
-                return (
+              {([
+                {
+                  src: `/examples/latex-example-backend${imgSuffix}.png`,
+                  title: t('landing.ex1Title'),
+                  sub: t('landing.ex1Sub'),
+                  featured: false,
+                  baseRotate: -2.2,
+                  floatY: [0, -5, 0],
+                  floatDuration: 5.4,
+                  delay: 0.08,
+                },
+                {
+                  src: `/examples/latex-example-ai-agent${imgSuffix}.png`,
+                  title: t('landing.ex2Title'),
+                  sub: t('landing.ex2Sub'),
+                  featured: true,
+                  baseRotate: 0,
+                  floatY: [0, -7, 0],
+                  floatDuration: 4.8,
+                  delay: 0,
+                },
+                {
+                  src: `/examples/latex-example-frontend${imgSuffix}.png`,
+                  title: t('landing.ex3Title'),
+                  sub: t('landing.ex3Sub'),
+                  featured: false,
+                  baseRotate: 2.2,
+                  floatY: [0, -5, 0],
+                  floatDuration: 5.8,
+                  delay: 0.16,
+                },
+              ]).map((ex) => (
                 <motion.div
-                  key={ex.id}
-                  initial={reduceMotion ? false : { opacity: 0, y: 20, rotate: baseRotate }}
+                  key={ex.src}
+                  initial={reduceMotion ? false : { opacity: 0, y: 20, rotate: ex.baseRotate }}
                   animate={
                     reduceMotion
-                      ? { opacity: 1, y: ex.featured ? 0 : 12, rotate: baseRotate }
+                      ? { opacity: 1, y: ex.featured ? 0 : 12, rotate: ex.baseRotate }
                       : {
                           opacity: 1,
-                          y: ex.featured ? floatY : floatY.map((v) => v + 14),
-                          rotate: baseRotate,
+                          y: ex.featured ? ex.floatY : ex.floatY.map((v) => v + 14),
+                          rotate: ex.baseRotate,
                         }
                   }
                   transition={
                     reduceMotion
                       ? { duration: 0.2 }
                       : {
-                          opacity: { duration: 0.55, delay },
+                          opacity: { duration: 0.55, delay: ex.delay },
                           y: {
-                            duration: floatDuration,
+                            duration: ex.floatDuration,
                             repeat: Infinity,
                             ease: 'easeInOut',
-                            delay,
+                            delay: ex.delay,
                           },
                         }
                   }
@@ -756,7 +794,7 @@ export default function LandingPage() {
                   )}
                   <button
                     type="button"
-                    onClick={() => setPreviewExample(ex)}
+                    onClick={() => setPreviewExample({ src: ex.src, title: ex.title, sub: ex.sub })}
                     title={t('landing.previewHint')}
                     className={`group block w-full overflow-hidden rounded-2xl border bg-paper-50 text-left transition-all duration-300 neo:rounded-none neo:border-2 neo:border-black ${
                       ex.featured
@@ -764,26 +802,64 @@ export default function LandingPage() {
                         : 'border-hairline shadow-[0_18px_40px_-20px_rgba(15,23,42,0.16)] hover:border-[#4454E8]/40'
                     }`}
                   >
-                    <div className="relative w-full overflow-hidden bg-white">
-                      <LatexResumeSheet item={ex} locale={locale} compact />
+                    <div className="relative aspect-[210/274] w-full overflow-hidden bg-white">
+                      <img
+                        src={ex.src}
+                        alt={ex.title}
+                        loading="eager"
+                        className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-[1.02]"
+                      />
                     </div>
                     <div className="border-t border-hairline/80 bg-paper-50 px-4 py-3">
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-sm font-semibold text-ink group-hover:text-[#4454E8]">
                           {ex.title}
                         </span>
-                        <span className="text-[11px] text-ink-400">A4 · 1P</span>
+                        <span className="rounded-full bg-paper-100 px-2 py-0.5 text-[10px] font-medium text-ink-500">
+                          XeLaTeX · 1P
+                        </span>
                       </div>
                       <p className="mt-0.5 truncate text-xs text-ink-500">{ex.sub}</p>
                     </div>
                   </button>
                 </motion.div>
-                )
-              })}
+              ))}
+            </div>
+
+            {/* Clico 风格首屏底部灵动主按钮 + 虚线外框与手绘弧线 */}
+            <div className="relative mt-12 flex items-center justify-center">
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 84 48"
+                fill="none"
+                className="pointer-events-none mr-3 hidden h-10 w-16 text-ink-400 sm:block"
+              >
+                <path
+                  d="M6 6C16 28 42 36 74 34"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                />
+                <path
+                  d="M66 28L75 34L67 41"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <button
+                type="button"
+                onClick={() => navigate('/create-new')}
+                className="group inline-flex items-center gap-2.5 rounded-2xl border border-dashed border-[#4454E8]/45 bg-[#4454E8] px-7 py-3.5 text-base font-medium text-white shadow-[0_14px_32px_-12px_rgba(68,84,232,0.55)] ring-4 ring-[#4454E8]/10 transition-all duration-200 hover:-translate-y-0.5 hover:bg-[#3544D6] hover:shadow-[0_18px_38px_-12px_rgba(68,84,232,0.65)] neo:rounded-none"
+              >
+                <span>{t('landing.tryNowCta')}</span>
+                <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
+              </button>
             </div>
           </div>
 
-          {/* 高清示例简历放大预览 Lightbox（矢量 DOM 渲染，任意缩放无模糊） */}
+          {/* 真实 XeLaTeX 高清实拍放大预览 Lightbox */}
           <AnimatePresence>
             {previewExample && (
               <motion.div
@@ -830,9 +906,11 @@ export default function LandingPage() {
                     </div>
                   </div>
                   <div className="flex-1 overflow-y-auto bg-paper-100/80 p-4 sm:p-6">
-                    <div className="mx-auto w-full max-w-[680px] overflow-hidden rounded-lg border border-hairline bg-white shadow-md">
-                      <LatexResumeSheet item={previewExample} locale={locale} compact={false} />
-                    </div>
+                    <img
+                      src={previewExample.src}
+                      alt={previewExample.title}
+                      className="mx-auto w-full max-w-[680px] rounded-lg border border-hairline bg-white shadow-md"
+                    />
                   </div>
                 </motion.div>
               </motion.div>
@@ -1011,9 +1089,9 @@ export default function LandingPage() {
                         transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
                         className="overflow-hidden"
                       >
-                        <p className="px-6 pb-5 text-[14.5px] leading-relaxed text-ink-500">
+                        <div className="px-6 pb-5 text-[14.5px] leading-relaxed text-ink-500">
                           {item.a}
-                        </p>
+                        </div>
                       </motion.div>
                     )}
                   </AnimatePresence>

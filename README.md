@@ -35,19 +35,19 @@
   <b>1. 后端开发实习生（校招示例）</b><br/>
   <sub>清华大学 · 字节跳动 & 腾讯实习 · TinyKV · <code>oceanbase/powercontext</code> PR</sub><br/><br/>
   <a href="docs/readme/latex-example-backend.png"><img src="docs/readme/latex-example-backend.png" alt="后端开发实习生 LaTeX 示例简历" /></a><br/>
-  <sub><a href="docs/readme/examples/backend-intern.json">示例 JSON</a> · <a href="https://cococv.cn">在线套用</a></sub>
+  <sub><a href="docs/readme/examples/backend-intern.json">示例 JSON</a> · <a href="docs/readme/latex-example-backend-en.png">English PNG</a> · <a href="docs/readme/examples/backend-intern-en.json">EN JSON</a></sub>
 </td>
 <td width="33.3%" align="center" valign="top">
   <b>2. AI Agent / 全栈工程师（示例）</b><br/>
   <sub>北京大学 · 阿里巴巴 & 小红书 · CocoCV · <code>powercontext</code> / <code>pi-web</code> PR</sub><br/><br/>
   <a href="docs/readme/latex-example-ai-agent.png"><img src="docs/readme/latex-example-ai-agent.png" alt="AI Agent 全栈工程师 LaTeX 示例简历" /></a><br/>
-  <sub><a href="docs/readme/examples/ai-agent-fullstack.json">示例 JSON</a> · <a href="https://cococv.cn">在线套用</a></sub>
+  <sub><a href="docs/readme/examples/ai-agent-fullstack.json">示例 JSON</a> · <a href="docs/readme/latex-example-ai-agent-en.png">English PNG</a> · <a href="docs/readme/examples/ai-agent-fullstack-en.json">EN JSON</a></sub>
 </td>
 <td width="33.3%" align="center" valign="top">
   <b>3. 前端 / 跨端开发实习生（示例）</b><br/>
   <sub>哈尔滨工业大学 · 美团 & 蚂蚁集团 · 协同白板 · <code>agy-context-dashboard</code> PR</sub><br/><br/>
   <a href="docs/readme/latex-example-frontend.png"><img src="docs/readme/latex-example-frontend.png" alt="前端开发实习生 LaTeX 示例简历" /></a><br/>
-  <sub><a href="docs/readme/examples/frontend-intern.json">示例 JSON</a> · <a href="https://cococv.cn">在线套用</a></sub>
+  <sub><a href="docs/readme/examples/frontend-intern.json">示例 JSON</a> · <a href="docs/readme/latex-example-frontend-en.png">English PNG</a> · <a href="docs/readme/examples/frontend-intern-en.json">EN JSON</a></sub>
 </td>
 </tr>
 </table>
