@@ -54,9 +54,9 @@ export const zh = {
   'nav.version': '版本 {v}',
 
   // ── 首页首屏 ──
-  'landing.title1': '说一句话，',
-  'landing.title2': '生成一份简历',
-  'landing.sub': '你讲经历，AI 整理成结构化内容，再用 LaTeX 排成 A4。27 套模板，导出免费不限次数。',
+  'landing.title1': '说一句经历，',
+  'landing.title2': '得一份简历',
+  'landing.sub': '不用先想好措辞。你把做过的事说出来，AI 整理成结构化内容，LaTeX 负责排版。',
   'landing.placeholder': '比如：我在字节做过一段后端实习，主要做小程序',
   'landing.start': '开始',
   'landing.chipFreshman': '我是应届生、帮我做一份简历',
@@ -80,23 +80,23 @@ export const zh = {
   'sheet.footerRight': 'LaTeX 排版',
 
   // ── 首页「改」 ──
-  'rewrite.title': '它会怎么改你的句子',
-  'rewrite.desc': '下面是三个改写示例。划掉的是原句，下面是改写后的版本，右边一行说明改了什么。',
+  'rewrite.title': '同一件事，两种写法',
+  'rewrite.desc': '划掉的是原句，下面是改写后的版本。',
   'rewrite.kind1': '补动作和数字',
   'rewrite.before1': '负责公司小程序的后端开发',
   'rewrite.after1': '主导小程序后端重构，接口响应从 800ms 降到 180ms，支撑日活 3 万',
-  'rewrite.note1': '原句只有职责。改写补上了具体动作和数字。',
+  'rewrite.note1': '只说了职责。改完多了动作和数字。',
   'rewrite.kind2': '补角色和规模',
   'rewrite.before2': '在校期间参加过学生会',
   'rewrite.after2': '组织 3 场院级活动，400+ 人次参与，协调 8 名志愿者',
-  'rewrite.note2': '原句只说参加。改写写清了承担的角色和规模。',
+  'rewrite.note2': '只说了参加。改完多了角色和规模。',
   'rewrite.kind3': '把技能放进事里',
   'rewrite.before3': '熟悉 Python、MySQL',
   'rewrite.after3': '用 Python + MySQL 搭建课程推荐系统，处理 2 万条选课记录',
-  'rewrite.note3': '原句只列技能。改写把技能放进了具体做过的事。',
+  'rewrite.note3': '只列了技能。改完把它放进具体做过的事里。',
 
   // ── 首页「出」 ──
-  'output.title': '排版用 LaTeX',
+  'output.title': '内容归你，排版归 LaTeX',
   'output.desc': '内容定下来之后，用 LaTeX 排成 A4，直接导出 PDF。',
   'output.engine.label': '排版引擎',
   'output.engine.value': 'LaTeX',
@@ -125,7 +125,7 @@ export const zh = {
   'faq.q4link': '服务条款',
 
   // ── 首页结尾与页脚 ──
-  'cta.title': '开始写简历',
+  'cta.title': '去写第一句',
   'cta.desc': '写一句你的经历，AI 接着往下问。',
   'cta.github': '开源于 GitHub',
   'footer.tagline': '公益 AI 简历制作',
@@ -241,9 +241,9 @@ export const en: Record<DictKey, string> = {
   'nav.version': 'v{v}',
 
   // ── Landing hero ──
-  'landing.title1': 'Say one sentence,',
-  'landing.title2': 'get a resume',
-  'landing.sub': 'You describe your experience. AI structures it, then LaTeX typesets it as an A4. 27 templates. Free export, no limit.',
+  'landing.title1': 'One line about your experience,',
+  'landing.title2': 'one resume out',
+  'landing.sub': 'You do not need the wording figured out. Describe what you did; AI structures it, LaTeX typesets it.',
   'landing.placeholder': 'e.g. I interned as a backend engineer at ByteDance, mostly on the mini program',
   'landing.start': 'Start',
   'landing.chipFreshman': 'I am a fresh graduate, build me a resume',
@@ -267,23 +267,23 @@ export const en: Record<DictKey, string> = {
   'sheet.footerRight': 'LaTeX typeset',
 
   // ── Rewrite ──
-  'rewrite.title': 'How it rewrites your sentences',
-  'rewrite.desc': 'Three examples. The struck line is the original; below it is the rewrite, with a note on what changed.',
+  'rewrite.title': 'Same thing, two ways to write it',
+  'rewrite.desc': 'The struck line is the original. Below it is the rewrite.',
   'rewrite.kind1': 'Add action and numbers',
   'rewrite.before1': 'Responsible for backend development of the company mini program',
   'rewrite.after1': 'Led the mini program backend rewrite, cutting API latency from 800ms to 180ms for 30k daily users',
-  'rewrite.note1': 'The original only states a duty. The rewrite adds the specific action and numbers.',
+  'rewrite.note1': 'Only a duty. The rewrite adds the action and the numbers.',
   'rewrite.kind2': 'Add role and scale',
   'rewrite.before2': 'Took part in the student union at school',
   'rewrite.after2': 'Organised 3 faculty-level events for 400+ attendees, coordinating 8 volunteers',
-  'rewrite.note2': 'The original only says you took part. The rewrite states your role and the scale.',
+  'rewrite.note2': 'Only says you took part. The rewrite adds your role and the scale.',
   'rewrite.kind3': 'Put skills into a thing',
   'rewrite.before3': 'Familiar with Python, MySQL',
   'rewrite.after3': 'Built a course recommendation system with Python + MySQL over 20k enrolment records',
-  'rewrite.note3': 'The original only lists skills. The rewrite puts them inside something you built.',
+  'rewrite.note3': 'Only lists skills. The rewrite puts them inside something you built.',
 
   // ── Output ──
-  'output.title': 'Typeset with LaTeX',
+  'output.title': 'Content is yours. Typesetting is LaTeX’s.',
   'output.desc': 'Once the content is settled, LaTeX typesets it as A4 and exports a PDF.',
   'output.engine.label': 'Typesetting',
   'output.engine.value': 'LaTeX',
@@ -312,8 +312,8 @@ export const en: Record<DictKey, string> = {
   'faq.q4link': 'Terms of Service',
 
   // ── CTA & footer ──
-  'cta.title': 'Start writing your resume',
-  'cta.desc': 'Write one line about your experience and the AI takes it from there.',
+  'cta.title': 'Write the first line',
+  'cta.desc': 'Describe one thing you did and the AI takes it from there.',
   'cta.github': 'Open source on GitHub',
   'footer.tagline': 'Free AI resume builder',
   'footer.terms': 'Terms',
