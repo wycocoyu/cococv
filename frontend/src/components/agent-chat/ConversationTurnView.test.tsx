@@ -17,6 +17,7 @@ describe("ConversationTurnView", () => {
   let root: Root;
 
   beforeEach(() => {
+    localStorage.setItem("app-language", "zh");
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);

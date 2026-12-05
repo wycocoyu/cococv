@@ -33,6 +33,17 @@ import Privacy from '@/pages/Legal/Privacy'
 import Changelog from '@/pages/Changelog'
 import TemplatesPage from '@/pages/Templates'
 import { SkinPickerModal } from '@/pages/Workspace/v2/components/SkinPickerModal'
+import { HeaderActions } from '@/pages/Workspace/v2/components/HeaderActions'
+import { PreviewPanel } from '@/pages/Workspace/v2/PreviewPanel'
+import ChatEmptyState from '@/components/agent-chat/ChatEmptyState'
+import Composer from '@/components/agent-chat/Composer'
+import ByokConfigModal from '@/components/agent-chat/ByokConfigModal'
+import BasicPanel from '@/pages/Workspace/v2/EditPanel/BasicPanel'
+import { SmartOnePage } from '@/pages/Workspace/v2/SidePanel/SmartOnePage'
+import { TemplateTab, FormatTab } from '@/pages/Workspace/v2/SidePanel/SettingsDrawer'
+import { ResumeDiffCard } from '@/components/agent-chat/ResumeDiffCard'
+import ResumeSuggestionsCard from '@/components/agent-chat/ResumeSuggestionsCard'
+import DiagnosisToolCards from '@/components/agent-chat/DiagnosisToolCards'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
 
@@ -178,5 +189,161 @@ describe('Pages i18n, anti-hype copy & skin support', () => {
 
     setStoredSkin('ink')
     expect(document.documentElement.getAttribute('data-skin')).toBe('ink')
+  })
+
+  it('renders Workspace v2 HeaderActions/PreviewPanel and AgentChat components in English', async () => {
+    localStorage.setItem('app-language', 'en')
+    await act(async () => {
+      root.render(
+        <LocaleProvider>
+          <div>
+            <PreviewPanel
+              resumeData={{ templateType: 'latex' } as any}
+              pdfBlob={null}
+              loading={false}
+              progress=""
+              onRender={vi.fn()}
+              onDownload={vi.fn()}
+              toolbarActions={
+                <HeaderActions
+                  saveStatus="saved"
+                  onGlobalAIImport={vi.fn()}
+                  onExportJSON={vi.fn()}
+                  onImportJSON={vi.fn()}
+                  resumeData={{ templateType: 'latex' }}
+                  onDownloadPDF={vi.fn()}
+                />
+              }
+            />
+            <ChatEmptyState
+              onCreateResume={vi.fn()}
+              onImportResume={vi.fn()}
+              onSelectExisting={vi.fn()}
+              composerSlot={
+                <Composer
+                  input=""
+                  isProcessing={false}
+                  isUploadingFile={false}
+                  isResumePreviewActive={false}
+                  pendingAttachments={[]}
+                  fileInputRef={{ current: null }}
+                  onSubmit={vi.fn()}
+                  onInputChange={vi.fn()}
+                  onKeyDown={vi.fn()}
+                  onFileChange={vi.fn()}
+                  onPasteFiles={vi.fn()}
+                  onRemoveAttachment={vi.fn()}
+                  onClickUpload={vi.fn()}
+                  onShowResumeSelector={vi.fn()}
+                />
+              }
+            />
+            <ByokConfigModal open={true} onClose={vi.fn()} />
+          </div>
+        </LocaleProvider>,
+      )
+    })
+
+    expect(container.textContent).toContain('Render PDF')
+    expect(container.textContent).toContain('Saved')
+    expect(container.textContent).toContain('Skin')
+    expect(container.textContent).toContain('Import')
+    expect(container.textContent).toContain('Export')
+    expect(container.textContent).toContain('No PDF preview yet')
+    expect(container.textContent).toContain('What can I help you with?')
+    expect(container.textContent).toContain('Build via chat')
+    expect(container.textContent).toContain('Resume')
+    expect(document.body.textContent).toContain('Bring Your Own API Key')
+  })
+
+  it('renders BasicPanel, SettingsDrawer tabs, SmartOnePage and agent cards in English', async () => {
+    localStorage.setItem('app-language', 'en')
+    await act(async () => {
+      root.render(
+        <LocaleProvider>
+          <div>
+            <BasicPanel basic={{ name: '', title: '', email: '', phone: '', location: '' } as any} onUpdate={vi.fn()} />
+            <SmartOnePage globalSettings={{}} updateGlobalSettings={vi.fn()} pdfBlob={null} loading={false} />
+            <TemplateTab templateType="latex" globalSettings={{}} onSelectTemplate={vi.fn()} />
+            <FormatTab templateType="latex" globalSettings={{}} updateGlobalSettings={vi.fn()} />
+            <ResumeDiffCard
+              patch={{
+                patch_id: 'p1',
+                message_id: 'm1',
+                paths: ['basic.title'],
+                before: { 'basic.title': 'Dev' },
+                after: { 'basic.title': 'Backend Engineer' },
+                summary: 'Clarify role',
+                operation: 'set',
+                status: 'pending',
+              }}
+            />
+            <ResumeSuggestionsCard
+              suggestions={[
+                {
+                  suggestion_id: 's1',
+                  assessment_id: 'a1',
+                  section: 'experience',
+                  severity: 'warning',
+                  title: 'Add latency metric',
+                  original: 'Built API',
+                  recommendation: 'Include p99 latency drop',
+                  evidence: 'No metrics',
+                  requires_facts: [],
+                  status: 'proposed',
+                },
+              ]}
+              onApply={vi.fn()}
+              onApplyOne={vi.fn()}
+            />
+            <DiagnosisToolCards
+              items={[
+                {
+                  type: 'resume_diagnosis',
+                  status: 'success',
+                  tool: 'cv_analyzer_agent',
+                  summary: {
+                    overall_score: 80,
+                    screening_score: 75,
+                    content_score: 78,
+                    quality_score: 80,
+                    interview_score: 82,
+                    competitiveness_score: 80,
+                    matching_score: 79,
+                  },
+                  details: {
+                    overall_evaluation: 'Strong stack.',
+                    strengths: ['Clear ownership'],
+                    issues: { must_fix: [], should_fix: [], optional: [] },
+                    dimensions: {
+                      content: { score: 78, description: 'Solid', action_label: 'View fixes', action_message: 'view' },
+                      interview: { score: 82, description: 'Ready', action_label: 'Prep', action_message: 'prep' },
+                      matching: { score: 79, description: 'Good', action_label: 'Match', action_message: 'match' },
+                    },
+                    analysis_steps: [],
+                    actions: [],
+                    top_actions: [],
+                    next_steps: [],
+                    suggestions: [],
+                  },
+                } as any,
+              ]}
+            />
+          </div>
+        </LocaleProvider>,
+      )
+    })
+
+    expect(container.textContent).toContain('Target Role')
+    expect(container.textContent).toContain('Photo (optional)')
+    expect(container.textContent).toContain('Smart One-Page')
+    expect(container.textContent).toContain('Typeset · LaTeX')
+    expect(container.textContent).toContain('Page Margin')
+    expect(container.textContent).toContain('Before')
+    expect(container.textContent).toContain('Apply')
+    expect(container.textContent).toContain('Resume Suggestions')
+    expect(container.textContent).toContain('Apply this item')
+    expect(container.textContent).toContain('Resume Diagnosis Report')
+    expect(container.textContent).toContain('Dimension Scores')
   })
 })

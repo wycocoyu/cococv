@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { EyeOff, Minus, Plus, RefreshCw, X, Download, Save, Check, Loader2 } from "lucide-react";
 import { PDFViewerSelector } from "@/components/PDFEditor";
 import CustomScrollbar from "@/components/common/CustomScrollbar";
+import { useLocale } from "@/contexts/LocaleContext";
 
 interface AgentPdfPreviewPanelProps {
   resumeName?: string;
@@ -40,6 +41,7 @@ export default function AgentPdfPreviewPanel({
   concealed = false,
   onToggleConceal,
 }: AgentPdfPreviewPanelProps) {
+  const { t } = useLocale();
   const containerRef = useRef<HTMLDivElement>(null);
   const [autoScale, setAutoScale] = useState(1);
   const [userScale, setUserScale] = useState<number | null>(null);
@@ -144,7 +146,7 @@ export default function AgentPdfPreviewPanel({
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <h2 className="text-sm font-semibold text-chat-ink dark:text-slate-100">
-              简历 PDF 预览
+              {t("chat.preview.title")}
             </h2>
             {resumeName && (
               <p className="mt-0.5 truncate text-xs text-chat-ink-muted">{resumeName}</p>
@@ -156,7 +158,7 @@ export default function AgentPdfPreviewPanel({
                 type="button"
                 onClick={handleSave}
                 disabled={saveState === "saving"}
-                title="保存简历"
+                title={t("chat.preview.saveTitle")}
                 className={`inline-flex items-center gap-1.5 rounded-none fresh:rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed ${
                   saveState === "saved"
                     ? "text-emerald-600 dark:text-emerald-400"
@@ -173,31 +175,31 @@ export default function AgentPdfPreviewPanel({
                   <Save className="size-3.5" strokeWidth={2.25} />
                 )}
                 {saveState === "saving"
-                  ? "保存中"
+                  ? t("chat.preview.saving")
                   : saveState === "saved"
-                    ? "已保存"
+                    ? t("chat.preview.saved")
                     : saveState === "error"
-                      ? "保存失败"
-                      : "保存"}
+                      ? t("chat.preview.saveError")
+                      : t("chat.preview.save")}
               </button>
             )}
             <button
               type="button"
               onClick={handleDownload}
               disabled={!pdfBlob}
-              title="下载 PDF"
+              title={t("chat.preview.downloadTitle")}
               className="inline-flex items-center gap-1.5 rounded-none fresh:rounded-lg border border-black fresh:border-slate-200 bg-emerald-600 px-2.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"
             >
               <Download className="size-3.5" strokeWidth={2.25} />
-              下载
+              {t("chat.preview.download")}
             </button>
             <span className="mx-0.5 h-4 w-px bg-black/80 dark:bg-slate-700" aria-hidden />
             {onToggleConceal && (
               <button
                 type="button"
                 onClick={onToggleConceal}
-                title="收起预览"
-                aria-label="收起预览"
+                title={t("chat.preview.conceal")}
+                aria-label={t("chat.preview.conceal")}
                 className="inline-flex size-8 items-center justify-center rounded-none fresh:rounded-lg text-chat-ink-muted transition-colors hover:bg-chat-canvas hover:text-chat-ink dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
               >
                 <EyeOff className="size-3.5" strokeWidth={2.25} />
@@ -207,7 +209,7 @@ export default function AgentPdfPreviewPanel({
               type="button"
               onClick={onRerender}
               disabled={loading}
-              title={loading ? "正在渲染" : "刷新预览"}
+              title={loading ? t("chat.preview.rendering") : t("chat.preview.rerender")}
               className="inline-flex size-8 items-center justify-center rounded-none fresh:rounded-lg text-chat-ink-muted transition-colors hover:bg-chat-canvas hover:text-chat-ink disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             >
               <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} strokeWidth={2.25} />
@@ -215,7 +217,7 @@ export default function AgentPdfPreviewPanel({
             <button
               type="button"
               onClick={onClose}
-              title="关闭预览"
+              title={t("chat.preview.close")}
               className="inline-flex size-8 items-center justify-center rounded-none fresh:rounded-lg text-chat-ink-muted transition-colors hover:bg-chat-canvas hover:text-chat-ink dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             >
               <X className="size-4" strokeWidth={2.25} />
@@ -229,7 +231,7 @@ export default function AgentPdfPreviewPanel({
           <div className="flex h-full min-h-[320px] items-center justify-center">
             <div className="text-center">
               <div className="mx-auto mb-3 size-8 animate-spin rounded-full border-2 border-blue-500 border-t-transparent" />
-              <p className="text-sm text-chat-ink-muted">{progress || "正在渲染简历 PDF..."}</p>
+              <p className="text-sm text-chat-ink-muted">{progress || t("chat.preview.renderingMsg")}</p>
             </div>
           </div>
         )}
@@ -243,7 +245,7 @@ export default function AgentPdfPreviewPanel({
                 onClick={onRerender}
                 className="mt-4 inline-flex items-center gap-1.5 rounded-none fresh:rounded-lg border border-black fresh:border-slate-200 bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-600 transition-colors hover:bg-blue-100 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-400 dark:hover:bg-blue-900/40"
               >
-                <RefreshCw className="size-3.5" /> 点击重试
+                <RefreshCw className="size-3.5" /> {t("chat.preview.retry")}
               </button>
             </div>
           </div>
@@ -266,7 +268,7 @@ export default function AgentPdfPreviewPanel({
               onClick={handleZoomOut}
               disabled={effectiveScale <= MIN_SCALE}
               className="inline-flex size-8 items-center justify-center rounded-none fresh:rounded-lg text-slate-600 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-300 dark:hover:bg-slate-800"
-              title="缩小"
+              title={t("ws.preview.zoomOut")}
             >
               <Minus className="size-4" />
             </button>
@@ -282,7 +284,7 @@ export default function AgentPdfPreviewPanel({
                   if (e.key === "Enter") e.currentTarget.blur();
                 }}
                 className="w-10 bg-transparent text-center outline-none focus:rounded focus:ring-1 focus:ring-blue-500"
-                title="输入缩放比例（50–250）"
+                title={t("ws.preview.zoomInputTitle")}
               />
               <span>%</span>
             </div>
@@ -292,7 +294,7 @@ export default function AgentPdfPreviewPanel({
               onClick={handleZoomIn}
               disabled={effectiveScale >= MAX_SCALE}
               className="inline-flex size-8 items-center justify-center rounded-none fresh:rounded-lg text-slate-600 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-300 dark:hover:bg-slate-800"
-              title="放大"
+              title={t("ws.preview.zoomIn")}
             >
               <Plus className="size-4" />
             </button>
@@ -305,7 +307,7 @@ export default function AgentPdfPreviewPanel({
                   onClick={handleFitWidth}
                   className="rounded-none fresh:rounded-lg px-2 py-1 text-xs font-medium text-blue-600 transition-colors hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-slate-800"
                 >
-                  适应宽度
+                  {t("ws.preview.fitWidth")}
                 </button>
               </>
             )}

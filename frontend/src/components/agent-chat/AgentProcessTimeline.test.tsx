@@ -43,6 +43,7 @@ describe("agent thought temporal presentation", () => {
   let root: Root;
 
   beforeEach(() => {
+    localStorage.setItem("app-language", "zh");
     vi.useFakeTimers();
     mockReducedMotion(false);
     Object.defineProperty(document, "hidden", {

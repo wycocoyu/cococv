@@ -29,6 +29,7 @@ describe("AgentPdfPreviewPanel · 视觉隐藏但保持渲染", () => {
   let root: Root;
 
   beforeEach(() => {
+    localStorage.setItem("app-language", "zh");
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);

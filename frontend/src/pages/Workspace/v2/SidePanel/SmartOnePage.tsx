@@ -6,6 +6,7 @@ import { useState, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Wand2, CheckCircle, AlertCircle, Loader2 } from 'lucide-react'
 import { cn } from '../../../../lib/utils'
+import { useLocale } from '@/contexts/LocaleContext'
 import type { GlobalSettings } from '../types'
 
 // 排版配置预设（从最宽松到最紧凑）
@@ -71,6 +72,7 @@ export function SmartOnePage({
   loading,
   onRenderComplete,
 }: SmartOnePageProps) {
+  const { t } = useLocale()
   const [status, setStatus] = useState<OptimizeStatus>('idle')
   const [message, setMessage] = useState('')
   const [currentLevel, setCurrentLevel] = useState(() => findCurrentLevel(globalSettings))
@@ -91,12 +93,12 @@ export function SmartOnePage({
   // 智能优化：逐步调整到更紧凑的设置
   const handleSmartOptimize = useCallback(async () => {
     setStatus('analyzing')
-    setMessage('正在分析简历内容...')
+    setMessage(t('ws.onePage.analyzing'))
 
     // 检查当前是否有 PDF
     if (!pdfBlob) {
       setStatus('failed')
-      setMessage('请先渲染 PDF')
+      setMessage(t('ws.onePage.needPdf'))
       setTimeout(() => setStatus('idle'), 2000)
       return
     }
@@ -110,58 +112,58 @@ export function SmartOnePage({
 
       if (numPages === 1) {
         setStatus('success')
-        setMessage('已经是一页了！')
+        setMessage(t('ws.onePage.alreadyOne'))
         setTimeout(() => setStatus('idle'), 2000)
         return
       }
 
       // 需要优化
       setStatus('optimizing')
-      setMessage(`当前 ${numPages} 页，正在优化...`)
+      setMessage(t('ws.onePage.optimizingPages', { n: numPages }))
 
       // 找到下一个更紧凑的级别
       const nextLevel = currentLevel + 1
       if (nextLevel >= LAYOUT_PRESETS.length) {
         setStatus('failed')
-        setMessage('已经是最紧凑的设置了，内容仍超过一页')
+        setMessage(t('ws.onePage.maxCompact'))
         setTimeout(() => setStatus('idle'), 3000)
         return
       }
 
       // 应用更紧凑的设置
       applyPreset(nextLevel)
-      setMessage(`已切换到「${LAYOUT_PRESETS[nextLevel].label}」模式，等待重新渲染...`)
+      setMessage(t('ws.onePage.switched', { label: LAYOUT_PRESETS[nextLevel].label }))
 
       // 等待一会儿让渲染完成
       setTimeout(() => {
         setStatus('success')
-        setMessage('设置已优化，请查看效果')
+        setMessage(t('ws.onePage.done'))
         setTimeout(() => setStatus('idle'), 2000)
       }, 1500)
 
     } catch (error) {
       console.error('Smart optimize error:', error)
       setStatus('failed')
-      setMessage('分析失败，请重试')
+      setMessage(t('ws.onePage.fail'))
       setTimeout(() => setStatus('idle'), 2000)
     }
-  }, [pdfBlob, currentLevel, applyPreset])
+  }, [pdfBlob, currentLevel, applyPreset, t])
 
   // 一键应用最紧凑设置
   const handleApplyCompact = useCallback(() => {
     applyPreset(LAYOUT_PRESETS.length - 1)
     setStatus('success')
-    setMessage('已应用最紧凑设置')
+    setMessage(t('ws.onePage.appliedCompact'))
     setTimeout(() => setStatus('idle'), 2000)
-  }, [applyPreset])
+  }, [applyPreset, t])
 
   // 重置为标准设置
   const handleReset = useCallback(() => {
     applyPreset(1) // Level 1: 标准
     setStatus('success')
-    setMessage('已重置为标准设置')
+    setMessage(t('ws.onePage.resetDone'))
     setTimeout(() => setStatus('idle'), 2000)
-  }, [applyPreset])
+  }, [applyPreset, t])
 
   const isProcessing = status === 'analyzing' || status === 'optimizing'
 
@@ -186,7 +188,7 @@ export function SmartOnePage({
         ) : (
           <Wand2 className="w-4 h-4" />
         )}
-        {isProcessing ? '优化中...' : '智能一页'}
+        {isProcessing ? t('ws.onePage.optimizing') : t('ws.onePage.btn')}
       </motion.button>
 
       {/* 快捷操作按钮 */}
@@ -201,7 +203,7 @@ export function SmartOnePage({
             'disabled:opacity-50 disabled:cursor-not-allowed'
           )}
         >
-          最紧凑
+          {t('ws.onePage.tightest')}
         </button>
         <button
           onClick={handleReset}
@@ -213,13 +215,13 @@ export function SmartOnePage({
             'disabled:opacity-50 disabled:cursor-not-allowed'
           )}
         >
-          重置
+          {t('ws.onePage.reset')}
         </button>
       </div>
 
       {/* 当前级别指示 */}
       <div className="flex items-center justify-between px-1">
-        <span className="text-xs text-slate-400 dark:text-slate-500">紧凑度</span>
+        <span className="text-xs text-slate-400 dark:text-slate-500">{t('ws.onePage.density')}</span>
         <div className="flex gap-1">
           {LAYOUT_PRESETS.map((_, index) => (
             <button
@@ -265,7 +267,7 @@ export function SmartOnePage({
 
       {/* 提示 */}
       <p className="text-xs text-slate-400 dark:text-slate-500">
-        点击「智能一页」自动调整排版，或手动点击圆点选择紧凑度
+        {t('ws.onePage.tip')}
       </p>
     </div>
   )

@@ -5,6 +5,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Upload, Sparkles, Palette } from 'lucide-react'
 import { cn } from '../../../../lib/utils'
+import { useLocale } from '@/contexts/LocaleContext'
 import { ExportButton } from './ExportButton'
 import { SaveStatusIndicator } from './SaveStatusIndicator'
 import SkinPickerModal from './SkinPickerModal'
@@ -33,6 +34,7 @@ export function HeaderActions({
   pdfBlob,
   onDownloadPDF,
 }: HeaderActionsProps) {
+  const { t } = useLocale()
   const [importMenuOpen, setImportMenuOpen] = useState(false)
   const importMenuRef = useRef<HTMLDivElement>(null)
   const [skinPickerOpen, setSkinPickerOpen] = useState(false)
@@ -57,8 +59,8 @@ export function HeaderActions({
       {/* 界面皮肤:点击弹出选择框 */}
       <button
         onClick={() => setSkinPickerOpen(true)}
-        title="切换界面皮肤"
-        aria-label="界面皮肤"
+        title={t('ws.skinTitle')}
+        aria-label={t('ws.skinBtn')}
         className={cn(
           'flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-hairline bg-paper-50 px-2.5 py-2',
           'text-sm font-semibold text-ink-700 transition-all duration-150',
@@ -68,7 +70,7 @@ export function HeaderActions({
         )}
       >
         <Palette className="h-4 w-4 text-brand neo:text-blue-500" />
-        界面皮肤
+        {t('ws.skinBtn')}
       </button>
 
       <SkinPickerModal
@@ -91,7 +93,7 @@ export function HeaderActions({
             )}
           >
             <Upload className="h-4 w-4 text-brand neo:text-blue-500" />
-            导入
+            {t('ws.importBtn')}
           </button>
 
           {importMenuOpen && (
@@ -104,7 +106,7 @@ export function HeaderActions({
                 className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm font-medium text-ink-700 transition-colors hover:bg-paper-100 neo:text-slate-700 neo:hover:bg-[#F1F2F5] dark:text-slate-200 dark:hover:bg-slate-700/50"
               >
                 <Sparkles className="h-4 w-4 text-ink-500 neo:text-slate-900 dark:text-slate-100" />
-                AI 智能上传
+                {t('ws.aiImport')}
               </button>
               {onImportJSON && (
                 <button
@@ -115,7 +117,7 @@ export function HeaderActions({
                   className="flex w-full items-center gap-2 border-t border-hairline px-4 py-3 text-left text-sm font-medium text-ink-700 transition-colors hover:bg-paper-100 neo:border-black neo:text-slate-700 neo:hover:bg-[#F1F2F5] dark:border-slate-700/50 dark:text-slate-200 dark:hover:bg-slate-700/50"
                 >
                   <Upload className="h-4 w-4 text-brand neo:text-blue-500" />
-                  JSON 导入
+                  {t('ws.jsonImport')}
                 </button>
               )}
             </div>
