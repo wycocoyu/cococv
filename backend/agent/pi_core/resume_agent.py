@@ -87,8 +87,15 @@ class ResumeAgentRuntime:
                 ResumeDomainRuntime, extra_kwargs=extra_kwargs
             )
             native_memory = self.__dict__.get("_native_memory")
-            if native_memory is not None and getattr(native_memory, "messages", None):
+            if native_memory is not None:
                 domain.memory = native_memory
+            native_shared_state = self.__dict__.get("_native_shared_state")
+            if native_shared_state is not None:
+                domain._shared_state = native_shared_state
+            else:
+                object.__setattr__(
+                    self, "_native_shared_state", getattr(domain, "_shared_state", None)
+                )
             if native_llm is not None:
                 domain.llm = native_llm
                 if hasattr(domain, "_inject_tool_context") and hasattr(
@@ -297,8 +304,9 @@ class ResumeAgentRuntime:
         object.__setattr__(self, "_turn_policy", self._coordinator.policy)
 
     async def prepare_model_request(self, messages: list[Any]) -> list[Any]:
-        """Apply provider safety defaults before a model request."""
+        """Refresh resume context and apply provider safety defaults."""
 
+        await self._coordinator.refresh_resume_context()
         llm = self.llm
         if getattr(llm, "_is_byok", False):
             return messages

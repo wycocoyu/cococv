@@ -105,6 +105,8 @@ class PiCoreAgentStream:
     async def execute(self, user_message: str) -> AsyncIterator[StreamEvent]:
         start_len = len(self.agent.memory.messages)
         metrics = metrics_registry.start_run(self._session_id)
+        messages: list[AgentMessage] | None = None
+        messages_synced = False
         try:
             await self._state_machine.transition_to(
                 AgentState.STARTING,
@@ -214,6 +216,7 @@ class PiCoreAgentStream:
                 for extra in self._structured_events(internal):
                     yield extra
 
+            messages_synced = True
             self._sync_memory(messages, core_base_len)
             self._persist_new_messages(start_len)
             set_state = getattr(self.agent, "set_lifecycle_state", None)
@@ -258,6 +261,12 @@ class PiCoreAgentStream:
                 error_type=type(exc).__name__,
                 session_id=self._session_id,
             )
+        finally:
+            if messages is not None and not messages_synced:
+                messages_synced = True
+                self._sync_memory(messages, core_base_len)
+                self.agent.memory.cleanup_incomplete_sequences()
+                self._persist_new_messages(start_len)
 
     def _structured_events(self, event: AgentEvent):
         if event.kind != "tool_execution_end":

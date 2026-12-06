@@ -75,7 +75,7 @@ def test_prompt_output_matches_golden(case, golden):
         # 统一把不同机器上的仓库 docs 绝对路径归一
         import re
         _norm = lambda s: re.sub(
-            r"[^\s]*(?:ResumeAgent|Resume-Agent)[^\s/\\]*[\\/]+docs",
+            r"[^\s]*(?:ResumeAgent|Resume-Agent)[^\s]*[\\/]+docs",
             "<WORKSPACE_ROOT>",
             s,
         )

@@ -171,21 +171,6 @@ async def run_agent_loop(
                         assert partial is not None
                         result = partial
 
-                for progress in result.progress_updates:
-                    yield AgentEvent(
-                        "tool_execution_update",
-                        {
-                            "tool_call_id": call.id,
-                            "tool": call.name,
-                            "text": str(progress.get("summary") or progress.get("content") or ""),
-                            "stage_id": progress.get("stage_id") or "progress",
-                            "current": progress.get("current"),
-                            "total": progress.get("total"),
-                            "label": progress.get("label"),
-                            "stages": progress.get("stages") or [],
-                        },
-                    )
-
             if hooks.after_tool_call:
                 after = await _resolve(hooks.after_tool_call(call, result, messages))
                 if after.structured_content:
@@ -198,6 +183,30 @@ async def run_agent_loop(
                     )
                 should_terminate = after.terminate
 
+            messages.append(
+                AgentMessage(
+                    role="tool",
+                    content=result.error or result.output,
+                    tool_call_id=call.id,
+                    name=call.name,
+                    structured_content=result.structured_content,
+                    supersede_key=result.supersede_key,
+                )
+            )
+            for progress in result.progress_updates:
+                yield AgentEvent(
+                    "tool_execution_update",
+                    {
+                        "tool_call_id": call.id,
+                        "tool": call.name,
+                        "text": str(progress.get("summary") or progress.get("content") or ""),
+                        "stage_id": progress.get("stage_id") or "progress",
+                        "current": progress.get("current"),
+                        "total": progress.get("total"),
+                        "label": progress.get("label"),
+                        "stages": progress.get("stages") or [],
+                    },
+                )
             if blocked:
                 yield AgentEvent(
                     "tool_execution_end",
@@ -221,16 +230,6 @@ async def run_agent_loop(
                     },
                 )
 
-            messages.append(
-                AgentMessage(
-                    role="tool",
-                    content=result.error or result.output,
-                    tool_call_id=call.id,
-                    name=call.name,
-                    structured_content=result.structured_content,
-                    supersede_key=result.supersede_key,
-                )
-            )
             if decision.terminate or should_terminate:
                 break
 
