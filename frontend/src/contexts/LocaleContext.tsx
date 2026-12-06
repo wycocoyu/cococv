@@ -21,7 +21,7 @@ import {
   setLocale as persistLocale,
   type Locale,
 } from '@/lib/i18n'
-import { getApiBaseUrl } from '@/lib/runtimeEnv'
+import { getDirectApiBaseUrl } from '@/lib/runtimeEnv'
 import { DICTS, type DictKey } from '@/i18n/dict'
 
 interface LocaleContextValue {
@@ -55,9 +55,10 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
   }, [])
 
   // 未手动选择语言时，按访问者 IP 自动判定中英文（中国大陆/港澳台 zh，海外 en）
+  // 必须使用 getDirectApiBaseUrl() 走同源 Nginx 直连，避免绕行 BetterAuth 代理丢失访客真实 IP
   useEffect(() => {
     if (getStoredLocale() !== null || getCachedIpLocale() !== null) return
-    void detectIpLocale(getApiBaseUrl())
+    void detectIpLocale(getDirectApiBaseUrl())
   }, [])
 
   const setLocale = useCallback((next: Locale) => {
