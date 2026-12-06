@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import inspect
 from collections.abc import AsyncIterable, AsyncIterator, Awaitable, Callable, Iterable
+from contextlib import aclosing, nullcontext
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -59,17 +60,39 @@ async def _read_model_stream(stream: AsyncIterable[AssistantChunk]) -> AsyncIter
     yield AgentEvent("_model_turn", {"turn": turn})
 
 
-async def _consume_tool_result(value: Any) -> AsyncIterator[tuple[str, ToolResult | None]]:
+def _tool_progress_event(call: ToolCall, progress: str | dict[str, Any]) -> AgentEvent:
+    if isinstance(progress, str):
+        data = {"text": progress}
+    else:
+        data = {
+            "text": str(progress.get("summary") or progress.get("content") or ""),
+            "stage_id": progress.get("stage_id") or "progress",
+            "current": progress.get("current"),
+            "total": progress.get("total"),
+            "label": progress.get("label"),
+            "stages": progress.get("stages") or [],
+        }
+    return AgentEvent(
+        "tool_execution_update",
+        {"tool_call_id": call.id, "tool": call.name, **data},
+    )
+
+
+async def _consume_tool_result(
+    value: Any,
+) -> AsyncIterator[tuple[str, ToolResult | str | dict[str, Any]]]:
     """Support a single result or a streamed tool result without queues."""
 
     if hasattr(value, "__aiter__"):
-        async for item in value:
-            if isinstance(item, ToolResult):
-                yield "done", item
-            elif isinstance(item, str):
-                yield "update", ToolResult(output=item)
-            else:
-                raise TypeError("Tool stream items must be ToolResult or str")
+        iterator = aiter(value)
+        async with aclosing(iterator) if hasattr(iterator, "aclose") else nullcontext(iterator):
+            async for item in iterator:
+                if isinstance(item, ToolResult):
+                    yield "done", item
+                elif isinstance(item, (str, dict)):
+                    yield "update", item
+                else:
+                    raise TypeError("Tool stream items must be ToolResult, str or dict")
         return
     result = await _resolve(value)
     if not isinstance(result, ToolResult):
@@ -160,16 +183,15 @@ async def run_agent_loop(
                     {"tool_call_id": call.id, "tool": call.name, "arguments": call.arguments},
                 )
                 result = ToolResult()
-                async for phase, partial in _consume_tool_result(execute_tool_call(call, messages)):
-                    if phase == "update":
-                        assert partial is not None
-                        yield AgentEvent(
-                            "tool_execution_update",
-                            {"tool_call_id": call.id, "tool": call.name, "text": partial.output},
-                        )
-                    else:
-                        assert partial is not None
-                        result = partial
+                tool_results = _consume_tool_result(execute_tool_call(call, messages))
+                async with aclosing(tool_results):
+                    async for phase, partial in tool_results:
+                        if phase == "update":
+                            assert isinstance(partial, (str, dict))
+                            yield _tool_progress_event(call, partial)
+                        else:
+                            assert isinstance(partial, ToolResult)
+                            result = partial
 
             if hooks.after_tool_call:
                 after = await _resolve(hooks.after_tool_call(call, result, messages))
@@ -194,19 +216,7 @@ async def run_agent_loop(
                 )
             )
             for progress in result.progress_updates:
-                yield AgentEvent(
-                    "tool_execution_update",
-                    {
-                        "tool_call_id": call.id,
-                        "tool": call.name,
-                        "text": str(progress.get("summary") or progress.get("content") or ""),
-                        "stage_id": progress.get("stage_id") or "progress",
-                        "current": progress.get("current"),
-                        "total": progress.get("total"),
-                        "label": progress.get("label"),
-                        "stages": progress.get("stages") or [],
-                    },
-                )
+                yield _tool_progress_event(call, progress)
             if blocked:
                 yield AgentEvent(
                     "tool_execution_end",

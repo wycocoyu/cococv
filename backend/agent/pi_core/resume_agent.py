@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import inspect
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from typing import Any, Optional
 
 from backend.agent.agent.shared_state import AgentSharedState
@@ -299,10 +299,12 @@ class ResumeAgentRuntime:
         domain = self._get_domain()
         return str(getattr(domain, "name", "ResumeAgent") or "ResumeAgent")
 
-    async def prepare_turn(self, user_input: str) -> None:
+    async def prepare_turn(
+        self, user_input: str, action: Optional[dict[str, Any]] = None
+    ) -> None:
         """Prepare one turn through the runtime-owned coordinator."""
 
-        await self._coordinator.prepare(user_input)
+        await self._coordinator.prepare(user_input, action=action)
         object.__setattr__(self, "_turn_policy", self._coordinator.policy)
 
     async def prepare_model_request(self, messages: list[Any]) -> list[Any]:
@@ -436,27 +438,34 @@ class ResumeAgentRuntime:
             ),
         )
 
-    async def execute_tool(self, call: Any) -> RuntimeToolResult:
+    async def execute_tool(
+        self,
+        call: Any,
+        *,
+        progress_sink: Callable[[dict[str, Any]], None] | None = None,
+    ) -> RuntimeToolResult:
         """Execute one core tool call through an explicit runtime contract."""
 
         domain = self._get_domain()
         progress_events: list[dict[str, Any]] = []
 
         def capture_progress(update: Any) -> None:
-            progress_events.append(
-                {
-                    "stage_id": getattr(update, "node_id", "") or "progress",
-                    "summary": str(
-                        getattr(update, "content", "")
-                        or getattr(update, "summary", "")
-                        or ""
-                    ),
-                    "current": getattr(update, "current", None),
-                    "total": getattr(update, "total", None),
-                    "label": getattr(update, "label", None),
-                    "stages": list(getattr(update, "stages", ()) or ()),
-                }
-            )
+            progress = {
+                "stage_id": getattr(update, "node_id", "") or "progress",
+                "summary": str(
+                    getattr(update, "content", "")
+                    or getattr(update, "summary", "")
+                    or ""
+                ),
+                "current": getattr(update, "current", None),
+                "total": getattr(update, "total", None),
+                "label": getattr(update, "label", None),
+                "stages": list(getattr(update, "stages", ()) or ()),
+            }
+            if progress_sink is None:
+                progress_events.append(progress)
+            else:
+                progress_sink(progress)
 
         if getattr(domain, "native_pi_core_tools", False):
             output = await execute_resume_tool_native(

@@ -6,8 +6,9 @@ rules, keeping the SSE layer independent from domain implementation details.
 
 from __future__ import annotations
 
+import asyncio
 import json
-from collections.abc import AsyncIterator, Iterable
+from collections.abc import AsyncIterator, Callable, Iterable
 from typing import Any
 
 from backend.agent.schema import Message, Role, ToolCall as LegacyToolCall
@@ -252,10 +253,15 @@ async def execute_resume_tool(
     agent: Any,
     call: ToolCall,
     _messages: list[AgentMessage],
+    *,
+    progress_sink: Callable[[dict[str, Any]], None] | None = None,
 ) -> ToolResult:
     """Execute one core tool call through the runtime boundary."""
 
-    execution = await agent.execute_tool(call)
+    if progress_sink is None:
+        execution = await agent.execute_tool(call)
+    else:
+        execution = await agent.execute_tool(call, progress_sink=progress_sink)
     if isinstance(execution, RuntimeToolResult):
         output = execution.output
         structured = execution.structured_content
@@ -277,6 +283,31 @@ async def execute_resume_tool(
         supersede_key=_supersede_key(call.name, call.arguments, text, error),
         progress_updates=tuple(progress_updates),
     )
+
+
+async def stream_resume_tool(
+    agent: Any,
+    call: ToolCall,
+    messages: list[AgentMessage],
+) -> AsyncIterator[dict[str, Any] | ToolResult]:
+    """Yield live progress, then the result, while owning the runtime task."""
+
+    progress: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
+    task = asyncio.create_task(
+        execute_resume_tool(agent, call, messages, progress_sink=progress.put_nowait)
+    )
+    task.add_done_callback(lambda _task: progress.put_nowait(None))
+    try:
+        while True:
+            update = await progress.get()
+            if update is None:
+                yield await task
+                return
+            yield update
+    finally:
+        if not task.done():
+            task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
 
 
 def _tool_output_error(output: str) -> str | None:
