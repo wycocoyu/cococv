@@ -27,6 +27,14 @@
 
 ---
 
+## 🎬 40 秒实拍：在 Codex 桌面端用 Skill 生成经典 XeLaTeX 简历
+
+https://github.com/user-attachments/assets/4422d417-f957-4c53-acce-8214cd19273f
+
+> 实拍流程：模板广场复制经典 LaTeX 口令 → Codex 桌面端本地直读 PDF（自动匹配北大校徽与阿里/小红书 Logo、缺项标 `【待补】`）→ 确认上云 60 分钟链接直出高清 XeLaTeX 并在双栏工作台精调 → 同时保留纯离线本地 HTML / 21 套画廊辅助能力（完整安装与命令见 [**Skills & CLI 指南**](docs/skills-and-cli.md)）
+
+---
+
 ## ✨ 核心亮点
 
 - **免登录 · 零限额 · 隐私优先**：无注册门槛、无限次免费导出 PDF，支持自带 API Key（BYOK）与客户端本地敏感信息自动脱敏
@@ -130,12 +138,6 @@
 不想打开网页填表？我们把整套简历工作流打包成了标准 **Agent Skill**（内置 `.codex-plugin/`、`.claude-plugin/` 插件清单与纯标准库脚本 `cococv_local.py`），**无需登录、无需 `pip install`、无需安装数 GB 的本地 TeX Live**（仅需 Python 3.10+）即可在本地编码助手里直读旧简历、匹配大厂 Logo 与校徽，以**经典 XeLaTeX 高清一页纸为主、本地 HTML 为辅**完成交付。
 
 > 📖 **详细安装教程、4 大实战场景与完整 CLI 8 组命令速查**：请查看 [**Agent Skills & CLI 完整使用指南 (`docs/skills-and-cli.md`)**](docs/skills-and-cli.md)
-
-### 🎬 40 秒实拍：在 Codex 桌面端用 Skill 生成经典 XeLaTeX 简历
-
-https://github.com/user-attachments/assets/4422d417-f957-4c53-acce-8214cd19273f
-
-> 实拍流程：模板广场复制经典 LaTeX 口令 → Codex 桌面端本地直读 PDF（自动匹配北大校徽与阿里/小红书 Logo、缺项标 `【待补】`）→ 确认上云 60 分钟链接直出高清 XeLaTeX 并在双栏工作台精调 → 同时保留纯离线本地 HTML / 21 套画廊辅助能力
 
 | 宿主 | 免装 CLI 快速启用（推荐） | CLI 托管安装（需先 `pip install`） | 触发方式 |
 | :--- | :--- | :--- | :--- |
