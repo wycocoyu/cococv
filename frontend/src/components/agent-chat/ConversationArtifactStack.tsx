@@ -192,8 +192,8 @@ export default function ConversationArtifactStack({
         <DiagnosisToolCards
           items={diagnosisItems}
           className="mb-4 mt-2"
-          onActionClick={(message) =>
-            onAction({ type: "send_message", message })
+          onActionClick={(message, action) =>
+            onAction({ type: "send_message", message, action })
           }
         />
       )}
@@ -281,7 +281,7 @@ export default function ConversationArtifactStack({
           items={structuredItems}
           className="mb-4 mt-2"
           askQuestionHandler={askQuestionHandler}
-          onAction={(message) => onAction({ type: "send_message", message })}
+          onAction={(message, action) => onAction({ type: "send_message", message, action })}
         />
       )}
     </div>

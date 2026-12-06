@@ -70,6 +70,25 @@ describe("DiagnosisToolCards · 诊断只出评分卡，建议走对话轮", () 
     container.remove();
   });
 
+  it("sends view_suggestions only for the content dimension", () => {
+    const sent: unknown[][] = [];
+    act(() => {
+      root.render(
+        <DiagnosisToolCards items={[DIAGNOSIS]} onActionClick={(...args) => sent.push(args)} />,
+      );
+    });
+
+    const chips = [...container.querySelectorAll("button")].filter((button) =>
+      button.textContent?.includes("查看修改建议"),
+    );
+    act(() => chips.forEach((chip) => chip.click()));
+    expect(sent).toEqual([
+      ["查看这次诊断的修改建议", { type: "view_suggestions" }],
+      ["帮我强化简历里的面试证据"],
+      ["查看这次诊断的岗位匹配依据"],
+    ]);
+  });
+
   it("renders the score card only; no inline suggestions", () => {
     act(() => {
       root.render(<DiagnosisToolCards items={[DIAGNOSIS]} />);

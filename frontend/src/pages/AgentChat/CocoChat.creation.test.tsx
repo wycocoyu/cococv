@@ -1,0 +1,313 @@
+// @vitest-environment jsdom
+
+import { act, StrictMode, type ComponentProps, type PropsWithChildren } from 'react'
+import { createRoot, type Root } from 'react-dom/client'
+import { MemoryRouter, useNavigate } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import CocoChat from './CocoChat'
+import { ResumeProvider } from '@/contexts/ResumeContext'
+import { createConversationRunState } from '@/agent-presentation/ConversationRunReducer'
+import { useCLTP, type UseCLTPOptions, type UseCLTPResult } from '@/hooks/useCLTP'
+import { resetRuntimeFeaturesForTest, setRuntimeFeaturesForTest } from '@/lib/runtimeEnv'
+import { renderPDFStream } from '@/services/api'
+import { saveResume, setCurrentResumeId } from '@/services/resumeStorage'
+import {
+  AGENT_SESSIONS_STORAGE_KEY,
+  getLocalAgentSession,
+  listLocalAgentSessions,
+  saveLocalAgentSession,
+} from '@/services/agentLocalHistory'
+import type MessageTimeline from '@/components/agent-chat/MessageTimeline'
+import type ChatEmptyState from '@/components/agent-chat/ChatEmptyState'
+import type ResumeSelector from '@/components/chat/ResumeSelector'
+import type AgentPdfPreviewPanel from '@/components/agent-chat/AgentPdfPreviewPanel'
+
+;(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+
+vi.mock('@/contexts/AuthContext', () => ({
+  useAuth: () => ({ user: null, isAuthenticated: false }),
+}))
+vi.mock('@/contexts/EnvironmentContext', () => ({
+  useEnvironment: () => ({ apiBaseUrl: 'http://localhost:9000' }),
+}))
+vi.mock('@/contexts/LocaleContext', () => {
+  const locale = { t: (key: string) => key }
+  return { useLocale: () => locale }
+})
+vi.mock('@/hooks/useCLTP', () => ({ useCLTP: vi.fn() }))
+vi.mock('@/services/api', () => ({ renderPDFStream: vi.fn() }))
+// Avoid the logo module's import-time network preload.
+vi.mock('@/pages/Workspace/v2/constants/schoolLogos', () => ({
+  getSchoolLogoUrl: () => null,
+  fetchSchoolLogos: vi.fn().mockResolvedValue([]),
+}))
+vi.mock('@/services/resumeStorage', () => ({
+  saveResume: vi.fn(),
+  setCurrentResumeId: vi.fn(),
+  getResume: vi.fn().mockResolvedValue(null),
+  getAllResumes: vi.fn().mockResolvedValue([]),
+  syncLocalResumesToCurrentAccount: vi.fn().mockResolvedValue(undefined),
+}))
+vi.mock('@/pages/WorkspaceLayout', () => ({
+  default: ({ children }: PropsWithChildren) => <>{children}</>,
+}))
+vi.mock('@/components/common/CustomScrollbar', () => ({
+  default: ({ children }: PropsWithChildren) => <main>{children}</main>,
+}))
+vi.mock('@/components/agent-chat/ChatEmptyState', () => ({
+  default: ({ composerSlot, onSelectExisting }: ComponentProps<typeof ChatEmptyState>) => (
+    <section data-testid="empty-state">
+      {composerSlot}
+      <button onClick={onSelectExisting}>Choose resume</button>
+    </section>
+  ),
+}))
+vi.mock('@/components/chat/ResumeSelector', () => ({
+  default: ({ onCreateResume }: ComponentProps<typeof ResumeSelector>) => (
+    <button onClick={onCreateResume}>Create resume</button>
+  ),
+}))
+let timelineProps: ComponentProps<typeof MessageTimeline>
+vi.mock('@/components/agent-chat/MessageTimeline', () => ({
+  default: (props: ComponentProps<typeof MessageTimeline>) => {
+    timelineProps = props
+    const { messages, loadedResumes } = props
+    return <>
+      <ol data-testid="messages">
+        {messages.map((message) => (
+          <li key={message.id} data-role={message.role}>{message.content}</li>
+        ))}
+      </ol>
+      <output data-testid="loaded-resumes">{JSON.stringify(loadedResumes)}</output>
+    </>
+  },
+}))
+vi.mock('@/components/agent-chat/AgentPdfPreviewPanel', () => ({
+  default: ({ resumeName }: ComponentProps<typeof AgentPdfPreviewPanel>) => (
+    <aside data-testid="preview">{resumeName}</aside>
+  ),
+}))
+vi.mock('@/components/chat/SearchResultPanel', () => ({ default: () => null }))
+vi.mock('@/pages/Workspace/v2/shared/AIImportModal', () => ({ default: () => null }))
+vi.mock('@/components/agent-chat/ByokConfigModal', () => ({ default: () => null }))
+
+function CreateModeLink() {
+  const navigate = useNavigate()
+  return <button onClick={() => navigate('/agent/new?mode=create')}>Enter create mode</button>
+}
+
+describe('CocoChat conversation creation', () => {
+  let container: HTMLDivElement
+  let root: Root
+  let cltpOptions: UseCLTPOptions
+  let stream: UseCLTPResult
+  let storageWrites: ReturnType<typeof vi.spyOn<Storage, 'setItem'>>
+  const historyMessages = [
+    { role: 'user' as const, content: '我想整理之前的工作经历' },
+    { role: 'assistant' as const, content: '请告诉我最近负责的项目' },
+  ]
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.useFakeTimers()
+    localStorage.clear()
+    window.history.replaceState(null, '', '/agent/new')
+    setRuntimeFeaturesForTest({ agent_enabled: true })
+    storageWrites = vi.spyOn(Storage.prototype, 'setItem')
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('Unexpected network request')))
+    stream = {
+      currentRunState: createConversationRunState('creation-test:idle'),
+      isProcessing: false,
+      isConnected: false,
+      lastError: null,
+      lastErrorCode: null,
+      answerCompleteCount: 0,
+      sendMessage: vi.fn().mockResolvedValue(undefined),
+      finalizeStream: vi.fn(),
+      cancelStream: vi.fn(),
+      disconnect: vi.fn(),
+    }
+    vi.mocked(useCLTP).mockImplementation((options = {}) => {
+      cltpOptions = options
+      return stream
+    })
+    vi.mocked(saveResume).mockImplementation(async (data, id) => ({
+      id: id!, name: 'basic' in data ? data.basic.name : data.name, data, createdAt: 1, updatedAt: 2,
+    }))
+    vi.mocked(renderPDFStream).mockResolvedValue(new Blob(['pdf'], { type: 'application/pdf' }))
+    container = document.createElement('div')
+    document.body.appendChild(container)
+    root = createRoot(container)
+  })
+
+  afterEach(async () => {
+    await act(async () => root.unmount())
+    container.remove()
+    localStorage.clear()
+    resetRuntimeFeaturesForTest()
+    expect(fetch).not.toHaveBeenCalled()
+    vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+
+  async function render(path = '/agent/new') {
+    window.history.replaceState(null, '', path)
+    await act(async () => {
+      root.render(
+        <StrictMode>
+          <MemoryRouter initialEntries={[path]}>
+            <ResumeProvider><CocoChat /><CreateModeLink /></ResumeProvider>
+          </MemoryRouter>
+        </StrictMode>,
+      )
+    })
+  }
+
+  const messageNodes = () => Array.from(container.querySelectorAll('[data-testid="messages"] li'))
+  const historyWrites = () => storageWrites.mock.calls.filter(([key]) => key === AGENT_SESSIONS_STORAGE_KEY)
+  const loadedResumes = () => JSON.parse(container.querySelector('[data-testid="loaded-resumes"]')!.textContent!)
+
+  async function click(text: string) {
+    const button = Array.from(container.querySelectorAll('button')).find((item) => item.textContent === text)
+    expect(button).toBeDefined()
+    await act(async () => button!.click())
+  }
+
+  it.each([
+    { type: 'collect_facts', index: 2 },
+    { type: 'apply_all' },
+  ] as const)('submits gap answers after card action $type', async (action) => {
+    await render('/agent/new?mode=create')
+    await act(async () => timelineProps.onSuggestionClick?.('补充建议中的信息', action))
+    expect(stream.sendMessage).toHaveBeenLastCalledWith('补充建议中的信息', null, action)
+
+    await act(async () => timelineProps.askQuestionHandler!.onSubmit([
+      { question: '成果指标是多少？', header: '成果', choice: 'fill', value: '提升20%' },
+    ]))
+    expect(stream.sendMessage).toHaveBeenLastCalledWith(
+      '我确认这些信息：成果 提升20%', null, { type: 'submit_facts' },
+    )
+  })
+
+  it('keeps ordinary answers unstructured after an unrelated turn', async () => {
+    await render('/agent/new?mode=create')
+    await act(async () => timelineProps.onSuggestionClick?.('补充建议中的信息', { type: 'collect_facts', index: 2 }))
+    await act(async () => timelineProps.onSuggestionClick?.('我们聊聊面试准备'))
+    await act(async () => timelineProps.askQuestionHandler!.onSubmit([
+      { question: '目标岗位？', header: '岗位', choice: 'fill', value: '后端开发' },
+    ]))
+    expect(stream.sendMessage).toHaveBeenLastCalledWith(
+      '我确认这些信息：岗位 后端开发', null, undefined,
+    )
+  })
+
+  it('keeps ordinary entry blank without replacing existing local history', async () => {
+    const saved = saveLocalAgentSession('history-1', historyMessages)
+    storageWrites.mockClear()
+    await render()
+    expect(container.querySelector('[data-testid="empty-state"]')).not.toBeNull()
+    expect(messageNodes()).toHaveLength(0)
+    expect(historyWrites()).toHaveLength(0)
+    expect(getLocalAgentSession('history-1')).toEqual(saved)
+    expect(listLocalAgentSessions()).toHaveLength(1)
+  })
+
+  it('welcomes create mode once and persists once through StrictMode and rerender', async () => {
+    await render('/agent/new?mode=create')
+    expect(container.querySelector('[data-testid="empty-state"]')).toBeNull()
+    expect(messageNodes()).toHaveLength(1)
+    const welcome = messageNodes()[0].textContent!
+    expect(messageNodes()[0].getAttribute('data-role')).toBe('assistant')
+    for (const topic of ['岗位', '工作经历', '实习', '项目', '教育背景']) {
+      expect(welcome).toContain(topic)
+    }
+    expect(welcome.length).toBeLessThan(200)
+    expect(stream.sendMessage).not.toHaveBeenCalled()
+    const sessions = listLocalAgentSessions()
+    expect(sessions).toHaveLength(1)
+    expect(getLocalAgentSession(sessions[0].session_id)?.messages).toEqual([
+      { role: 'assistant', content: welcome },
+    ])
+    expect(historyWrites()).toHaveLength(1)
+
+    await render('/agent/new?mode=create')
+    expect(messageNodes().map((node) => node.textContent)).toEqual([welcome])
+    expect(listLocalAgentSessions()).toEqual(sessions)
+    expect(historyWrites()).toHaveLength(1)
+  })
+
+  it.each(['', '&mode=create'])('preserves explicitly selected history%s', async (mode) => {
+    const saved = saveLocalAgentSession('history-1', historyMessages)
+    storageWrites.mockClear()
+    await render(`/agent/new?sessionId=history-1${mode}`)
+    await render(`/agent/new?sessionId=history-1${mode}`)
+    expect(messageNodes().map((node) => node.textContent)).toEqual(historyMessages.map((message) => message.content))
+    expect(container.querySelector('[data-testid="empty-state"]')).toBeNull()
+    expect(getLocalAgentSession('history-1')).toEqual(saved)
+    expect(listLocalAgentSessions()).toHaveLength(1)
+    expect(historyWrites()).toHaveLength(0)
+  })
+
+  it('creates once from the selector and does not append a welcome to existing messages', async () => {
+    await render()
+    await click('Choose resume')
+    await click('Create resume')
+    expect(messageNodes()).toHaveLength(1)
+    expect(historyWrites()).toHaveLength(1)
+    const welcome = messageNodes()[0].textContent
+    await click('Enter create mode')
+    expect(messageNodes().map((node) => node.textContent)).toEqual([welcome])
+    expect(listLocalAgentSessions()[0].message_count).toBe(1)
+    expect(historyWrites()).toHaveLength(1)
+  })
+
+  it('creates the first draft ID and reuses it with updated data on later resume_generated events', async () => {
+    await render('/agent/new?mode=create')
+    expect(saveResume).not.toHaveBeenCalled()
+    expect(loadedResumes()).toEqual([])
+    expect(container.querySelector('[data-testid="preview"]')).toBeNull()
+
+    const details = '<ul class="custom-list"><li><p>负责<strong>接口开发</strong></p></li></ul>'
+    const sections = {
+      workExperience: [{ id: 'work-1', company: '示例公司', position: '工程师', date: '2021-2026', details }],
+      experience: [{ id: 'intern-1', company: '实习公司', details }],
+      projects: [{ id: 'project-1', name: '接口项目', description: details }],
+      openSource: [{ id: 'oss-1', name: '开源项目', description: details }],
+      skillContent: details,
+      selfEvaluation: '<p>擅长团队协作</p>',
+    }
+    const emitDraft = async (summary: string) => {
+      expect(cltpOptions.onSSEEvent).toBeTypeOf('function')
+      await act(async () => {
+        cltpOptions.onSSEEvent!({
+          id: summary, type: 'resume_generated', timestamp: new Date().toISOString(),
+          data: { resume: { basic: { name: '测试候选人', title: summary }, ...sections }, summary: '草稿已更新' },
+        })
+      })
+    }
+    await emitDraft('后端工程师初稿')
+    expect(saveResume).toHaveBeenCalledTimes(1)
+    const [firstData, id] = vi.mocked(saveResume).mock.calls[0]
+    expect(id).toMatch(/^resume_latex_/)
+    expect(firstData).toMatchObject({ id, basic: { name: '测试候选人', title: '后端工程师初稿' }, ...sections })
+    expect(setCurrentResumeId).toHaveBeenLastCalledWith(id)
+    expect(loadedResumes()).toHaveLength(1)
+    expect(loadedResumes()[0]).toMatchObject({ id, resumeData: { basic: { title: '后端工程师初稿' } } })
+    expect(container.querySelector('[data-testid="preview"]')?.textContent).toBe('测试候选人')
+
+    await render('/agent/new?mode=create')
+    expect(saveResume).toHaveBeenCalledTimes(1)
+    await emitDraft('补充项目后的后端工程师简历')
+    expect(saveResume).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(saveResume).mock.calls[1]).toEqual([
+      expect.objectContaining({ id, basic: expect.objectContaining({ title: '补充项目后的后端工程师简历' }) }),
+      id,
+    ])
+    expect(setCurrentResumeId).toHaveBeenCalledTimes(2)
+    expect(setCurrentResumeId).toHaveBeenLastCalledWith(id)
+    expect(loadedResumes()).toHaveLength(1)
+    expect(loadedResumes()[0]).toMatchObject({ id, resumeData: { basic: { title: '补充项目后的后端工程师简历' } } })
+    expect(cltpOptions.resumeData).toMatchObject({ resume_id: id, basic: { title: '补充项目后的后端工程师简历' } })
+  })
+})

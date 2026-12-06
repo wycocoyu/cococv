@@ -46,6 +46,22 @@ describe("useCLTP presentation handoff", () => {
     vi.clearAllMocks();
   });
 
+  it("forwards card actions without changing the resume override", async () => {
+    vi.mocked(streamAgent).mockResolvedValue(undefined);
+    let latest: UseCLTPResult | null = null;
+    act(() => root.render(<Harness onChange={(value) => { latest = value; }} />));
+    const resume = { name: "测试简历" };
+    const action = { type: "collect_facts", index: 2 } as const;
+
+    await act(async () => {
+      await latest!.sendMessage("补充信息", resume, action);
+    });
+    expect(streamAgent).toHaveBeenCalledWith(
+      expect.objectContaining({ message: "补充信息", resume_data: resume, action }),
+      expect.any(Object),
+    );
+  });
+
   it("keeps a completed response mounted until presentation explicitly finalizes", async () => {
     vi.mocked(streamAgent).mockImplementation(async (_payload, handlers) => {
       handlers!.onEvent?.({

@@ -1,11 +1,13 @@
 """CVAnalyzer Agent Tool - 输出可直接渲染的结构化简历诊断。"""
 
+import json
 from typing import TYPE_CHECKING, Any, Optional
 
 from pydantic import Field
 
 from backend.agent.tool.base import BaseTool, ToolProgress, ToolResult
 from backend.agent.tool.resume_data_store import ResumeDataStore
+from backend.agent.utils.resume_context import redact_context_text
 from backend.core.logger import get_logger
 
 logger = get_logger(__name__)
@@ -84,7 +86,9 @@ The CVAnalyzer Agent will:
             )
         )
 
-    async def execute(self, question: str) -> ToolResult:
+    async def execute(
+        self, question: str, session_jd: str = "", conversation_context: str = ""
+    ) -> ToolResult:
         """执行简历深度分析
 
         内部创建 CVAnalyzer Agent 并运行它来处理分析任务
@@ -109,6 +113,11 @@ The CVAnalyzer Agent will:
             resume_data,
             question,
             on_progress=self._report_progress,
+            session_jd=session_jd or ResumeDataStore.get_session_jd(self.session_id),
+            conversation_context=conversation_context or (
+                self.shared_state.get("recent_user_context", "")
+                if self.shared_state is not None else ""
+            ),
         )
         diagnosis_source = (structured.get("details") or {}).get("diagnosis_source")
         resume_id = str(
@@ -129,5 +138,19 @@ The CVAnalyzer Agent will:
                 "已从结构完整度、成果证据、面试风险和岗位匹配四个维度完成诊断，"
                 "结果见诊断卡。"
             )
+        )
+        details = structured.get("details") or {}
+        issues = details.get("issues") or {}
+        summary = {
+            "scores": structured.get("summary") or {},
+            "dimensions": details.get("dimensions") or {},
+            "overall_evaluation": details.get("overall_evaluation") or "",
+            "strengths": details.get("strengths") or [],
+            "must_fix": issues.get("must_fix") or [],
+            "should_fix": issues.get("should_fix") or [],
+            "optional": issues.get("optional") or [],
+        }
+        output += "\n" + redact_context_text(
+            json.dumps(summary, ensure_ascii=False), resume_data
         )
         return ToolResult(output=output, structured_data=structured)

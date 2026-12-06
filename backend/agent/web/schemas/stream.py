@@ -3,7 +3,7 @@
 This module defines the data models for SSE streaming API.
 """
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from typing import Optional, Any
 from datetime import datetime
 import uuid
@@ -19,6 +19,7 @@ class StreamRequest(BaseModel):
     """
     prompt: Optional[str] = Field(None, description="User message to send to the agent")
     message: Optional[str] = Field(None, description="Alias for prompt")
+    action: Optional[dict[str, Any]] = None
     conversation_id: Optional[str] = Field(None, description="Conversation ID for context")
     resume_path: Optional[str] = Field(None, description="Path to resume file")
     resume_data: Optional[dict] = Field(None, description="Resume data payload")
@@ -30,6 +31,23 @@ class StreamRequest(BaseModel):
         None,
         description="Optional client-side history messages for anonymous/evicted session rehydration",
     )
+
+    @field_validator("action")
+    @classmethod
+    def validate_action(cls, action: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:
+        if action is None:
+            return None
+        action_type = action.get("type")
+        if action_type not in (
+            "view_suggestions", "apply_all", "apply_suggestion", "collect_facts", "submit_facts"
+        ):
+            raise ValueError("Unknown card action type")
+        index = action.get("index")
+        if index is not None and (type(index) is not int or index < 1):
+            raise ValueError("Action index must be a positive 1-based integer")
+        if action_type in ("apply_suggestion", "collect_facts") and index is None:
+            raise ValueError("This card action requires an index")
+        return action
 
 
 class SSEEvent(BaseModel):

@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import asyncio
 import json
-import re
 from collections.abc import AsyncIterator
 from typing import Any, Optional
 
@@ -37,7 +36,7 @@ from .loop import run_agent_loop
 from .metrics import metrics_registry
 from .resume_adapter import (
     build_resume_hooks,
-    execute_resume_tool,
+    stream_resume_tool,
     append_core_messages_to_memory,
     stream_resume_model,
     to_core_messages,
@@ -62,7 +61,8 @@ class PiCoreAgentStream:
         self._chat_history_manager = chat_history_manager
         self._step_id = 0
         self._suggestions_emitted = False
-        self._pending_text_deltas: list[str] = []
+        self._text_tail = ""
+        self._in_suggestions = False
 
     @staticmethod
     def _extract_suggestions(content: str) -> tuple[str, list[dict[str, Any]]]:
@@ -84,6 +84,21 @@ class PiCoreAgentStream:
             return prefix.strip(), []
         return prefix.strip(), [item for item in items if isinstance(item, dict)]
 
+    def _visible_text_delta(self, text: str) -> str:
+        if self._in_suggestions:
+            return ""
+        marker = "%%SUGGESTIONS%%"
+        text = self._text_tail + text
+        self._text_tail = ""
+        if marker in text:
+            self._in_suggestions = True
+            return text.split(marker, 1)[0]
+        for length in range(min(len(text), len(marker) - 1), 0, -1):
+            if text.endswith(marker[:length]):
+                self._text_tail = text[-length:]
+                return text[:-length]
+        return text
+
     def _make_suggestions_event(
         self,
         items: list[dict[str, Any]],
@@ -102,9 +117,14 @@ class PiCoreAgentStream:
             return "深度诊断暂时没跑完，先给你一份基础检查结果；稍后可重试获取完整建议。"
         return "诊断已经整理好，本轮没有改动简历。想看逐条修改建议，点评分卡上的「查看修改建议」。"
 
-    async def execute(self, user_message: str) -> AsyncIterator[StreamEvent]:
+    async def execute(
+        self, user_message: str, action: Optional[dict[str, Any]] = None
+    ) -> AsyncIterator[StreamEvent]:
         start_len = len(self.agent.memory.messages)
         metrics = metrics_registry.start_run(self._session_id)
+        messages: list[AgentMessage] | None = None
+        messages_synced = False
+        core_events = None
         try:
             await self._state_machine.transition_to(
                 AgentState.STARTING,
@@ -128,21 +148,25 @@ class PiCoreAgentStream:
             self.agent.memory.add_message(Message.user_message(user_message))
             if getattr(self.agent, "_langchain_memory", None):
                 self.agent._langchain_memory.add_user_message(user_message)
-            await self.agent.prepare_turn(user_message)
+            if action is None:
+                await self.agent.prepare_turn(user_message)
+            else:
+                await self.agent.prepare_turn(user_message, action=action)
 
             messages = to_core_messages(self.agent.memory.messages)
             core_base_len = len(self.agent.memory.messages)
             hooks = build_resume_hooks(self.agent)
 
-            async for internal in run_agent_loop(
+            core_events = run_agent_loop(
                 messages,
                 lambda llm_messages: stream_resume_model(self.agent, llm_messages),
-                lambda call, current: execute_resume_tool(
+                lambda call, current: stream_resume_tool(
                     self.agent, call, current
                 ),
                 hooks=hooks,
-                max_turns=10,
-            ):
+                max_turns=max(10, int(getattr(self.agent, "max_steps", 20) or 20)),
+            )
+            async for internal in core_events:
                 if self._state_machine.stop_requested:
                     reason = self._state_machine.state_info.data.get("reason", "manual")
                     message = (
@@ -163,24 +187,28 @@ class PiCoreAgentStream:
                 if internal.kind == "message_end":
                     metrics.record_event(internal.kind)
                     self._step_id += 1
-                    tool_calls = internal.data.get("tool_calls") or ()
-                    if not tool_calls:
-                        for delta in self._pending_text_deltas:
-                            yield AnswerEvent(
-                                content=delta,
-                                delta=delta,
-                                is_complete=False,
-                                session_id=self._session_id,
-                            )
-                    self._pending_text_deltas.clear()
+                    if self._text_tail:
+                        yield AnswerEvent(
+                            content=self._text_tail,
+                            delta=self._text_tail,
+                            is_complete=False,
+                            session_id=self._session_id,
+                        )
+                    self._text_tail = ""
+                    self._in_suggestions = False
                     for completion in self._emit_message_completion(internal):
                         yield completion
                     continue
                 if internal.kind == "message_update":
                     if internal.data.get("delta_type") == "text_delta":
-                        text = str(internal.data.get("text") or "")
+                        text = self._visible_text_delta(str(internal.data.get("text") or ""))
                         if text:
-                            self._pending_text_deltas.append(text)
+                            yield AnswerEvent(
+                                content=text,
+                                delta=text,
+                                is_complete=False,
+                                session_id=self._session_id,
+                            )
                         continue
                 if internal.kind.startswith("_"):
                     continue
@@ -214,6 +242,7 @@ class PiCoreAgentStream:
                 for extra in self._structured_events(internal):
                     yield extra
 
+            messages_synced = True
             self._sync_memory(messages, core_base_len)
             self._persist_new_messages(start_len)
             set_state = getattr(self.agent, "set_lifecycle_state", None)
@@ -258,6 +287,14 @@ class PiCoreAgentStream:
                 error_type=type(exc).__name__,
                 session_id=self._session_id,
             )
+        finally:
+            if core_events is not None:
+                await core_events.aclose()
+            if messages is not None and not messages_synced:
+                messages_synced = True
+                self._sync_memory(messages, core_base_len)
+                self.agent.memory.cleanup_incomplete_sequences()
+                self._persist_new_messages(start_len)
 
     def _structured_events(self, event: AgentEvent):
         if event.kind != "tool_execution_end":

@@ -561,6 +561,7 @@ async def _stream_event_generator(
     history_messages: Optional[list[dict[str, Any]]] = None,
     stream_token: Optional[str] = None,
     register_stream: bool = True,
+    action: Optional[dict[str, Any]] = None,
 ) -> AsyncGenerator[str, None]:
     """Generate SSE events from agent execution."""
     canonical_run_id = run_id or f"run_{uuid.uuid4().hex}"
@@ -730,6 +731,7 @@ async def _stream_event_generator(
                 event_sender=lambda d: None,
                 user_message=prompt,
                 chat_history_manager=chat_history,
+                **({"action": action} if action is not None else {}),
             ).__aiter__()
             next_event_task = asyncio.create_task(stream_iterator.__anext__())
             heartbeat_task = asyncio.create_task(
@@ -834,6 +836,7 @@ async def _stream_event_generator(
                 event_sender=lambda d: None,
                 user_message=prompt,
                 chat_history_manager=chat_history,
+                **({"action": action} if action is not None else {}),
             ):
                 sse_event = wrap_stream_event(event)
                 yield sse_event.to_sse_format()
@@ -1062,6 +1065,7 @@ async def stream_events(
             history_messages=payload.history_messages,
             stream_token=stream_token,
             register_stream=False,
+            action=payload.action,
         ),
         media_type="text/event-stream",
         headers={

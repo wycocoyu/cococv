@@ -79,6 +79,25 @@ class PromptBuilder:
         if skills_addendum:
             system_prompt = f"{system_prompt}\n\n{skills_addendum}"
 
+        session_jd = ResumeDataStore.get_session_jd(self._session_id)
+        if session_jd:
+            system_prompt = f"{system_prompt}\n\n## 目标岗位 JD（会话级）\n{session_jd[:2000]}"
+
+        state = (
+            ResumeDataStore._shared_state_by_session.get(self._session_id)
+            if self._session_id else None
+        )
+        creation_progress = state.get("creation_progress") if state is not None else None
+        if isinstance(creation_progress, dict) and creation_progress:
+            details = [f"phase={creation_progress.get('phase', 'intake')}"]
+            target_role = creation_progress.get("target_role")
+            if target_role:
+                details.append(f"target_role={' '.join(target_role.split())}")
+            for key in ("populated_sections", "missing_sections"):
+                details.append(f"{key}={', '.join(creation_progress.get(key) or []) or '无'}")
+            details.append("已填板块不要重复追问，空白板块不必全部补齐才能生成草稿。")
+            system_prompt = f"{system_prompt}\n\n## 当前建档进度\n{' | '.join(details)}"
+
         # Hybrid: 注入简历内容到 system prompt
         # 整份优化场景下过滤隐私信息（phone/email/location），只保留求职相关信息。
         # 不能用 intent == Intent.FULL_OPTIMIZE 判断——LLM-first 让权守卫会把这个

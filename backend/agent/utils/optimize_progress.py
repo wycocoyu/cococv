@@ -14,6 +14,7 @@
 from __future__ import annotations
 
 import re
+from html import unescape
 from typing import Any, Dict, List, Tuple
 
 from backend.agent.utils.coverage_check import extract_facts
@@ -40,6 +41,36 @@ OPTIMIZE_MODULES: List[Tuple[str, str, str]] = [
 MODULE_HEADER: Dict[str, str] = {k: h for k, h, _ in OPTIMIZE_MODULES}
 MODULE_LABEL: Dict[str, str] = {k: label for k, _, label in OPTIMIZE_MODULES}
 _MODULE_ORDER = [k for k, _, _ in OPTIMIZE_MODULES]
+
+
+def has_resume_content(value: Any) -> bool:
+    """Ignore item IDs and empty rich-text markup when describing readiness."""
+    if isinstance(value, str):
+        return bool(unescape(re.sub(r"<[^>]+>", "", value)).strip())
+    if isinstance(value, dict):
+        return any(has_resume_content(item) for key, item in value.items() if key != "id")
+    if isinstance(value, list):
+        return any(has_resume_content(item) for item in value)
+    return False
+
+
+def build_creation_progress(
+    resume_data: Dict[str, Any], target_role: str = ""
+) -> Dict[str, Any]:
+    """Any usable content supports a partial draft, without requiring every section."""
+    populated, missing = [], []
+    for key in MODULE_LABEL:
+        sections = populated if has_resume_content(resume_data.get(key)) else missing
+        sections.append(key)
+    draft_ready = bool(populated)
+    return {
+        "phase": "draft_generated" if draft_ready else "intake",
+        "target_role": target_role,
+        "populated_sections": populated,
+        "missing_sections": missing,
+        "draft_ready": draft_ready,
+    }
+
 
 # LLM 输出的模块推进标记：[[MODULE_DONE:experience]] 或 [[MODULE_DONE:experience:skip]]。
 _MODULE_DONE_RE = re.compile(
