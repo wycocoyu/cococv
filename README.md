@@ -8,7 +8,7 @@
 
 **免登录免费 · 27 套真实模板 · 本地隐私脱敏 · 无限次 PDF 导出**
 
-**🌐 [cococv.cn](https://cococv.cn)** · **[模板广场](https://cococv.cn/templates)** · **[AI 助手](https://cococv.cn/agent/new)** · **[开发者文档](docs/README.md)**
+**🌐 [cococv.cn](https://cococv.cn)** · **[模板广场](https://cococv.cn/templates)** · **[AI 助手](https://cococv.cn/agent/new)** · **[Skills & CLI 指南](docs/skills-and-cli.md)** · **[开发者文档](docs/README.md)**
 
 <p>
   <a href="https://cococv.cn"><img src="https://img.shields.io/badge/Live_Studio-cococv.cn-2563EB?style=for-the-badge" alt="Live Studio" /></a>
@@ -34,7 +34,7 @@
 - **AI 助手左聊右看**：支持一句话从零成稿、PDF/图片解析导入、逐字引用的 ATS 诊断与单条建议一键改写
 - **离线内置大厂与高校资产库**：仓库内置 30 枚一线科技公司 Logo 与 33 枚高校校徽，零外部对象存储依赖
 - **5 套皮肤与中英双语**：纸白 / 新拟物 / 草稿 / 墨黑 / 极光 5 套皮肤，支持中英自动切换与 10 大板块 + 自定义模块
-- **CLI & Agent Skill**：提供 `cococv` / `resume-agent` 命令行，原生适配 Codex、Claude Code、Cursor、OpenCode、Pi、WorkBuddy
+- **CLI & Agent Skill**：提供零依赖 `skills/resume-agent/`（仅需 Python 3.10+）与 `cococv` / `resume-agent` 命令行，主推经典 **XeLaTeX** 高清成稿（本地 HTML 零依赖为辅），适配 Codex、Claude Code、Cursor、OpenCode、Antigravity、Pi、WorkBuddy（详见 [Skills & CLI 指南](docs/skills-and-cli.md)）
 
 ---
 
@@ -125,20 +125,29 @@
 
 ---
 
-## 🧩 官方 Agent Skills（`skills/resume-agent/` · 免登录零依赖）
+## 🧩 官方 Agent Skills & CLI（`skills/resume-agent/` · 免登录零依赖）
 
-不想打开网页填表？我们把整套简历工作流打包成了标准 **Agent Skill**（内置 `.codex-plugin/`、`.claude-plugin/` 插件清单与零依赖本地脚本 `cococv_local.py`），**无需登录、无需安装 XeLaTeX**（仅需 Python 3.10+）即可在本地编码助手里直接做简历：
+不想打开网页填表？我们把整套简历工作流打包成了标准 **Agent Skill**（内置 `.codex-plugin/`、`.claude-plugin/` 插件清单与纯标准库脚本 `cococv_local.py`），**无需登录、无需 `pip install`、无需安装数 GB 的本地 TeX Live**（仅需 Python 3.10+）即可在本地编码助手里直读旧简历、匹配大厂 Logo 与校徽，以**经典 XeLaTeX 高清一页纸为主、本地 HTML 为辅**完成交付。
 
-| 宿主 | 安装方式 | 触发方式 |
-| :--- | :--- | :--- |
-| **Codex（CLI / Desktop）** | `cococv skill install --harness codex`（或加载 `.codex-plugin/`） | 输入 `$resume-agent` |
-| **Claude Code** | `cococv skill install --harness claude`（或添加本仓 `.claude-plugin/` 市场） | 输入 `/resume-agent` |
-| **Cursor / OpenCode / Pi / WorkBuddy** | `cococv skill install --harness all`（或复制 `skills/resume-agent/` 目录） | 直接说「用 resume-agent 做简历」 |
+> 📖 **详细安装教程、4 大实战场景与完整 CLI 8 组命令速查**：请查看 [**Agent Skills & CLI 完整使用指南 (`docs/skills-and-cli.md`)**](docs/skills-and-cli.md)
 
-- **本地直读，免传云端**：直接给本地 `.pdf / .docx / .md / .html / .json` 或截图路径即可用本地 Agent 额度解析整理；没有现成简历也会分轮问答引导成稿
+### 🎬 40 秒实拍：在 Codex 桌面端用 Skill 生成经典 XeLaTeX 简历
+
+https://github.com/user-attachments/assets/4422d417-f957-4c53-acce-8214cd19273f
+
+> 实拍流程：模板广场复制经典 LaTeX 口令 → Codex 桌面端本地直读 PDF（自动匹配北大校徽与阿里/小红书 Logo、缺项标 `【待补】`）→ 确认上云 60 分钟链接直出高清 XeLaTeX 并在双栏工作台精调 → 同时保留纯离线本地 HTML / 21 套画廊辅助能力
+
+| 宿主 | 免装 CLI 快速启用（推荐） | CLI 托管安装（需先 `pip install`） | 触发方式 |
+| :--- | :--- | :--- | :--- |
+| **Codex（CLI / Desktop）** | 复制 `skills/resume-agent/` 到 `~/.codex/skills/`（或加载 `.codex-plugin/`） | `cococv skill install --harness codex` | 输入 `$resume-agent` |
+| **Claude Code** | 复制 `skills/resume-agent/` 到 `~/.claude/skills/`（或添加 `.claude-plugin/`） | `cococv skill install --harness claude` | 直接说「用 resume-agent 做简历」 |
+| **Pi / WorkBuddy** | 复制到 `~/.pi/agent/skills/` 或 `~/.codebuddy/skills/` | `cococv skill install --harness pi\|workbuddy` | `/skill:resume-agent` 或对话触发 |
+| **Cursor / OpenCode / Antigravity** | 复制 `skills/resume-agent/` 到 `~/.agents/skills/` | `cococv skill install --harness codex --path ~/.agents/skills/resume-agent` | 直接说「用 resume-agent 做简历」 |
+
+- **本地直读，省云端 OCR**：直接给本地 `.pdf / .docx / .md / .html / .json` 或截图路径即可用本地 Agent 额度解析整理，自动匹配 30 枚大厂 Logo 与 33 枚高校校徽；没有现成简历也会分轮问答引导成稿
 - **零幻觉防杜撰**：严格忠实候选人真实经历，缺失数据标为 `【待补】` 追问核实，从不编造指标
-- **页面平衡自检 + 双路出稿**：本地秒出可编辑 `.html`、逐页 `.png`（自动看图检查是否多出几行溢出）与离线 `.pdf`；需要经典 XeLaTeX 高清排版时，经确认后通过 `handoff` 60 分钟链接一键同步至 [cococv.cn](https://cococv.cn) 精排
-- **模板中心口令联动**：在 [cococv.cn/templates](https://cococv.cn/templates) 选中任意模板点「复制口令」发给 Agent 即可直接套用
+- **经典 XeLaTeX 为主 + 本地 HTML 为辅**：本机整理校验完成后，经明确确认通过 60 分钟专属链接直通 [cococv.cn](https://cococv.cn) 云端一键编译高清 XeLaTeX PDF（本机已装 `xelatex` 时离线直出）；完全不想上传资料时也支持纯离线本地秒出 20 套 HTML / PDF 与同屏对比画廊
+- **模板中心口令联动**：在 [cococv.cn/templates](https://cococv.cn/templates) 选中经典 LaTeX 或任意 ASu 模板点「复制口令」发给 Agent 即可直接套用
 
 ---
 
