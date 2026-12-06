@@ -38,11 +38,16 @@ class ResumeTurnCoordinator:
     def next_step_prompt(self) -> str:
         return self._next_step_prompt
 
-    async def prepare(self, user_input: str) -> None:
+    async def prepare(
+        self, user_input: str, action: Optional[dict[str, Any]] = None
+    ) -> None:
         domain = self._domain_provider()
         prepare = getattr(domain, "prepare_pi_core_turn", None)
         if prepare is not None:
-            await prepare(user_input)
+            if action is None:
+                await prepare(user_input)
+            else:
+                await prepare(user_input, action=action)
         get_policy = getattr(domain, "get_turn_policy", None)
         if callable(get_policy):
             candidate = get_policy()

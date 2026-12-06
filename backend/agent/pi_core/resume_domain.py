@@ -52,7 +52,7 @@ from backend.agent.schema import Message, Role, ToolCall
 from backend.agent.agent.shared_state import AgentSharedState
 from backend.agent.agent.turn_state import TurnExecutionState
 from backend.agent.agent.prompt_builder import PromptBuilder
-from backend.agent.agent.intent_router import IntentRouter, RoutingContext
+from backend.agent.agent.intent_router import IntentRouter, _looks_like_compound_request
 from backend.agent.tool.resume_data_store import ResumeDataStore
 from backend.agent.feature_flags import (
     ASKING_MODE_DISABLED_PROMPT,
@@ -205,11 +205,6 @@ class ResumeDomainRuntime(ToolExecutionRuntime):
             llm=self.llm,
         )
 
-    def _ensure_conversation_state_llm(self):
-        """确保 ConversationStateManager 有 LLM 实例"""
-        if self._conversation_state and not self._conversation_state.llm and self.llm:
-            self._conversation_state.llm = self.llm
-
     async def cleanup(self):
         """Clean up resume runtime resources."""
         return None
@@ -347,7 +342,9 @@ class ResumeDomainRuntime(ToolExecutionRuntime):
             return ""
         return (self.memory.messages[idx].content or "").strip()
 
-    def _sync_turn_read_only_flag(self, user_input: str) -> None:
+    def _sync_turn_read_only_flag(
+        self, user_input: str, action: Optional[dict[str, Any]] = None
+    ) -> None:
         """同一用户轮次内只计算一次只读标志，避免多步 think 反复重算。"""
         last_user_idx = self._get_last_user_message_idx()
         locked_idx = getattr(self, "_read_only_locked_user_idx", -2)
@@ -356,16 +353,29 @@ class ResumeDomainRuntime(ToolExecutionRuntime):
 
         self._turn.reset_for_new_turn()
         self._read_only_locked_user_idx = last_user_idx
-        if is_add_experience_query(user_input):
-            self._turn.read_only = False
+        if action is None:
+            self._turn.read_only = (
+                not is_add_experience_query(user_input)
+                and is_read_only_query(user_input)
+            )
+            route = classify_resume_request(user_input)
+            single_n = is_diagnosis_apply_single_query(user_input)
+            facts_n = is_suggestion_facts_query(user_input)
+            apply_all = is_diagnosis_apply_query(user_input)
+            view_suggestions = is_view_suggestions_query(user_input)
+            submit_facts = "我确认这些信息" in (user_input or "")
         else:
-            self._turn.read_only = is_read_only_query(user_input)
-        route = classify_resume_request(user_input)
+            action_type = action.get("type")
+            route = ResumeRequestRoute.DIAGNOSE
+            single_n = action.get("index") if action_type == "apply_suggestion" else None
+            facts_n = action.get("index") if action_type == "collect_facts" else None
+            apply_all = action_type == "apply_all"
+            view_suggestions = action_type == "view_suggestions"
+            submit_facts = action_type == "submit_facts"
         # Phase 3 写入解锁：显式 apply 文案（"按建议帮我修改"等）+ 当前简历
         # 确实已产出诊断，两者同时成立才解除只读诊断闸；否则（含首轮泛优化、
         # 未诊断就说 apply 话术）仍先走只读诊断，防止跳过诊断直接改。
         completed = self._diagnosis_completed_for_loaded_resume()
-        single_n = is_diagnosis_apply_single_query(user_input)
         # pending 接力：上一轮弹了缺口选择框，本轮用户提交答案（前端 handleAskQuestionSubmit
         # 固定前缀"我确认这些信息"）。非确认消息到来即丢弃 pending，不粘住后续对话。
         pending = (
@@ -374,7 +384,7 @@ class ResumeDomainRuntime(ToolExecutionRuntime):
             else None
         )
         resume_from_pending = (
-            isinstance(pending, dict) and "我确认这些信息" in (user_input or "")
+            isinstance(pending, dict) and submit_facts
         )
         if (
             isinstance(pending, dict)
@@ -385,7 +395,6 @@ class ResumeDomainRuntime(ToolExecutionRuntime):
             pending = None
 
         # 单条 apply（建议卡「帮我改这条」）> pending 恢复 > 一键 apply（前置查缺口）
-        facts_n = is_suggestion_facts_query(user_input)
         is_apply_turn = False
         is_gap_turn = False
         if completed and facts_n is not None:
@@ -407,7 +416,9 @@ class ResumeDomainRuntime(ToolExecutionRuntime):
             elif item is not None:
                 is_apply_turn = True
                 self._turn.diagnosis_apply_single = facts_n
-        elif completed and single_n:
+        elif completed and single_n and (
+            action is None or self._suggestion_by_index(single_n) is not None
+        ):
             is_apply_turn = True
             self._turn.diagnosis_apply_single = single_n
         elif completed and resume_from_pending:
@@ -415,7 +426,7 @@ class ResumeDomainRuntime(ToolExecutionRuntime):
             self._turn.diagnosis_apply_single = pending.get("index")
             if self._shared_state is not None:
                 self._shared_state.set("diagnosis_apply_pending", None)
-        elif completed and is_diagnosis_apply_query(user_input):
+        elif completed and apply_all:
             gap_items = self._needs_fact_suggestions()
             if gap_items and is_asking_mode_enabled():
                 # 有缺口且 Asking 开：先弹选择框收集，写 pending 等答复接力
@@ -434,7 +445,7 @@ class ResumeDomainRuntime(ToolExecutionRuntime):
         is_view_turn = bool(
             not is_apply_turn
             and not is_gap_turn
-            and is_view_suggestions_query(user_input)
+            and view_suggestions
             and completed
         )
         self._turn.view_suggestions = is_view_turn
@@ -503,7 +514,9 @@ class ResumeDomainRuntime(ToolExecutionRuntime):
             system_prompt = f"{system_prompt}\n\n{VIEW_SUGGESTIONS_PROMPT}"
         return system_prompt, next_step_prompt
 
-    async def prepare_pi_core_turn(self, user_input: str) -> None:
+    async def prepare_pi_core_turn(
+        self, user_input: str, action: Optional[dict[str, Any]] = None
+    ) -> None:
         """Prepare routing, policy and prompt state for one Pi Core turn."""
 
         resume_data = ResumeDataStore.get_data(self.session_id)
@@ -521,27 +534,19 @@ class ResumeDomainRuntime(ToolExecutionRuntime):
                 "recent_user_context",
                 f"{recent_context}\n{current_context}".strip()[-1200:],
             )
-        self._sync_turn_read_only_flag(user_input)
+        self._sync_turn_read_only_flag(user_input, action=action)
         self._sync_resume_loaded_state()
-        self._ensure_conversation_state_llm()
-        route = await self._intent_router.decide(
-            user_input,
-            RoutingContext(
-                recent_messages=self.memory.messages[-5:],
-                last_ai_message=self._get_last_ai_message(),
-            ),
-        )
-        self._last_intent = route.intent
-        self._store_intent_info(route.intent, route.intent_source)
+        self._last_intent = Intent.UNKNOWN
+        self._store_intent_info(Intent.UNKNOWN, "pi_core")
         self._turn_user_input = user_input
         self._compound_task_hint = (
             "\n\n用户这条请求包含多个子任务，请逐个完成全部子任务，全部完成后再结束。"
-            if route.compound_hint
+            if _looks_like_compound_request(user_input)
             else ""
         )
         self._maybe_init_optimize_progress(user_input)
         self.system_prompt, self.next_step_prompt = await self._generate_dynamic_prompts(
-            user_input, route.intent
+            user_input, self._last_intent
         )
         self.system_prompt = apply_visible_action_narration_guidance(
             self.system_prompt + self._compound_task_hint
@@ -569,56 +574,6 @@ class ResumeDomainRuntime(ToolExecutionRuntime):
         )
         self._resume_context_fingerprint = fingerprint
 
-    def should_auto_terminate(self, content: str, tool_calls: list) -> bool:
-        """自定义自动终止逻辑
-
-        Manus 的终止策略：
-        1. 如果有工具调用，不终止
-        2. 如果有 next_step_prompt，不终止（需要继续生成）
-        3. 如果 LLM 返回了有意义的内容（问答场景），自动终止
-        4. 如果内容是系统指令的重复，不终止（可能是错误状态）
-        """
-        if tool_calls:
-            return False
-
-        # 🔧 修复：如果有 next_step_prompt，说明需要继续生成，不终止
-        if self.next_step_prompt and self.next_step_prompt.strip():
-            logger.info(f"🔄 有 next_step_prompt，继续生成流式内容（不终止）")
-            # 清空 next_step_prompt，避免无限循环
-            self.next_step_prompt = ""
-            return False
-
-        if not content or not content.strip():
-            return False
-
-        # 检查是否是有意义的回答（不是系统指令的重复）
-        system_phrases = [
-            "好的，我明白了",
-            "我会直接回答",
-            "如果需要使用工具",
-        ]
-
-        # 如果回答太短且包含系统短语，可能是错误状态
-        for phrase in system_phrases:
-            if phrase in content and len(content) < 100:
-                logger.debug(f"⚠️ 检测到可能的系统短语重复，跳过自动终止")
-                return False
-
-        # 有实质性内容，自动终止
-        return True
-
-    def _apply_enhanced_query(self, enhanced_query: str, user_input: str) -> None:
-        """查询被增强（含工具标记）时，更新最后一条用户消息为增强查询。"""
-        if enhanced_query != user_input and self.memory.messages:
-            # 找到最后一条用户消息并更新
-            for i in range(len(self.memory.messages) - 1, -1, -1):
-                msg = self.memory.messages[i]
-                if msg.role == Role.USER:
-                    # 更新消息内容为增强后的查询
-                    msg.content = enhanced_query
-                    logger.debug(f"已更新用户消息为增强查询: {enhanced_query}")
-                    break
-
     def _store_intent_info(self, intent: Intent, intent_source: str) -> None:
         """存储本轮意图上下文，供工具结构化结果标注来源。"""
         self._last_intent_info = {
@@ -632,13 +587,6 @@ class ResumeDomainRuntime(ToolExecutionRuntime):
                 else "general_intent"
             ),
         }
-
-    def _get_last_ai_message(self) -> Optional[str]:
-        """获取最后一条 AI 消息内容"""
-        for msg in reversed(self.memory.messages[-3:]):
-            if msg.role == Role.ASSISTANT and msg.content:
-                return msg.content[:500]
-        return None
 
     def _has_resume_data_in_store(self) -> bool:
         """检查当前会话是否已有可用简历数据。"""

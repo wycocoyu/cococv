@@ -223,7 +223,7 @@ def _install_fake_runtime(
         return ToolResult(output="ok")
 
     monkeypatch.setattr(pi_stream, "stream_resume_model", model_fn or _default_model)
-    monkeypatch.setattr(pi_stream, "execute_resume_tool", tool_fn or _default_tool)
+    monkeypatch.setattr(pi_stream, "stream_resume_tool", tool_fn or _default_tool)
 
 
 def test_anonymous_stream_strips_user_id_skips_storage_and_rehydrates_history(

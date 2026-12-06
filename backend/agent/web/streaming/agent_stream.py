@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from contextlib import aclosing
 from typing import TYPE_CHECKING, Any, AsyncIterator, Optional
 
 from backend.agent.web.streaming.state_machine import AgentStateMachine
@@ -58,6 +59,7 @@ class StreamProcessor:
         event_sender: Any,
         user_message: str,
         chat_history_manager: Optional[Any] = None,
+        action: Optional[dict[str, Any]] = None,
     ) -> AsyncIterator[StreamEvent]:
         stream = PiCoreAgentStream(
             agent,
@@ -72,8 +74,9 @@ class StreamProcessor:
         async with self._lock:
             self._active_streams[session_id] = stream
         try:
-            async for event in stream.execute(user_message):
-                yield event
+            async with aclosing(stream.execute(user_message, action=action)) as events:
+                async for event in events:
+                    yield event
         finally:
             await self.remove_stream(session_id)
 

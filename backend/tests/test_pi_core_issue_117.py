@@ -166,7 +166,7 @@ def test_request_refresh_tracks_content_without_rerouting(runtime_factory, monke
     async def refresh():
         messages = [object()]
         assert await runtime.prepare_model_request(messages) is messages
-        assert domain._intent_router.decide.await_count == 1
+        assert domain._intent_router.decide.await_count == 0
         assert domain._last_intent == Intent.UNKNOWN
         assert domain._last_intent_info == intent_info
         assert runtime.get_turn_policy() is policy
@@ -264,7 +264,7 @@ def test_real_loop_model_calls_see_load_and_nested_edit(
     monkeypatch.setattr(type(runtime.available_tools.tool_map["cv_editor_agent"]), "execute", edit_tool)
 
     async def run():
-        query = "帮我处理两项任务"
+        query = "优化项目经历，然后翻译成英文" if compound_hint else "修改项目经历"
         domain.memory.add_message(Message.user_message(query))
         await runtime.prepare_turn(query)
         messages = to_core_messages(domain.memory.messages)
@@ -288,7 +288,7 @@ def test_real_loop_model_calls_see_load_and_nested_edit(
     compound = "用户这条请求包含多个子任务，请逐个完成全部子任务"
     assert all((compound in prompt) is compound_hint for prompt, _ in observed)
     assert all(message.role != Role.SYSTEM for message in domain.memory.messages)
-    assert domain._intent_router.decide.await_count == 1
+    assert domain._intent_router.decide.await_count == 0
 
 
 class _OutputRuntime:
@@ -504,7 +504,7 @@ def test_stream_persists_completed_messages_once_on_every_exit(monkeypatch, outc
             yield event
 
     monkeypatch.setattr(pi_stream, "stream_resume_model", model)
-    monkeypatch.setattr(pi_stream, "execute_resume_tool", tool)
+    monkeypatch.setattr(pi_stream, "stream_resume_tool", tool)
     monkeypatch.setattr(pi_stream, "run_agent_loop", bounded_loop)
     stream = pi_stream.PiCoreAgentStream(agent, "persistence-" + outcome, state, history)
 
