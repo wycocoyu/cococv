@@ -11,7 +11,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Mapping
 
-from backend.agent.application.resume_diagnosis import build_resume_diagnosis
+from backend.agent.application.resume_diagnosis import _clamp_score, build_resume_diagnosis
 from backend.agent.llm import LLM
 from backend.agent.schema import ToolChoice
 from backend.agent.utils.resume_context import redact_context_text, redact_resume_for_llm
@@ -40,7 +40,7 @@ _SUBMIT_DIAGNOSIS_TOOL = {
     "type": "function",
     "function": {
         "name": "submit_resume_diagnosis",
-        "description": "Submit an evidence-grounded qualitative resume diagnosis.",
+        "description": "Submit an evidence-grounded resume diagnosis with optional calibrated scores.",
         "parameters": {
             "type": "object",
             "properties": {
@@ -53,6 +53,16 @@ _SUBMIT_DIAGNOSIS_TOOL = {
                         "Four concise user-visible progress narrations in this order: "
                         "structure completeness, achievement evidence, interview risk, job matching."
                     ),
+                },
+                "scores": {
+                    "type": "object",
+                    "properties": {
+                        "content": {"type": "integer", "minimum": 0, "maximum": 100},
+                        "interview": {"type": "integer", "minimum": 0, "maximum": 100},
+                        "matching": {"type": "integer", "minimum": 0, "maximum": 100},
+                    },
+                    "required": ["content", "interview", "matching"],
+                    "additionalProperties": False,
                 },
                 "overall_evaluation": {"type": "string"},
                 "strengths": {"type": "array", "items": {"type": "string"}},
@@ -122,14 +132,14 @@ _SUBMIT_SUGGESTIONS_TOOL = {
     "type": "function",
     "function": {
         "name": "submit_resume_suggestions",
-        "description": "Submit 3-5 concrete, evidence-grounded resume improvement suggestions.",
+        "description": "Submit up to 6 concrete, evidence-grounded resume improvement suggestions without padding.",
         "parameters": {
             "type": "object",
             "properties": {
                 "suggestions": {
                     "type": "array",
-                    "minItems": 3,
-                    "maxItems": 5,
+                    "minItems": 0,
+                    "maxItems": 6,
                     "items": _SUGGESTION_ITEM_SCHEMA,
                 },
             },
@@ -139,11 +149,11 @@ _SUBMIT_SUGGESTIONS_TOOL = {
     },
 }
 
-_SUGGESTIONS_SYSTEM_PROMPT = """你是一名严谨、友善的资深招聘顾问。基于给出的诊断结论和简历正文，生成 3-5 条具体修改建议。
+_SUGGESTIONS_SYSTEM_PROMPT = """你是一名严谨、友善的资深招聘顾问。基于给出的诊断结论和简历正文，生成 0–6 条具体修改建议。有几条真实问题就给几条，不凑数，不强行改动写得好的内容。
 
 要求：
 1. 建议必须引用简历原文或明确缺口作为依据，不能套话，不得要求再次分析。
-2. 缺少院校、日期、邮箱、GPA、量化结果等事实时，requires_facts 写明需要用户补什么，proposed 留空；严禁用示例值冒充成品。
+2. 建议确需但缺少院校、日期、GPA、成果依据等事实时，requires_facts 写明需要用户补什么，proposed 留空；严禁用示例值冒充成品，不要求补充姓名或联系方式。
 3. proposed 只有在不新增事实、能直接基于原文安全改写时才填写。
 4. 不复述姓名、电话、邮箱等个人敏感信息，不虚构简历里没有的事实。
 5. 优先覆盖诊断结论中 must_fix / should_fix 指出的问题，调用 submit_resume_suggestions 提交。""" + build_ai_phrase_rule_block("zh")
@@ -156,20 +166,26 @@ _SYSTEM_PROMPT = """你是一名严谨、友善的资深招聘顾问。请基于
 3. public_trace 是给用户看的加工后诊断轨迹，不是原始思维链：每条只写“核对了什么 + 看到了什么证据/缺口 + 当前判断”，不要写自我辩论、概率猜测或内部指令。
 4. 不复述姓名、电话、邮箱等个人敏感信息，不虚构简历里没有的事实。
 5. 本轮只做诊断，不生成逐条修改建议（用户点「查看修改建议」时另行生成）。
-6. 分数由结构基线负责；你只提交有证据的定性结论，并调用 submit_resume_diagnosis。""" + build_ai_phrase_check_block()
+6. 结构基线只作评分参考，不代表内容深度或真实 JD 匹配。可在 scores 中提交 content（内容质量）、interview（面试证据）、matching（目标岗位匹配）三个 0–100 的整数分数，结合实际技术深度、个人贡献、可核验成果和会话 JD 校准，并在维度描述中说明依据；无充分依据时省略 scores，保留结构基线。不得把分数解释为初筛概率或面试通过率。
+7. 尊重已有的具体证据和自然表达，不因缺少模板、术语或数字就机械扣分。每类发现最多保留六条实质问题，不凑数，调用 submit_resume_diagnosis 提交。""" + build_ai_phrase_check_block()
+
+
+def _skill_system_prompt(base_prompt: str, skill_name: str) -> str:
+    skill_path = Path(__file__).resolve().parents[1] / "skills" / skill_name / "SKILL.md"
+    content = skill_path.read_text(encoding="utf-8").strip()
+    if not content:
+        raise RuntimeError(f"resume guidance Skill is empty: {skill_path}")
+    return f"{base_prompt}\n\n[Skill: {skill_name}]\n{content}"
 
 
 @lru_cache(maxsize=1)
 def _guidance_system_prompt() -> str:
-    skills_root = Path(__file__).resolve().parents[1] / "skills"
-    parts = [_SYSTEM_PROMPT]
-    for skill_name in ("resume-diagnosis", "resume-suggest"):
-        skill_path = skills_root / skill_name / "SKILL.md"
-        content = skill_path.read_text(encoding="utf-8").strip()
-        if not content:
-            raise RuntimeError(f"resume guidance Skill is empty: {skill_path}")
-        parts.append(f"[Skill: {skill_name}]\n{content}")
-    return "\n\n".join(parts)
+    return _skill_system_prompt(_SYSTEM_PROMPT, "resume-diagnosis")
+
+
+@lru_cache(maxsize=1)
+def _suggestions_system_prompt() -> str:
+    return _skill_system_prompt(_SUGGESTIONS_SYSTEM_PROMPT, "resume-suggest")
 
 
 def _clean_text(value: Any, *, max_length: int = 300) -> str:
@@ -184,7 +200,7 @@ def _clean_list(value: Any, fallback: list[str]) -> list[str]:
         return list(fallback)
     cleaned = [_clean_text(item) for item in value]
     cleaned = [item for item in cleaned if item]
-    return cleaned[:3] or list(fallback)
+    return cleaned[:6] or list(fallback)
 
 
 def _fallback_trace(payload: Mapping[str, Any]) -> list[str]:
@@ -325,9 +341,7 @@ def _baseline_suggestions(payload: Mapping[str, Any]) -> list[dict[str, Any]]:
             if len(suggestions) >= 5:
                 return suggestions
 
-    # An unusually complete or sparse baseline can expose fewer than three issue
-    # rows.  Complete the contract with dimension-grounded review advice instead
-    # of accepting an undersized model payload or padding duplicate placeholders.
+    # Keep dimension-grounded advice for empty or unusable model responses.
     dimensions = details.get("dimensions") if isinstance(details, Mapping) else {}
     supplements = (
         (
@@ -379,7 +393,7 @@ def _normalize_suggestions(
 ) -> list[dict[str, Any]]:
     source = raw if isinstance(raw, list) and raw else fallback
     normalized: list[dict[str, Any]] = []
-    for index, item in enumerate(source[:5]):
+    for index, item in enumerate(source):
         if not isinstance(item, Mapping):
             continue
         title = _clean_text(item.get("title"), max_length=80)
@@ -417,7 +431,9 @@ def _normalize_suggestions(
         if proposed and not requires_facts:
             normalized_item["proposed"] = proposed
         normalized.append(normalized_item)
-    if len(normalized) >= 3:
+        if len(normalized) == 6:
+            break
+    if normalized:
         return normalized
     if source is not fallback:
         return _normalize_suggestions(
@@ -583,11 +599,12 @@ class ResumeGuidanceModule:
             + _session_context(resume_data, session_jd, conversation_context)
         )
 
+        system_prompt = _suggestions_system_prompt()
         raw_suggestions: Any = None
         try:
             response = await self.llm.ask_tool(
                 messages=[{"role": "user", "content": user_prompt}],
-                system_msgs=[{"role": "system", "content": _SUGGESTIONS_SYSTEM_PROMPT}],
+                system_msgs=[{"role": "system", "content": system_prompt}],
                 tools=[_SUBMIT_SUGGESTIONS_TOOL],
                 tool_choice=ToolChoice.REQUIRED,
                 temperature=0.2,
@@ -714,6 +731,30 @@ class ResumeGuidanceModule:
             trace_source = "llm"
 
         details = baseline["details"]
+        scores = diagnosis.get("scores")
+        if isinstance(scores, Mapping) and all(
+            type(scores.get(key)) is int for key in ("content", "interview", "matching")
+        ):
+            content, interview, matching = (
+                _clamp_score(scores[key]) for key in ("content", "interview", "matching")
+            )
+            baseline["summary"].update(
+                content_score=content,
+                quality_score=content,
+                interview_score=interview,
+                competitiveness_score=interview,
+                matching_score=matching,
+                overall_score=_clamp_score(
+                    content * 0.4 + interview * 0.3 + matching * 0.3
+                ),
+                screening_score=_clamp_score(
+                    content * 0.45 + interview * 0.35 + matching * 0.2
+                ),
+            )
+            for key, score in zip(
+                ("content", "interview", "matching"), (content, interview, matching)
+            ):
+                details["dimensions"][key]["score"] = score
         details["overall_evaluation"] = _clean_text(
             diagnosis.get("overall_evaluation"), max_length=500
         ) or details["overall_evaluation"]

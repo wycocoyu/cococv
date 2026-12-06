@@ -189,7 +189,7 @@ def test_engine_emits_evidence_progress_while_llm_is_still_running():
     assert payload["details"]["diagnosis_source"] == "llm"
 
 
-def test_guidance_module_returns_one_assessment_with_read_only_suggestions():
+def test_guidance_module_returns_diagnosis_without_eager_suggestions():
     llm = FakeDiagnosisLLM()
     payload = asyncio.run(
         ResumeGuidanceModule(llm=llm).assess(RESUME, "我要优化简历")
@@ -198,7 +198,7 @@ def test_guidance_module_returns_one_assessment_with_read_only_suggestions():
     assert len(llm.calls) == 1
     system_prompt = llm.calls[0]["system_msgs"][0]["content"]
     assert "[Skill: resume-diagnosis]" in system_prompt
-    assert "[Skill: resume-suggest]" in system_prompt
+    assert "[Skill: resume-suggest]" not in system_prompt
     assert payload["schema_version"] == "2.0"
     assert payload["assessment_id"].startswith("assessment_")
     assert payload["resume_ref"]["id"] == "llm-diagnosis-test"
