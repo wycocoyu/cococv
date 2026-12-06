@@ -67,9 +67,12 @@ vi.mock('@/components/chat/ResumeSelector', () => ({
     <button onClick={onCreateResume}>Create resume</button>
   ),
 }))
+let timelineProps: ComponentProps<typeof MessageTimeline>
 vi.mock('@/components/agent-chat/MessageTimeline', () => ({
-  default: ({ messages, loadedResumes }: ComponentProps<typeof MessageTimeline>) => (
-    <>
+  default: (props: ComponentProps<typeof MessageTimeline>) => {
+    timelineProps = props
+    const { messages, loadedResumes } = props
+    return <>
       <ol data-testid="messages">
         {messages.map((message) => (
           <li key={message.id} data-role={message.role}>{message.content}</li>
@@ -77,7 +80,7 @@ vi.mock('@/components/agent-chat/MessageTimeline', () => ({
       </ol>
       <output data-testid="loaded-resumes">{JSON.stringify(loadedResumes)}</output>
     </>
-  ),
+  },
 }))
 vi.mock('@/components/agent-chat/AgentPdfPreviewPanel', () => ({
   default: ({ resumeName }: ComponentProps<typeof AgentPdfPreviewPanel>) => (
@@ -170,6 +173,34 @@ describe('CocoChat conversation creation', () => {
     expect(button).toBeDefined()
     await act(async () => button!.click())
   }
+
+  it.each([
+    { type: 'collect_facts', index: 2 },
+    { type: 'apply_all' },
+  ] as const)('submits gap answers after card action $type', async (action) => {
+    await render('/agent/new?mode=create')
+    await act(async () => timelineProps.onSuggestionClick?.('补充建议中的信息', action))
+    expect(stream.sendMessage).toHaveBeenLastCalledWith('补充建议中的信息', null, action)
+
+    await act(async () => timelineProps.askQuestionHandler!.onSubmit([
+      { question: '成果指标是多少？', header: '成果', choice: 'fill', value: '提升20%' },
+    ]))
+    expect(stream.sendMessage).toHaveBeenLastCalledWith(
+      '我确认这些信息：成果 提升20%', null, { type: 'submit_facts' },
+    )
+  })
+
+  it('keeps ordinary answers unstructured after an unrelated turn', async () => {
+    await render('/agent/new?mode=create')
+    await act(async () => timelineProps.onSuggestionClick?.('补充建议中的信息', { type: 'collect_facts', index: 2 }))
+    await act(async () => timelineProps.onSuggestionClick?.('我们聊聊面试准备'))
+    await act(async () => timelineProps.askQuestionHandler!.onSubmit([
+      { question: '目标岗位？', header: '岗位', choice: 'fill', value: '后端开发' },
+    ]))
+    expect(stream.sendMessage).toHaveBeenLastCalledWith(
+      '我确认这些信息：岗位 后端开发', null, undefined,
+    )
+  })
 
   it('keeps ordinary entry blank without replacing existing local history', async () => {
     const saved = saveLocalAgentSession('history-1', historyMessages)

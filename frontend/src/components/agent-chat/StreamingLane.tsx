@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import type { AgentCardAction } from "@/services/agentStream";
 import StreamingOutputPanel from "@/components/chat/StreamingOutputPanel";
 import type { ConversationRunState } from "@/agent-presentation/model";
 import type { AskQuestionContextValue } from "@/components/agent-chat/AskQuestionContext";
@@ -20,7 +21,7 @@ interface SearchData {
 interface StreamingLaneProps {
   conversationRun: ConversationRunState;
   isProcessing: boolean;
-  onSuggestionClick?: (msg: string) => void;
+  onSuggestionClick?: (msg: string, action?: AgentCardAction) => void;
   stripResumeEditMarkdown: (content: string) => string;
   onOpenSearchPanel: (data: SearchData) => void;
   onResponseTypewriterComplete: (runId: string) => void;
@@ -110,7 +111,7 @@ export default function StreamingLane({
           askQuestionHandler={askQuestionHandler}
           onConversationAction={(action) => {
             if (action.type === "send_message") {
-              onSuggestionClick?.(action.message);
+              onSuggestionClick?.(action.message, action.action);
             } else if (action.type === "search.open") {
               onOpenSearchPanel(action.data as unknown as SearchData);
             }
