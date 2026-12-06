@@ -20,7 +20,9 @@ import { ParseImportTimerBadge } from "@/components/agent-chat/ParseImportTimerB
 import { ThinkingIndicator } from "@/components/agent-chat/ThinkingIndicator";
 import { ImportSuccessCard, ApplyDoneCard } from "@/components/agent-chat/ImportSuccessCard";
 import AgentProcessTimeline from "@/components/agent-chat/AgentProcessTimeline";
-import ConversationTurnView from "@/components/agent-chat/ConversationTurnView";
+import ConversationTurnView, { type ConversationAction } from "@/components/agent-chat/ConversationTurnView";
+import ConversationArtifactStack from "./ConversationArtifactStack";
+import type { ArtifactTab } from "./AgentPdfPreviewPanel";
 import { createHistoryConversationPresentation } from "@/agent-presentation/ConversationSnapshotAdapter";
 import type { PendingPatch } from "@/contexts/ResumeContext";
 import type { Message } from "@/types/chat";
@@ -72,6 +74,8 @@ interface StructuredEventEntry {
 }
 
 interface MessageTimelineProps {
+  preferWorkspaceArtifacts?: boolean;
+  onOpenArtifact?: (tab: ArtifactTab) => void;
   messages: Message[];
   loadedResumes: LoadedResumeItem[];
   searchResults: SearchResultEntry[];
@@ -152,6 +156,8 @@ function sanitizeResumeDiffData(diff?: { before?: string; after?: string } | nul
 }
 
 export default function MessageTimeline({
+  preferWorkspaceArtifacts = false,
+  onOpenArtifact,
   messages,
   loadedResumes,
   searchResults,
@@ -171,6 +177,21 @@ export default function MessageTimeline({
   onGoEditor,
   askQuestionHandler,
 }: MessageTimelineProps) {
+  const handleAction = (action: ConversationAction) => {
+    if (action.type === "send_message") {
+      onSuggestionClick?.(action.message, action.action);
+    } else if (action.type === "artifact.open") {
+      onOpenArtifact?.(action.tab);
+    } else if (action.type === "search.open") {
+      onOpenSearchPanel(action.data as unknown as SearchData);
+    } else if (action.type === "resume.open") {
+      const resume = action.data.resume as { id?: string } | undefined;
+      const target = loadedResumes.find((item) => item.id === resume?.id);
+      if (target) onOpenResume(target);
+    } else if (action.type === "resume.selector.open") {
+      onOpenResumeSelector();
+    }
+  };
   const isPlaceholderThought = (text: string) => text === "正在思考...";
   return (
     <>
@@ -349,23 +370,8 @@ export default function MessageTimeline({
               <ConversationTurnView
                 model={snapshotPresentation}
                 mode="history"
-                onAction={(action) => {
-                  if (action.type === "send_message") {
-                    onSuggestionClick?.(action.message, action.action);
-                  } else if (action.type === "search.open") {
-                    onOpenSearchPanel(action.data as unknown as SearchData);
-                  } else if (action.type === "resume.open") {
-                    const resume = action.data.resume as
-                      | { id?: string }
-                      | undefined;
-                    const target = loadedResumes.find(
-                      (item) => item.id === resume?.id,
-                    );
-                    if (target) onOpenResume(target);
-                  } else if (action.type === "resume.selector.open") {
-                    onOpenResumeSelector();
-                  }
-                }}
+                preferWorkspaceArtifacts={preferWorkspaceArtifacts}
+                onAction={handleAction}
                 onPresentationSignal={() => {}}
                 askQuestionHandler={askQuestionHandler}
               />
@@ -462,7 +468,20 @@ export default function MessageTimeline({
                     </div>
                   )}
 
-                  {diagnosisForMessage.length > 0 && (
+                  {preferWorkspaceArtifacts && (
+                    <ConversationArtifactStack
+                      preferWorkspaceArtifacts
+                      artifacts={[...diagnosisForMessage, ...structuredForMessage].map((data, index) => ({
+                        artifactId: `${msg.id}-${data.type}-${index}`,
+                        kind: data.type,
+                        payload: { ...data },
+                      }))}
+                      onAction={handleAction}
+                      askQuestionHandler={askQuestionHandler}
+                    />
+                  )}
+
+                  {!preferWorkspaceArtifacts && diagnosisForMessage.length > 0 && (
                     <DiagnosisToolCards
                       items={diagnosisForMessage}
                       className="mb-4 mt-2"
@@ -470,7 +489,7 @@ export default function MessageTimeline({
                     />
                   )}
 
-                  {structuredForMessage.length > 0 && (
+                  {!preferWorkspaceArtifacts && structuredForMessage.length > 0 && (
                     <StructuredCards
                       items={structuredForMessage}
                       className="mb-4 mt-2"

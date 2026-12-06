@@ -1,11 +1,27 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { EyeOff, Minus, Plus, RefreshCw, X, Download, Save, Check, Loader2 } from "lucide-react";
 import { PDFViewerSelector } from "@/components/PDFEditor";
 import CustomScrollbar from "@/components/common/CustomScrollbar";
 import { useLocale } from "@/contexts/LocaleContext";
+import { DEFAULT_MENU_SECTIONS, type ResumeData } from "@/pages/Workspace/v2/types";
+import { toBuilderResumeData } from "@/pages/Builder/adapter";
+import { DEFAULT_TEMPLATE_SETTINGS } from "@/pages/Builder/settings";
+import { ResumeRenderer } from "@/pages/Builder/templates/ResumeRenderer";
+import type { ResumeDiagnosisStructuredData } from "@/types/resumeDiagnosis";
+import type { AgentCardAction } from "@/services/agentStream";
+import DiagnosisToolCards from "./DiagnosisToolCards";
+import { ResumeSuggestionsStructuredCard } from "./StructuredCardRegistry";
+
+export type ArtifactTab = "resume" | "diagnosis" | "suggestions";
 
 interface AgentPdfPreviewPanelProps {
   resumeName?: string;
+  resumeData?: ResumeData | null;
+  diagnosisArtifact?: ResumeDiagnosisStructuredData | null;
+  suggestionsArtifact?: Record<string, unknown> | null;
+  activeTab?: ArtifactTab;
+  onTabChange?: (tab: ArtifactTab) => void;
+  onArtifactAction?: (message: string, action?: AgentCardAction) => void;
   pdfBlob: Blob | null;
   loading: boolean;
   progress?: string;
@@ -27,9 +43,20 @@ const MIN_SCALE = 0.5;
 const MAX_SCALE = 2.5;
 const ZOOM_STEP = 0.25;
 const BASE_PDF_WIDTH = 595;
+const STRUCTURED_PREVIEW_SETTINGS = {
+  ...DEFAULT_TEMPLATE_SETTINGS,
+  template: "swiss-single" as const,
+  margins: { top: 5, bottom: 5, left: 5, right: 5 },
+};
 
 export default function AgentPdfPreviewPanel({
   resumeName,
+  resumeData,
+  diagnosisArtifact,
+  suggestionsArtifact,
+  activeTab,
+  onTabChange,
+  onArtifactAction,
   pdfBlob,
   loading,
   progress,
@@ -42,6 +69,57 @@ export default function AgentPdfPreviewPanel({
   onToggleConceal,
 }: AgentPdfPreviewPanelProps) {
   const { t } = useLocale();
+  const [localTab, setLocalTab] = useState<ArtifactTab>("resume");
+  const requestedTab = activeTab ?? localTab;
+  const selectedTab =
+    (requestedTab === "diagnosis" && !diagnosisArtifact) ||
+    (requestedTab === "suggestions" && !suggestionsArtifact)
+      ? "resume"
+      : requestedTab;
+  const tabs: { id: ArtifactTab; label: string }[] = [
+    { id: "resume", label: "简历产物" },
+    ...(diagnosisArtifact ? [{ id: "diagnosis" as const, label: "诊断报告" }] : []),
+    ...(suggestionsArtifact ? [{ id: "suggestions" as const, label: "修改建议" }] : []),
+  ];
+  const workspaceId = useId();
+  const tabListHasFocus = useRef(false);
+  const tabRefs = useRef<Partial<Record<ArtifactTab, HTMLButtonElement | null>>>({});
+  const isWorkspace = resumeData !== undefined || diagnosisArtifact !== undefined || suggestionsArtifact !== undefined;
+  const standaloneArtifact = !resumeData && (diagnosisArtifact || suggestionsArtifact);
+  const structuredResume = useMemo(() => {
+    if (!resumeData || pdfBlob) return null;
+    return toBuilderResumeData({
+      ...resumeData,
+      // Builder's fallback section metadata omits full-time work experience.
+      menuSections: resumeData.menuSections.length ? resumeData.menuSections : DEFAULT_MENU_SECTIONS,
+    });
+  }, [resumeData, pdfBlob]);
+
+  const selectTab = (tab: ArtifactTab) => {
+    setLocalTab(tab);
+    onTabChange?.(tab);
+    tabRefs.current[tab]?.focus();
+  };
+
+  const handleTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
+    let nextIndex: number;
+    switch (event.key) {
+      case "ArrowRight": nextIndex = (index + 1) % tabs.length; break;
+      case "ArrowLeft": nextIndex = (index - 1 + tabs.length) % tabs.length; break;
+      case "Home": nextIndex = 0; break;
+      case "End": nextIndex = tabs.length - 1; break;
+      default: return;
+    }
+    event.preventDefault();
+    selectTab(tabs[nextIndex].id);
+  };
+
+  useEffect(() => {
+    if (tabListHasFocus.current) {
+      tabRefs.current[selectedTab]?.focus();
+    }
+  }, [selectedTab]);
+
   const containerRef = useRef<HTMLDivElement>(null);
   const [autoScale, setAutoScale] = useState(1);
   const [userScale, setUserScale] = useState<number | null>(null);
@@ -53,7 +131,7 @@ export default function AgentPdfPreviewPanel({
   const displayPercent = Math.round(effectiveScale * 100);
 
   useEffect(() => {
-    if (!containerRef.current || !pdfBlob) return;
+    if (!containerRef.current || !pdfBlob || selectedTab !== "resume" || concealed) return;
 
     const updateScale = () => {
       const container = containerRef.current;
@@ -77,7 +155,7 @@ export default function AgentPdfPreviewPanel({
       observer.disconnect();
       window.removeEventListener("resize", updateScale);
     };
-  }, [pdfBlob]);
+  }, [pdfBlob, selectedTab, concealed]);
 
   const applyPercentInput = (raw: string) => {
     const value = parseFloat(raw.replace(/[^\d.]/g, ""));
@@ -136,30 +214,30 @@ export default function AgentPdfPreviewPanel({
   return (
     <CustomScrollbar
       as="aside"
-      className={`relative flex-col border-l border-chat-border bg-chat-canvas transition-all duration-500 dark:border-slate-800 dark:bg-slate-950 ${
+      className={`fixed inset-0 z-30 flex-col border-l border-slate-200 bg-chat-canvas transition-shadow duration-500 lg:relative lg:inset-auto lg:z-auto dark:border-slate-800 dark:bg-slate-950 ${
         // concealed：display:none 视觉隐藏但保持挂载——PDF blob、缩放、滚动
         // 位置全保留，展开零等待；对话区随 flex 自动占满整行
-        concealed ? "hidden" : "flex w-[45%] min-w-[420px]"
+        concealed ? "hidden" : "flex w-full min-w-0 lg:w-[45%] lg:min-w-[420px]"
       } ${justUpdated && !concealed ? "ring-2 ring-inset ring-blue-400/70 animate-pulse" : ""}`}
     >
       <div className="sticky top-0 z-20 shrink-0 border-b border-chat-border/80 bg-chat-canvas/95 px-5 py-3.5 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-950/95">
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 flex-1">
             <h2 className="text-sm font-semibold text-chat-ink dark:text-slate-100">
-              {t("chat.preview.title")}
+              {isWorkspace ? "简历工作台" : t("chat.preview.title")}
             </h2>
             {resumeName && (
               <p className="mt-0.5 truncate text-xs text-chat-ink-muted">{resumeName}</p>
             )}
           </div>
-          <div className="inline-flex shrink-0 items-center gap-0.5 rounded-none fresh:rounded-lg border-2 fresh:border border-black fresh:border-slate-200 fresh:border-slate-200 bg-chat-surface p-1 shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm dark:border-white dark:bg-slate-900/90 dark:shadow-[2px_2px_0px_0px_#ffffff]">
-            {onSave && (
+          <div className="inline-flex shrink-0 flex-wrap items-center gap-0.5 rounded-xl border border-slate-200/90 bg-white/95 p-1 shadow-sm dark:border-slate-700/80 dark:bg-slate-900/95">
+            {selectedTab === "resume" && onSave && (
               <button
                 type="button"
                 onClick={handleSave}
                 disabled={saveState === "saving"}
                 title={t("chat.preview.saveTitle")}
-                className={`inline-flex items-center gap-1.5 rounded-none fresh:rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed ${
+                className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed ${
                   saveState === "saved"
                     ? "text-emerald-600 dark:text-emerald-400"
                     : saveState === "error"
@@ -183,51 +261,129 @@ export default function AgentPdfPreviewPanel({
                       : t("chat.preview.save")}
               </button>
             )}
-            <button
-              type="button"
-              onClick={handleDownload}
-              disabled={!pdfBlob}
-              title={t("chat.preview.downloadTitle")}
-              className="inline-flex items-center gap-1.5 rounded-none fresh:rounded-lg border border-black fresh:border-slate-200 bg-emerald-600 px-2.5 py-1.5 text-xs font-medium text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <Download className="size-3.5" strokeWidth={2.25} />
-              {t("chat.preview.download")}
-            </button>
-            <span className="mx-0.5 h-4 w-px bg-black/80 dark:bg-slate-700" aria-hidden />
+            {selectedTab === "resume" && (
+              <>
+                <button
+                  type="button"
+                  onClick={handleDownload}
+                  disabled={!pdfBlob}
+                  title={t("chat.preview.downloadTitle")}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white/95 px-2.5 py-1.5 text-xs font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-200 dark:hover:bg-slate-800"
+                >
+                  <Download className="size-3.5" strokeWidth={2.25} />
+                  {t("chat.preview.download")}
+                </button>
+                <span className="mx-0.5 h-4 w-px bg-slate-200 dark:bg-slate-700" aria-hidden />
+              </>
+            )}
             {onToggleConceal && (
               <button
                 type="button"
                 onClick={onToggleConceal}
                 title={t("chat.preview.conceal")}
                 aria-label={t("chat.preview.conceal")}
-                className="inline-flex size-8 items-center justify-center rounded-none fresh:rounded-lg text-chat-ink-muted transition-colors hover:bg-chat-canvas hover:text-chat-ink dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+                className="inline-flex size-8 items-center justify-center rounded-xl text-chat-ink-muted transition-colors hover:bg-chat-canvas hover:text-chat-ink dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
               >
                 <EyeOff className="size-3.5" strokeWidth={2.25} />
               </button>
             )}
-            <button
-              type="button"
-              onClick={onRerender}
-              disabled={loading}
-              title={loading ? t("chat.preview.rendering") : t("chat.preview.rerender")}
-              className="inline-flex size-8 items-center justify-center rounded-none fresh:rounded-lg text-chat-ink-muted transition-colors hover:bg-chat-canvas hover:text-chat-ink disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
-            >
-              <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} strokeWidth={2.25} />
-            </button>
+            {selectedTab === "resume" && (
+              <button
+                type="button"
+                onClick={onRerender}
+                disabled={loading}
+                title={loading ? t("chat.preview.rendering") : t("chat.preview.rerender")}
+                className="inline-flex size-8 items-center justify-center rounded-xl text-chat-ink-muted transition-colors hover:bg-chat-canvas hover:text-chat-ink disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+              >
+                <RefreshCw className={`size-3.5 ${loading ? "animate-spin" : ""}`} strokeWidth={2.25} />
+              </button>
+            )}
             <button
               type="button"
               onClick={onClose}
               title={t("chat.preview.close")}
-              className="inline-flex size-8 items-center justify-center rounded-none fresh:rounded-lg text-chat-ink-muted transition-colors hover:bg-chat-canvas hover:text-chat-ink dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+              className="inline-flex size-8 items-center justify-center rounded-xl text-chat-ink-muted transition-colors hover:bg-chat-canvas hover:text-chat-ink dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             >
               <X className="size-4" strokeWidth={2.25} />
             </button>
           </div>
         </div>
+        <div
+          role="tablist"
+          aria-label="简历产物工作台"
+          onFocus={() => { tabListHasFocus.current = true; }}
+          onBlur={(event) => { tabListHasFocus.current = event.currentTarget.contains(event.relatedTarget); }}
+          className="mt-3 flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-900"
+        >
+          {tabs.map((tab, index) => (
+            <button
+              key={tab.id}
+              ref={(node) => { tabRefs.current[tab.id] = node; }}
+              id={`${workspaceId}-tab-${tab.id}`}
+              role="tab"
+              type="button"
+              aria-selected={selectedTab === tab.id}
+              aria-controls={`${workspaceId}-panel-${tab.id}`}
+              tabIndex={selectedTab === tab.id ? 0 : -1}
+              onClick={() => selectTab(tab.id)}
+              onKeyDown={(event) => handleTabKeyDown(event, index)}
+              className={`flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                selectedTab === tab.id
+                  ? "bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-slate-100"
+                  : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      <div ref={containerRef} className="relative min-h-0 flex-1 overflow-auto bg-chat-canvas dark:bg-slate-950" style={{ scrollbarGutter: 'stable' }}>
-        {!pdfBlob && loading && (
+      <div
+        ref={containerRef}
+        id={`${workspaceId}-panel-resume`}
+        role="tabpanel"
+        aria-labelledby={`${workspaceId}-tab-resume`}
+        tabIndex={0}
+        hidden={selectedTab !== "resume"}
+        className="relative min-h-0 flex-1 overflow-auto bg-chat-canvas dark:bg-slate-950"
+        style={{ scrollbarGutter: "stable" }}
+      >
+        {structuredResume && (
+          <div className="space-y-3 p-4">
+            <div role="status" className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white/95 px-3 py-2 text-xs text-slate-500 shadow-sm dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-400">
+              {loading && <Loader2 className="size-3.5 shrink-0 animate-spin" />}
+              <span className="min-w-0 flex-1 break-words" title={error || undefined}>
+                {loading
+                  ? progress || t("chat.preview.renderingMsg")
+                  : error
+                    ? "PDF 暂不可用，简历内容已保留"
+                    : "PDF 尚未生成，可先查看简历内容"}
+              </span>
+              {!loading && (
+                <button
+                  type="button"
+                  onClick={onRerender}
+                  className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 font-medium text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-slate-800"
+                >
+                  <RefreshCw className="size-3.5" />
+                  {error ? t("chat.preview.retry") : "生成 PDF"}
+                </button>
+              )}
+            </div>
+            <article aria-label="简历结构化预览" className="overflow-hidden break-words rounded-2xl border border-slate-200 bg-white/95 shadow-sm dark:border-slate-700 dark:bg-slate-900/95">
+              <ResumeRenderer resumeData={structuredResume} settings={STRUCTURED_PREVIEW_SETTINGS} themeAware />
+            </article>
+          </div>
+        )}
+
+        {!pdfBlob && !resumeData && (standaloneArtifact || (isWorkspace && !loading && !error)) && (
+          <div className="p-5 text-sm leading-6 text-slate-500 dark:text-slate-400">
+            暂无简历产物，请先在对话中选择或创建简历。已有的诊断报告和修改建议可在上方标签中查看。
+          </div>
+        )}
+
+        {!pdfBlob && !resumeData && !standaloneArtifact && loading && (
           <div className="flex h-full min-h-[320px] items-center justify-center">
             <div className="text-center">
               <div className="mx-auto mb-3 size-8 animate-spin rounded-full border-2 border-blue-500 border-t-transparent" />
@@ -236,14 +392,14 @@ export default function AgentPdfPreviewPanel({
           </div>
         )}
 
-        {!pdfBlob && !loading && error && (
+        {!pdfBlob && !resumeData && !standaloneArtifact && !loading && error && (
           <div className="flex h-full min-h-[320px] items-center justify-center px-6">
             <div className="max-w-sm text-center">
               <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
               <button
                 type="button"
                 onClick={onRerender}
-                className="mt-4 inline-flex items-center gap-1.5 rounded-none fresh:rounded-lg border border-black fresh:border-slate-200 bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-600 transition-colors hover:bg-blue-100 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-400 dark:hover:bg-blue-900/40"
+                className="mt-4 inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white/95 px-3 py-1.5 text-xs font-medium text-blue-600 shadow-sm transition-colors hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-900/95 dark:text-blue-400 dark:hover:bg-slate-800"
               >
                 <RefreshCw className="size-3.5" /> {t("chat.preview.retry")}
               </button>
@@ -253,21 +409,54 @@ export default function AgentPdfPreviewPanel({
 
         {pdfBlob && (
           <div className="flex min-h-full justify-center px-4 py-6 pb-20">
-            <div className="h-fit rounded-sm bg-white shadow-[0_8px_30px_rgba(15,23,42,0.12)] ring-1 ring-black/5">
+            <div className="h-fit overflow-hidden rounded-xl border border-slate-200 bg-white/95 shadow-sm dark:border-slate-700 dark:bg-slate-900/95">
               <PDFViewerSelector pdfBlob={pdfBlob} scale={effectiveScale} />
             </div>
           </div>
         )}
       </div>
 
-      {pdfBlob && (
+      {diagnosisArtifact && (
+        <div
+          id={`${workspaceId}-panel-diagnosis`}
+          role="tabpanel"
+          aria-labelledby={`${workspaceId}-tab-diagnosis`}
+          tabIndex={0}
+          hidden={selectedTab !== "diagnosis"}
+          className="min-h-0 flex-1 overflow-auto p-4"
+        >
+          <DiagnosisToolCards items={[diagnosisArtifact]} onActionClick={onArtifactAction} />
+        </div>
+      )}
+
+      {suggestionsArtifact && (
+        <div
+          id={`${workspaceId}-panel-suggestions`}
+          role="tabpanel"
+          aria-labelledby={`${workspaceId}-tab-suggestions`}
+          tabIndex={0}
+          hidden={selectedTab !== "suggestions"}
+          className="min-h-0 flex-1 overflow-auto p-4"
+        >
+          <ResumeSuggestionsStructuredCard
+            data={{
+              ...suggestionsArtifact,
+              type: "resume_suggestions",
+              payload: (suggestionsArtifact.payload ?? suggestionsArtifact) as Record<string, unknown>,
+            }}
+            onAction={onArtifactAction}
+          />
+        </div>
+      )}
+
+      {selectedTab === "resume" && pdfBlob && (
         <div className="pointer-events-none absolute inset-x-0 bottom-5 z-20 flex justify-center">
-          <div className="pointer-events-auto flex items-center gap-2 rounded-none fresh:rounded-lg border-2 fresh:border border-black fresh:border-slate-200 fresh:border-slate-200 bg-white px-3 py-1.5 shadow-[3px_3px_0px_0px_#000000] fresh:shadow-sm dark:border-white dark:bg-slate-900/95 dark:shadow-[3px_3px_0px_0px_#ffffff]">
+          <div className="pointer-events-auto flex items-center gap-2 rounded-xl border border-slate-200 bg-white/95 px-3 py-1.5 shadow-sm dark:border-slate-700 dark:bg-slate-900/95">
             <button
               type="button"
               onClick={handleZoomOut}
               disabled={effectiveScale <= MIN_SCALE}
-              className="inline-flex size-8 items-center justify-center rounded-none fresh:rounded-lg text-slate-600 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="inline-flex size-8 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-300 dark:hover:bg-slate-800"
               title={t("ws.preview.zoomOut")}
             >
               <Minus className="size-4" />
@@ -293,7 +482,7 @@ export default function AgentPdfPreviewPanel({
               type="button"
               onClick={handleZoomIn}
               disabled={effectiveScale >= MAX_SCALE}
-              className="inline-flex size-8 items-center justify-center rounded-none fresh:rounded-lg text-slate-600 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-300 dark:hover:bg-slate-800"
+              className="inline-flex size-8 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-300 dark:hover:bg-slate-800"
               title={t("ws.preview.zoomIn")}
             >
               <Plus className="size-4" />
@@ -305,7 +494,7 @@ export default function AgentPdfPreviewPanel({
                 <button
                   type="button"
                   onClick={handleFitWidth}
-                  className="rounded-none fresh:rounded-lg px-2 py-1 text-xs font-medium text-blue-600 transition-colors hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-slate-800"
+                  className="rounded-xl px-2 py-1 text-xs font-medium text-blue-600 transition-colors hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-slate-800"
                 >
                   {t("ws.preview.fitWidth")}
                 </button>

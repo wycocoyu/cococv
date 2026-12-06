@@ -8,6 +8,7 @@ import ConversationTurnView, {
 import type { AskQuestionContextValue } from "@/components/agent-chat/AskQuestionContext";
 
 export interface StreamingOutputPanelProps {
+  preferWorkspaceArtifacts?: boolean;
   conversationRun: ConversationRunState;
   isProcessing: boolean;
   onResponseTypewriterComplete?: (runId: string) => void;
@@ -20,6 +21,7 @@ export interface StreamingOutputPanelProps {
  * presentation module; this component only bridges real render acknowledgements.
  */
 export default function StreamingOutputPanel({
+  preferWorkspaceArtifacts,
   conversationRun,
   isProcessing,
   onResponseTypewriterComplete,
@@ -53,6 +55,7 @@ export default function StreamingOutputPanel({
   }
   return (
     <ConversationTurnView
+      preferWorkspaceArtifacts={preferWorkspaceArtifacts}
       model={model}
       mode="live"
       onAction={(action) => onConversationAction?.(action)}

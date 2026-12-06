@@ -61,6 +61,41 @@ describe("MessageTimeline · 用户气泡长文折叠", () => {
     expect(container.textContent).not.toContain(jdBody.slice(0, 40));
   });
 
+  it.each(["legacy", "snapshot"])("opens workspace suggestions from %s history", (source) => {
+    const data = {
+      type: "resume_suggestions",
+      payload: { suggestions: [{
+        suggestion_id: "s1", assessment_id: "a1", section: "experience",
+        severity: "warning", title: "突出项目结果", original: "负责开发",
+        recommendation: "补充项目效果", evidence: "原始经历", requires_facts: [], status: "proposed",
+      }] },
+    };
+    const message: Message = { id: "a1", role: "assistant", content: "建议已就绪", timestamp: "t1" };
+    if (source === "snapshot") {
+      message.turnSnapshot = {
+        version: 1, runId: "run1", messageId: "a1", role: "assistant", process: [],
+        response: message.content, completedAt: "t1", suggestions: [],
+        artifacts: [{ artifactId: "suggestions1", kind: data.type, payload: data }],
+      };
+    }
+    const onOpenArtifact = vi.fn();
+    act(() => root.render(
+      <MessageTimeline
+        {...BASE_PROPS}
+        messages={[message]}
+        structuredEvents={source === "legacy" ? [{ messageId: "a1", data }] : []}
+        preferWorkspaceArtifacts
+        onOpenArtifact={onOpenArtifact}
+      />,
+    ));
+    expect(container.textContent).toContain("修改建议清单");
+    expect(container.textContent).not.toContain("补充项目效果");
+    const open = [...container.querySelectorAll("button")].find((item) => item.textContent?.includes("查看产物"));
+    expect(open).toBeTruthy();
+    act(() => open!.click());
+    expect(onOpenArtifact).toHaveBeenCalledWith("suggestions");
+  });
+
   it("keeps ordinary user messages verbatim", () => {
     const messages: Message[] = [
       { id: "u-1", role: "user", content: "帮我优化实习经历", timestamp: "t1" },

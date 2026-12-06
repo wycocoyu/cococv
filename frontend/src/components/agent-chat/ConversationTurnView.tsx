@@ -19,6 +19,7 @@ export type ConversationAction =
   | { type: "send_message"; message: string; action?: AgentCardAction }
   | { type: "search.open"; data: Record<string, unknown> }
   | { type: "resume.open"; data: Record<string, unknown> }
+  | { type: "artifact.open"; tab: "resume" | "diagnosis" | "suggestions" }
   | { type: "resume.selector.open" };
 
 interface ConversationTurnViewProps {
@@ -27,6 +28,8 @@ interface ConversationTurnViewProps {
   onAction(action: ConversationAction): void;
   onPresentationSignal(signal: PresentationSignal): void;
   askQuestionHandler?: AskQuestionContextValue;
+  preferWorkspaceArtifacts?: boolean;
+  compactArtifacts?: boolean;
 }
 
 export default function ConversationTurnView({
@@ -35,6 +38,8 @@ export default function ConversationTurnView({
   onAction,
   onPresentationSignal,
   askQuestionHandler,
+  preferWorkspaceArtifacts,
+  compactArtifacts,
 }: ConversationTurnViewProps) {
   const isLive = mode === "live";
   const processNodes = projectLegacyProcessNodes(model.process);
@@ -133,6 +138,8 @@ export default function ConversationTurnView({
               onAction={onAction}
               askQuestionHandler={askQuestionHandler}
               useLivePatchState={isLive}
+              preferWorkspaceArtifacts={preferWorkspaceArtifacts}
+              compactArtifacts={compactArtifacts}
             />
           )}
         </AssistantPaperCard>

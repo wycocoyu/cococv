@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useId, useState, type ReactNode } from "react";
+import { ListChecks, Stethoscope } from "lucide-react";
 
 import DiagnosisToolCards from "@/components/agent-chat/DiagnosisToolCards";
 import {
@@ -71,11 +72,68 @@ function toPendingPatch(
   };
 }
 
+function CompactArtifactEntry({
+  title,
+  badge,
+  summary,
+  icon,
+  onOpen,
+  children,
+}: {
+  title: string;
+  badge: string;
+  summary?: string;
+  icon: ReactNode;
+  onOpen(): void;
+  children: ReactNode;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const previewId = useId();
+
+  return (
+    <section aria-label={title} className="my-2 min-w-0 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-sm dark:border-slate-700/80 dark:bg-slate-900">
+      <div className="flex items-start gap-3">
+        <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-blue-50/70 text-blue-600 dark:bg-blue-500/10 dark:text-blue-400">
+          {icon}
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{title}</h3>
+            <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs tabular-nums text-slate-600 dark:bg-slate-800 dark:text-slate-300">{badge}</span>
+          </div>
+          {summary && <p className="mt-1 truncate text-xs text-slate-500 dark:text-slate-400" title={summary}>{summary}</p>}
+          <div className="mt-3 flex items-center gap-3">
+            <button
+              type="button"
+              onClick={onOpen}
+              className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
+            >
+              查看产物 <span aria-hidden="true">→</span>
+            </button>
+            <button
+              type="button"
+              aria-expanded={expanded}
+              aria-controls={previewId}
+              onClick={() => setExpanded((value) => !value)}
+              className="rounded-lg px-2 py-1.5 text-xs text-slate-500 transition-colors hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-slate-400 dark:hover:text-slate-100"
+            >
+              {expanded ? "收起" : "展开"}
+            </button>
+          </div>
+        </div>
+      </div>
+      <div id={previewId} hidden={!expanded}>{expanded && children}</div>
+    </section>
+  );
+}
+
 interface ConversationArtifactStackProps {
   artifacts: ConversationRunState["artifacts"];
   onAction(action: ConversationAction): void;
   askQuestionHandler?: AskQuestionContextValue;
   useLivePatchState?: boolean;
+  preferWorkspaceArtifacts?: boolean;
+  compactArtifacts?: boolean;
   className?: string;
 }
 
@@ -84,15 +142,20 @@ export default function ConversationArtifactStack({
   onAction,
   askQuestionHandler,
   useLivePatchState = false,
+  preferWorkspaceArtifacts = false,
+  compactArtifacts = false,
   className = "",
 }: ConversationArtifactStackProps) {
   const resumeContext = useOptionalResumeContext();
+  const useWorkspaceArtifacts = preferWorkspaceArtifacts || compactArtifacts;
   const [dismissedArtifactIds, setDismissedArtifactIds] = useState<Set<string>>(
     () => new Set(),
   );
-  const diagnosisItems = artifacts
-    .map((artifact) => artifact.payload)
-    .filter(isResumeDiagnosisStructuredData);
+  const diagnosisItems = artifacts.flatMap((artifact) =>
+    isResumeDiagnosisStructuredData(artifact.payload)
+      ? [{ artifactId: artifact.artifactId, data: artifact.payload }]
+      : [],
+  );
   const searchItems = artifacts.flatMap((artifact) => {
     if (!new Set(["search", "search_result"]).has(artifact.kind)) return [];
     const payload = artifact.payload;
@@ -159,7 +222,7 @@ export default function ConversationArtifactStack({
       },
     ];
   });
-  const structuredItems = artifacts.flatMap((artifact) => {
+  const structuredArtifacts = artifacts.flatMap((artifact) => {
     if (
       artifact.kind === "resume_diagnosis" ||
       artifact.kind === "resume_generated" ||
@@ -172,11 +235,23 @@ export default function ConversationArtifactStack({
       typeof payload.type === "string" && payload.type.trim()
         ? payload.type
         : artifact.kind;
-    return [{ ...payload, type } as StructuredEventData];
+    return [{ artifactId: artifact.artifactId, data: { ...payload, type } as StructuredEventData }];
   });
+  const suggestionItems = useWorkspaceArtifacts
+    ? structuredArtifacts.flatMap((item) => {
+        const suggestions = item.data.payload?.suggestions;
+        return item.data.type === "resume_suggestions" && Array.isArray(suggestions) && suggestions.length > 0
+          ? [{ ...item, count: suggestions.length }]
+          : [];
+      })
+    : [];
+  const structuredItems = structuredArtifacts
+    .filter((item) => !useWorkspaceArtifacts || item.data.type !== "resume_suggestions")
+    .map((item) => item.data);
 
   if (
     diagnosisItems.length === 0 &&
+    suggestionItems.length === 0 &&
     searchItems.length === 0 &&
     editDiffItems.length === 0 &&
     patchItems.length === 0 &&
@@ -188,15 +263,46 @@ export default function ConversationArtifactStack({
   }
   return (
     <div className={className}>
-      {diagnosisItems.length > 0 && (
+      {useWorkspaceArtifacts ? diagnosisItems.map((item) => (
+        <CompactArtifactEntry
+          key={item.artifactId}
+          title="简历诊断报告"
+          badge={`综合评分 ${item.data.summary.overall_score}/100`}
+          summary={item.data.details.overall_evaluation}
+          icon={<Stethoscope className="size-5" aria-hidden="true" />}
+          onOpen={() => onAction({ type: "artifact.open", tab: "diagnosis" })}
+        >
+          <DiagnosisToolCards
+            items={[item.data]}
+            className="mt-4"
+            onActionClick={(message, action) => onAction({ type: "send_message", message, action })}
+          />
+        </CompactArtifactEntry>
+      )) : diagnosisItems.length > 0 && (
         <DiagnosisToolCards
-          items={diagnosisItems}
+          items={diagnosisItems.map((item) => item.data)}
           className="mb-4 mt-2"
           onActionClick={(message, action) =>
             onAction({ type: "send_message", message, action })
           }
         />
       )}
+      {suggestionItems.map((item) => (
+        <CompactArtifactEntry
+          key={item.artifactId}
+          title="修改建议清单"
+          badge={`${item.count} 条建议`}
+          icon={<ListChecks className="size-5" aria-hidden="true" />}
+          onOpen={() => onAction({ type: "artifact.open", tab: "suggestions" })}
+        >
+          <StructuredCards
+            items={[item.data]}
+            className="mt-4"
+            askQuestionHandler={askQuestionHandler}
+            onAction={(message, action) => onAction({ type: "send_message", message, action })}
+          />
+        </CompactArtifactEntry>
+      ))}
       {searchItems.map((item, index) => {
         const metadata =
           item.metadata && typeof item.metadata === "object"
@@ -261,12 +367,15 @@ export default function ConversationArtifactStack({
           />
         </div>
       ))}
-      {resumeContext &&
+      {(resumeContext || useWorkspaceArtifacts) &&
         generatedResumes.map((item) => (
           <ResumeGeneratedCard
             key={item.artifactId}
             resume={item.resume}
             summary={item.summary}
+            onOpenArtifact={useWorkspaceArtifacts
+              ? () => onAction({ type: "artifact.open", tab: "resume" })
+              : undefined}
             onDismiss={() =>
               setDismissedArtifactIds((previous) => {
                 const next = new Set(previous);

@@ -37,7 +37,7 @@ const resume: ResumeData = {
 }
 
 function button(container: HTMLElement, text: string) {
-  return [...container.querySelectorAll('button')].find((item) => item.textContent === text)!
+  return [...container.querySelectorAll('button')].find((item) => item.textContent?.includes(text))!
 }
 
 describe('ResumeGeneratedCard', () => {
@@ -59,7 +59,10 @@ describe('ResumeGeneratedCard', () => {
     act(() => root.render(<ResumeGeneratedCard resume={resume} summary="简历已生成" onDismiss={vi.fn()} />))
 
     expect(container.textContent).toContain('简历已生成')
-    expect(container.textContent).toContain('张三')
+    const name = [...container.querySelectorAll('span')].find((item) => item.textContent === '张三')
+    expect(name?.classList.contains('rounded-full')).toBe(true)
+    expect(container.textContent).not.toContain('导入到编辑器')
+    expect(container.textContent).not.toContain('放弃')
     expect(container.textContent).toContain('3 段工作经历')
     expect(container.textContent).toContain('1 个项目')
     expect(container.textContent).toContain('1 段教育经历')
@@ -80,7 +83,7 @@ describe('ResumeGeneratedCard', () => {
     expect(container.textContent).not.toContain('段教育经历')
   })
 
-  it('imports the original resume through context and dismisses once', () => {
+  it('opens the original resume through context without dismissing', () => {
     let imported: ResumeData | null = null
     const onDismiss = vi.fn()
     function ResumeProbe() {
@@ -93,13 +96,13 @@ describe('ResumeGeneratedCard', () => {
         <ResumeGeneratedCard resume={resume} summary="简历已生成" onDismiss={onDismiss} />
       </ResumeProvider>,
     ))
-    act(() => button(container, '导入到编辑器').click())
+    act(() => button(container, '查看产物').click())
 
     expect(imported).toBe(resume)
-    expect(onDismiss).toHaveBeenCalledTimes(1)
+    expect(onDismiss).not.toHaveBeenCalled()
   })
 
-  it('discards without importing into context', () => {
+  it('closes through the accessible icon without importing into context', () => {
     let imported: ResumeData | null = null
     const onDismiss = vi.fn()
     function ResumeProbe() {
@@ -112,22 +115,42 @@ describe('ResumeGeneratedCard', () => {
         <ResumeGeneratedCard resume={resume} summary="简历已生成" onDismiss={onDismiss} />
       </ResumeProvider>,
     ))
-    act(() => button(container, '放弃').click())
+    act(() => container.querySelector<HTMLButtonElement>('[aria-label="关闭产物卡片"]')!.click())
 
     expect(imported).toBeNull()
     expect(onDismiss).toHaveBeenCalledTimes(1)
   })
 
-  it('preserves both dismiss actions without a provider', () => {
+  it.each([false, true])('opens the workspace without dismissing or importing (provider: %s)', (withProvider) => {
+    const onOpenArtifact = vi.fn()
     const onDismiss = vi.fn()
-    act(() => root.render(<ResumeGeneratedCard resume={resume} summary="简历已生成" onDismiss={onDismiss} />))
-    act(() => button(container, '导入到编辑器').click())
-    expect(onDismiss).toHaveBeenCalledTimes(1)
-    act(() => button(container, '放弃').click())
-    expect(onDismiss).toHaveBeenCalledTimes(2)
+    let imported: ResumeData | null = null
+    function ResumeProbe() {
+      imported = useResumeContext().resume
+      return null
+    }
+    const card = <ResumeGeneratedCard resume={resume} summary="简历已生成" onOpenArtifact={onOpenArtifact} onDismiss={onDismiss} />
+    act(() => root.render(withProvider ? <ResumeProvider><ResumeProbe />{card}</ResumeProvider> : card))
+    act(() => button(container, '查看产物').click())
+
+    expect(onOpenArtifact).toHaveBeenCalledTimes(1)
+    expect(onDismiss).not.toHaveBeenCalled()
+    expect(imported).toBeNull()
     for (const action of container.querySelectorAll('button')) {
       expect(action.type).toBe('button')
       expect(action.classList.contains('focus-visible:ring-2')).toBe(true)
     }
+  })
+
+  it('allows an open-only card and disables opening when no destination exists', () => {
+    const onOpenArtifact = vi.fn()
+    act(() => root.render(<ResumeGeneratedCard resume={resume} summary="简历已生成" onOpenArtifact={onOpenArtifact} />))
+    expect(container.querySelectorAll('button')).toHaveLength(1)
+    act(() => button(container, '查看产物').click())
+    expect(onOpenArtifact).toHaveBeenCalledTimes(1)
+
+    act(() => root.render(<ResumeGeneratedCard resume={resume} summary="简历已生成" />))
+    expect(button(container, '查看产物').disabled).toBe(true)
+    expect(container.querySelector('[aria-label="关闭产物卡片"]')).toBeNull()
   })
 })
