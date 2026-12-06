@@ -43,7 +43,7 @@ def test_pi_core_stream_preserves_linear_event_order(monkeypatch):
         raise AssertionError("tool should not execute")
 
     monkeypatch.setattr(pi_stream, "stream_resume_model", fake_model)
-    monkeypatch.setattr(pi_stream, "execute_resume_tool", fake_tool)
+    monkeypatch.setattr(pi_stream, "stream_resume_tool", fake_tool)
 
     agent = _FakeAgent()
     stream = pi_stream.PiCoreAgentStream(
@@ -124,7 +124,7 @@ def test_pi_core_stream_emits_narration_before_tool_card(monkeypatch):
         return ToolResult(output="简历内容")
 
     monkeypatch.setattr(pi_stream, "stream_resume_model", fake_model)
-    monkeypatch.setattr(pi_stream, "execute_resume_tool", fake_tool)
+    monkeypatch.setattr(pi_stream, "stream_resume_tool", fake_tool)
 
     async def collect():
         agent = _FakeAgent()

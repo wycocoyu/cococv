@@ -18,6 +18,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useEnvironment } from "@/contexts/EnvironmentContext";
 import { useLocale } from "@/contexts/LocaleContext";
 import { useCLTP } from "@/hooks/useCLTP";
+import type { AgentCardAction } from "@/services/agentStream";
 import { useRuntimeFeatures } from "@/lib/runtimeEnv";
 import { uploadResumeImageStream } from "@/lib/uploadResumeImageStream";
 import { getAuthHeaders as buildAuthHeaders } from "@/lib/authHeaders";
@@ -98,6 +99,7 @@ import { useMessageTimeline } from "@/hooks/agent-chat/useMessageTimeline";
 import {
   extractResumeEditDiff as extractResumeEditDiffFromMarkdown,
   normalizeResumePatchValue,
+  looksLikeHtml,
   stripResumeEditMarkdown,
 } from "@/utils/resumePatch";
 import { classifyStructuredToolPresentation } from "@/utils/toolPresentation";
@@ -243,23 +245,29 @@ function normalizeImportedResumeToCanonical(
     };
   });
 
-  const experience = workList.map((item: any, index: number) => {
+  const normalizeExperiences = (items: any[], prefix: string) => items.map((item: any, index: number) => {
     const company = toText(item?.title || item?.company || item?.organization);
     const position = toText(item?.subtitle || item?.position || item?.role);
     const date = toText(item?.date || item?.duration);
     const highlights = toStringList(item?.highlights || item?.details);
+    const details = toText(item?.details);
     return {
-      id: item?.id || `exp_${opts.resumeId}_${index}`,
+      id: item?.id || `${prefix}_${opts.resumeId}_${index}`,
       company,
       position,
       date,
-      details: highlightsToHtml(highlights),
+      details: looksLikeHtml(details) ? details : highlightsToHtml(highlights),
       visible: true,
       companyLogo: toText(item?.logo) || undefined,
       companyLogoSize:
         typeof item?.logoSize === "number" ? item.logoSize : undefined,
     };
   });
+  const experience = normalizeExperiences(workList, "exp");
+  const workExperience = normalizeExperiences(
+    Array.isArray(source.workExperience) ? source.workExperience : [],
+    "work",
+  );
 
   const projects = projectsRaw.map((item: any, index: number) => {
     const name = toText(item?.title || item?.name);
@@ -268,7 +276,7 @@ function normalizeImportedResumeToCanonical(
     const highlights = toStringList(item?.highlights);
     const description = toText(item?.description);
     const htmlParts = [
-      description ? `<p>${description}</p>` : "",
+      description ? (looksLikeHtml(description) ? description : `<p>${description}</p>`) : "",
       highlights.length ? highlightsToHtml(highlights) : "",
     ].filter(Boolean);
     return {
@@ -286,7 +294,7 @@ function normalizeImportedResumeToCanonical(
     const repoItems = toStringList(item?.items || item?.highlights);
     const baseDescription = toText(item?.description);
     const description = [
-      baseDescription ? `<p>${baseDescription}</p>` : "",
+      baseDescription ? (looksLikeHtml(baseDescription) ? baseDescription : `<p>${baseDescription}</p>`) : "",
       repoItems.length ? groupedHighlightsToHtml(repoItems) : "",
     ]
       .filter(Boolean)
@@ -344,6 +352,7 @@ function normalizeImportedResumeToCanonical(
       location: toText(source.basic?.location || contact.location),
     },
     education,
+    workExperience,
     experience,
     projects,
     openSource,
@@ -486,15 +495,9 @@ function resolveImportedResumeDisplayName(data: Record<string, unknown>): string
   );
 }
 
-const CREATE_RESUME_GUIDE_TEXT = `好，把你的情况说给我就行 👇 这几个方面想说哪个说哪个（不用全说）：
+const CREATE_RESUME_GUIDE_TEXT = `我们一起把你的经历整理成简历。你想找什么岗位？可以先聊聊最近的一段工作经历、实习或项目，也可以从教育背景说起。
 
-- **教育经历**：学校、专业、学历、时间
-- **实习经历**：公司、岗位、做了什么
-- **项目经历**：项目名、你的角色、成果
-- **个人经历**：竞赛、开源、社团等
-- **自我评价**：技能亮点、求职意向
-
-可以**一次性全发**给我、也可以**一段段拆开**给、或者先说一项（比如「我的教育经历是……」）。有现成的简历文字、直接粘进来也行。`;
+不用一次说全，有现成的文字也可以直接发来。我会先用你提供的信息整理草稿，再一起补充，不会替你编造经历。`;
 
 interface SearchResultItem {
   position?: number;
@@ -808,6 +811,10 @@ function CocoChatContent() {
   >("entry");
   const [aiImportModalOpen, setAiImportModalOpen] = useState(false);
   const currentRunUserInputRef = useRef("");
+  const currentRunCardActionRef = useRef<AgentCardAction>();
+  useEffect(() => {
+    currentRunCardActionRef.current = undefined;
+  }, [conversationId]);
   // show_resume 触发的"弹选择面板"请求:流式中只标记,回复完整落地后再弹(Bug:提前弹卡)
   const pendingSelectorOpenRef = useRef(false);
   const [pendingResumeInput, setPendingResumeInput] = useState<string>(""); // 暂存用户输入，选择简历后继续处理
@@ -3563,7 +3570,7 @@ function CocoChatContent() {
     if (!generated) return;
     void (async () => {
       try {
-        const resumeId = `resume_latex_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
+        const resumeId = selectedResumeId || `resume_latex_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
         const displayName = resolveImportedResumeDisplayName(
           generated as unknown as Record<string, unknown>,
         );
@@ -4129,15 +4136,32 @@ function CocoChatContent() {
       content: CREATE_RESUME_GUIDE_TEXT,
       timestamp: new Date().toISOString(),
     };
-    setMessages((prev) => {
-      const updated = [...prev, assistantMsg];
-      const validConversationId =
-        conversationId?.trim() || currentSessionId || `conv-${Date.now()}`;
-      void persistSessionSnapshot(validConversationId, updated, prev.length === 0);
-      return updated;
-    });
+    const updated = [...messages, assistantMsg];
+    const validConversationId =
+      conversationId?.trim() || currentSessionId || `conv-${Date.now()}`;
+    setMessages(updated);
+    void persistSessionSnapshot(validConversationId, updated, messages.length === 0);
     setResumeError(null);
-  }, [conversationId, currentSessionId, persistSessionSnapshot]);
+  }, [messages, conversationId, currentSessionId, persistSessionSnapshot]);
+
+  const createWelcomeInitializedRef = useRef(false);
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get("mode") !== "create") {
+      createWelcomeInitializedRef.current = false;
+      return;
+    }
+    if (
+      !initialSessionResolved ||
+      isLoadingSession ||
+      params.get("sessionId") ||
+      messages.length > 0 ||
+      createWelcomeInitializedRef.current
+    ) return;
+
+    createWelcomeInitializedRef.current = true;
+    handleCreateResume();
+  }, [location.search, initialSessionResolved, isLoadingSession, messages.length, handleCreateResume]);
 
   const sendUserTextMessage = useCallback(
     async (
@@ -4149,6 +4173,7 @@ function CocoChatContent() {
       // 用户只说过一次话,时间线不该出现第二个一模一样的气泡
       // (2026-07-13 实测截图追踪问题 2)
       silentUserBubble?: boolean,
+      action?: AgentCardAction,
     ) => {
       if (
         (!userMessage.trim() && (!attachments || attachments.length === 0)) ||
@@ -4166,9 +4191,10 @@ function CocoChatContent() {
       pendingAutoContinueRef.current = null;
       autoContinueFiredCountRef.current = 0;
 
+      currentRunCardActionRef.current = action;
       const trimmedMessage = userMessage.trim();
       const pasteResumeText =
-        !attachments || attachments.length === 0
+        !action && (!attachments || attachments.length === 0)
           ? extractPasteImportResumeText(trimmedMessage)
           : null;
 
@@ -4357,7 +4383,7 @@ function CocoChatContent() {
         resumeDataOverride !== undefined
           ? resumeDataOverride
           : resumeDataRef.current;
-      await sendMessage(userMessage, effectiveResumeData);
+      await sendMessage(userMessage, effectiveResumeData, action);
     },
     [
       isProcessing,
@@ -4390,7 +4416,12 @@ function CocoChatContent() {
       // bypassProcessingGuard=true：选择框提交是"回复 agent 的提问"，此时
       // isProcessing 可能还是 true（后端 FINISHED 但前端 SSE 收尾状态更新有
       // 延迟），走正常 guard 会被挡住静默 return——用户实测"提交无反应"。
-      void sendUserTextMessage(message, undefined, undefined, true);
+      const actionType = currentRunCardActionRef.current?.type;
+      const action: AgentCardAction | undefined =
+        actionType === "collect_facts" || actionType === "apply_all"
+          ? { type: "submit_facts" }
+          : undefined;
+      void sendUserTextMessage(message, undefined, undefined, true, undefined, action);
     },
     [askQuestionSubmitted, sendUserTextMessage],
   );
@@ -4508,6 +4539,7 @@ function CocoChatContent() {
         lastDoneRunRef.current = -1;
         currentProcessNodesRef.current = [];
         currentRunUserInputRef.current = "";
+        currentRunCardActionRef.current = undefined;
         hasPatchInCurrentStreamRef.current = false;
         currentAssistantMessageIdRef.current = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
         setSearchResults((prev) => prev.filter((item) => item.messageId !== "current"));
@@ -4587,6 +4619,7 @@ function CocoChatContent() {
       lastDoneRunRef.current = -1;
       currentProcessNodesRef.current = [];
       currentRunUserInputRef.current = "";
+      currentRunCardActionRef.current = undefined;
       hasPatchInCurrentStreamRef.current = false;
       currentAssistantMessageIdRef.current = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
       setSearchResults((prev) => prev.filter((item) => item.messageId !== "current"));
@@ -5347,9 +5380,9 @@ function CocoChatContent() {
                     setResumeSelectorInitialStep("entry");
                     setShowResumeSelector(true);
                   }}
-                  onSuggestionClick={(msg) => {
+                  onSuggestionClick={(msg, action) => {
                     setInput("");
-                    void sendUserTextMessage(msg);
+                    void sendUserTextMessage(msg, undefined, undefined, undefined, undefined, action);
                   }}
                   onDownloadPdf={handleDownloadPdf}
                   onGoEditor={handleGoEditor}
@@ -5362,9 +5395,9 @@ function CocoChatContent() {
                 <StreamingLane
                   conversationRun={currentRunState}
                   isProcessing={isProcessing}
-                  onSuggestionClick={(msg) => {
+                  onSuggestionClick={(msg, action) => {
                     setInput("");
-                    void sendUserTextMessage(msg);
+                    void sendUserTextMessage(msg, undefined, undefined, undefined, undefined, action);
                   }}
                   stripResumeEditMarkdown={stripResumeEditMarkdown}
                   onOpenSearchPanel={setActiveSearchPanel}

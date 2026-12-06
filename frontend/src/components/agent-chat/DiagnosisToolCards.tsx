@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { AgentSpecialCard } from "@/components/agent-chat/AgentSpecialCard";
 import { useLocale } from "@/contexts/LocaleContext";
+import type { AgentCardAction } from "@/services/agentStream";
 import type {
   DiagnosisDimension,
   DiagnosisToolStructuredData,
@@ -24,7 +25,7 @@ export type { DiagnosisToolStructuredData } from "@/types/resumeDiagnosis";
 interface DiagnosisToolCardsProps {
   items: DiagnosisToolStructuredData[];
   className?: string;
-  onActionClick?: (message: string) => void;
+  onActionClick?: (message: string, action?: AgentCardAction) => void;
 }
 
 function scoreTone(score: number) {
@@ -67,7 +68,7 @@ function DimensionCard({
   title: string;
   dimension: DiagnosisDimension;
   icon: React.ReactNode;
-  onActionClick?: (message: string) => void;
+  onActionClick?: (message: string, action?: AgentCardAction) => void;
 }) {
   const score = dimension.score;
   return (
@@ -160,7 +161,7 @@ function DiagnosisBody({
   onActionClick,
 }: {
   item: ResumeDiagnosisStructuredData;
-  onActionClick?: (message: string) => void;
+  onActionClick?: (message: string, action?: AgentCardAction) => void;
 }) {
   const { t } = useLocale();
   const { summary, details } = item;
@@ -320,7 +321,11 @@ function DiagnosisBody({
             title={t("chat.diag.dimContent")}
             dimension={dimensions.content}
             icon={<FileText className="size-4.5" />}
-            onActionClick={onActionClick}
+            onActionClick={
+              onActionClick
+                ? (message) => onActionClick(message, { type: "view_suggestions" })
+                : undefined
+            }
           />
           <DimensionCard
             title={t("chat.diag.dimInterview")}
@@ -352,7 +357,7 @@ function DiagnosisItemCard({
   onActionClick,
 }: {
   item: ResumeDiagnosisStructuredData;
-  onActionClick?: (message: string) => void;
+  onActionClick?: (message: string, action?: AgentCardAction) => void;
 }) {
   const { t } = useLocale();
   return (

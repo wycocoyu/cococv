@@ -54,7 +54,7 @@ def test_resume_tool_adapter_preserves_structured_result():
     )
     assert result.output == "已生成补丁"
     assert result.structured_content["type"] == "resume_patch"
-    assert result.supersede_key == "resume_edit"
+    assert result.supersede_key == "resume_edit:projects[0].description"
 
 
 def test_resume_hooks_block_read_only_editor_and_stop_question_tool():

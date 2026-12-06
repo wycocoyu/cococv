@@ -13,8 +13,10 @@ import ConversationSuggestions, {
 } from "./ConversationSuggestions";
 import type { AskQuestionContextValue } from "./AskQuestionContext";
 
+import type { AgentCardAction } from "@/services/agentStream";
+
 export type ConversationAction =
-  | { type: "send_message"; message: string }
+  | { type: "send_message"; message: string; action?: AgentCardAction }
   | { type: "search.open"; data: Record<string, unknown> }
   | { type: "resume.open"; data: Record<string, unknown> }
   | { type: "resume.selector.open" };

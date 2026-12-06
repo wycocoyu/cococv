@@ -24,6 +24,7 @@ import ConversationTurnView from "@/components/agent-chat/ConversationTurnView";
 import { createHistoryConversationPresentation } from "@/agent-presentation/ConversationSnapshotAdapter";
 import type { PendingPatch } from "@/contexts/ResumeContext";
 import type { Message } from "@/types/chat";
+import type { AgentCardAction } from "@/services/agentStream";
 import type { ResumeData } from "@/pages/Workspace/v2/types";
 import {
   formatResumeDiffPreview,
@@ -88,7 +89,7 @@ interface MessageTimelineProps {
   /** 导入解析失败消息的「重试」（重发同一份文件） */
   onImportRetry?: (msgId: string) => void;
   /** 成功卡片等的下一步建议 chip 点击（填入输入框） */
-  onSuggestionClick?: (msg: string) => void;
+  onSuggestionClick?: (msg: string, action?: AgentCardAction) => void;
   /** 收尾卡片：下载 PDF */
   onDownloadPdf?: () => void;
   /** 收尾卡片：去编辑器精修 */
@@ -350,7 +351,7 @@ export default function MessageTimeline({
                 mode="history"
                 onAction={(action) => {
                   if (action.type === "send_message") {
-                    onSuggestionClick?.(action.message);
+                    onSuggestionClick?.(action.message, action.action);
                   } else if (action.type === "search.open") {
                     onOpenSearchPanel(action.data as unknown as SearchData);
                   } else if (action.type === "resume.open") {

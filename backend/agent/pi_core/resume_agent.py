@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import inspect
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from typing import Any, Optional
 
 from backend.agent.agent.shared_state import AgentSharedState
@@ -87,8 +87,15 @@ class ResumeAgentRuntime:
                 ResumeDomainRuntime, extra_kwargs=extra_kwargs
             )
             native_memory = self.__dict__.get("_native_memory")
-            if native_memory is not None and getattr(native_memory, "messages", None):
+            if native_memory is not None:
                 domain.memory = native_memory
+            native_shared_state = self.__dict__.get("_native_shared_state")
+            if native_shared_state is not None:
+                domain._shared_state = native_shared_state
+            else:
+                object.__setattr__(
+                    self, "_native_shared_state", getattr(domain, "_shared_state", None)
+                )
             if native_llm is not None:
                 domain.llm = native_llm
                 if hasattr(domain, "_inject_tool_context") and hasattr(
@@ -164,10 +171,12 @@ class ResumeAgentRuntime:
         state = self.__dict__.get("_native_shared_state")
         if state is None:
             session_id = self.__dict__["_runtime_kwargs"].get("session_id") or "default"
-            state = AgentSharedState(session_id=session_id)
             from backend.agent.tool.resume_data_store import ResumeDataStore
 
-            ResumeDataStore.set_shared_state(session_id, state)
+            state = ResumeDataStore._shared_state_by_session.get(session_id)
+            if state is None:
+                state = AgentSharedState(session_id=session_id)
+                ResumeDataStore.set_shared_state(session_id, state)
             object.__setattr__(self, "_native_shared_state", state)
         return state
 
@@ -290,15 +299,18 @@ class ResumeAgentRuntime:
         domain = self._get_domain()
         return str(getattr(domain, "name", "ResumeAgent") or "ResumeAgent")
 
-    async def prepare_turn(self, user_input: str) -> None:
+    async def prepare_turn(
+        self, user_input: str, action: Optional[dict[str, Any]] = None
+    ) -> None:
         """Prepare one turn through the runtime-owned coordinator."""
 
-        await self._coordinator.prepare(user_input)
+        await self._coordinator.prepare(user_input, action=action)
         object.__setattr__(self, "_turn_policy", self._coordinator.policy)
 
     async def prepare_model_request(self, messages: list[Any]) -> list[Any]:
-        """Apply provider safety defaults before a model request."""
+        """Refresh resume context and apply provider safety defaults."""
 
+        await self._coordinator.refresh_resume_context()
         llm = self.llm
         if getattr(llm, "_is_byok", False):
             return messages
@@ -426,27 +438,34 @@ class ResumeAgentRuntime:
             ),
         )
 
-    async def execute_tool(self, call: Any) -> RuntimeToolResult:
+    async def execute_tool(
+        self,
+        call: Any,
+        *,
+        progress_sink: Callable[[dict[str, Any]], None] | None = None,
+    ) -> RuntimeToolResult:
         """Execute one core tool call through an explicit runtime contract."""
 
         domain = self._get_domain()
         progress_events: list[dict[str, Any]] = []
 
         def capture_progress(update: Any) -> None:
-            progress_events.append(
-                {
-                    "stage_id": getattr(update, "node_id", "") or "progress",
-                    "summary": str(
-                        getattr(update, "content", "")
-                        or getattr(update, "summary", "")
-                        or ""
-                    ),
-                    "current": getattr(update, "current", None),
-                    "total": getattr(update, "total", None),
-                    "label": getattr(update, "label", None),
-                    "stages": list(getattr(update, "stages", ()) or ()),
-                }
-            )
+            progress = {
+                "stage_id": getattr(update, "node_id", "") or "progress",
+                "summary": str(
+                    getattr(update, "content", "")
+                    or getattr(update, "summary", "")
+                    or ""
+                ),
+                "current": getattr(update, "current", None),
+                "total": getattr(update, "total", None),
+                "label": getattr(update, "label", None),
+                "stages": list(getattr(update, "stages", ()) or ()),
+            }
+            if progress_sink is None:
+                progress_events.append(progress)
+            else:
+                progress_sink(progress)
 
         if getattr(domain, "native_pi_core_tools", False):
             output = await execute_resume_tool_native(

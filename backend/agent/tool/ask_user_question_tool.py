@@ -1,17 +1,6 @@
-"""Ask user question tool.
+"""Batch user questions for the structured question card."""
 
-整份优化流程中,agent 需要补全模块信息(教育背景的 GPA/时间、奖项有无等)
-时,调用这个工具弹出前端选择框逐项确认——而不是在聊天气泡里列问题等用户
-打字。工具本身不做实际工作,只是把 questions 数组原样包进 structured_data,
-由现有 tool_result → StructuredCardRegistry 管线直达前端 AskQuestionCard。
-
-设计见 knowledge-base/specs/2026-07-12-asking-mode-interaction-design.md:
-- 每问两选项:直接填写(走 Other 输入)/ 直接跳过
-- 一次问多项,批量弹
-- 首期只覆盖整份优化场景
-"""
-
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 from backend.agent.tool.base import BaseTool, ToolResult
 
@@ -21,9 +10,9 @@ class AskUserQuestionTool(BaseTool):
 
     name: str = "ask_user_question"
     description: str = (
-        "向用户批量提问,前端会弹出一个选择框逐项确认(每个问题只给"
-        "'直接填写'和'直接跳过'两个选项)。适用于整份优化时补全模块"
-        "信息——比如教育背景缺 GPA/时间、奖项模块空着问用户有没有。"
+        "向用户批量提问,前端会弹出选择框逐项确认。每问可提供 2–5 个选项,"
+        "并用 multiSelect 开启多选；不提供有效选项时默认'直接填写'和'直接跳过'。"
+        "适用于确认求职方向、补全模块信息等需要用户真实回答的场景。"
         "用户答完会自动继续,不要在聊天气泡里重复列同样的问题。"
     )
 
@@ -33,10 +22,8 @@ class AskUserQuestionTool(BaseTool):
             "questions": {
                 "type": "array",
                 "description": (
-                    "要问的问题列表,一次批量提问。每个问题给两个选项:"
-                    "'直接填写'(用户点后在 Other 输入框自由填)和'直接跳过'。"
-                    "不要给内容分类选项(如'有GPA/有排名/都有'),分类是后续"
-                    "处理时该做的事。"
+                    "要问的问题列表,一次批量提问。可按问题提供具体选项,"
+                    "不提供时使用'直接填写'(在输入框自由填)和'直接跳过'。"
                 ),
                 "items": {
                     "type": "object",
@@ -49,6 +36,20 @@ class AskUserQuestionTool(BaseTool):
                             "type": "string",
                             "description": "问题的简短标签(≤12字),如'GPA'、'奖学金'",
                         },
+                        "options": {
+                            "type": "array",
+                            "minItems": 2,
+                            "maxItems": 5,
+                            "items": {
+                                "type": "object",
+                                "properties": {
+                                    "label": {"type": "string"},
+                                    "description": {"type": "string"},
+                                },
+                                "required": ["label", "description"],
+                            },
+                        },
+                        "multiSelect": {"type": "boolean", "default": False},
                     },
                     "required": ["question", "header"],
                 },
@@ -63,12 +64,7 @@ class AskUserQuestionTool(BaseTool):
         arbitrary_types_allowed = True
 
     async def execute(self, questions: List[Dict[str, Any]]) -> ToolResult:
-        """不做实际工作,把 questions 原样包进 structured_data 透传给前端。
-
-        前端 StructuredCardRegistry 按 type='ask_question' 渲染 AskQuestionCard。
-        auto_continue 检测到本工具调用会挂起,等用户点完选择框提交答案,
-        答案作为下一轮 prompt 自动发回来,整份优化接着推进。
-        """
+        """Normalize question choices for the frontend card."""
         # 防御:questions 必须是非空数组,每项至少有 question+header
         if not isinstance(questions, list) or not questions:
             return ToolResult(error="questions 必须是非空数组")
@@ -80,15 +76,30 @@ class AskUserQuestionTool(BaseTool):
             header_text = (q.get("header") or "").strip()
             if not question_text:
                 continue
+            options = q.get("options")
+            if not (
+                isinstance(options, list)
+                and 2 <= len(options) <= 5
+                and all(
+                    isinstance(option, dict)
+                    and isinstance(option.get("label"), str)
+                    and option["label"].strip()
+                    and isinstance(option.get("description"), str)
+                    for option in options
+                )
+            ):
+                options = [
+                    {"label": "直接填写", "description": "点此后在输入框里填写"},
+                    {"label": "直接跳过", "description": "没有或不想加,该项保持原样"},
+                ]
             normalized.append({
                 "question": question_text,
                 "header": header_text or f"问题{idx + 1}",
-                # 固定两选项,对齐设计稿(二元化,不做内容分类)
                 "options": [
-                    {"label": "直接填写", "description": "点此后在输入框里填写"},
-                    {"label": "直接跳过", "description": "没有或不想加,该项保持原样"},
+                    {"label": option["label"], "description": option["description"]}
+                    for option in options
                 ],
-                "multiSelect": False,
+                "multiSelect": q.get("multiSelect") is True,
             })
         if not normalized:
             return ToolResult(error="questions 里没有有效问题(缺 question 字段)")
