@@ -7,7 +7,7 @@ import os
 import sys
 from pathlib import Path
 from typing import Optional
-from fastapi import APIRouter, HTTPException, Depends, Query, Request
+from fastapi import APIRouter, HTTPException, Depends, Query, Request, Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -33,6 +33,7 @@ try:
         update_runtime_features,
     )
     from backend.services.ai_guard import reset_ai_circuit
+    from backend.services.ip_locale import detect_locale_from_request
 except ImportError:
     from services.runtime_features import (
         get_admin_switch_token,
@@ -40,6 +41,7 @@ except ImportError:
         update_runtime_features,
     )
     from services.ai_guard import reset_ai_circuit
+    from services.ip_locale import detect_locale_from_request
 
 # 统一优先使用顶层模块，避免 models 被重复加载为两个模块名
 try:
@@ -284,6 +286,14 @@ def _sync_runtime_keys(deepseek_key: Optional[str] = None, zhipu_key: Optional[s
 async def get_features():
     """获取当前运行时功能开关（公开只读，无需认证）。"""
     return get_runtime_features(env_path=ROOT_DIR / ".env")
+
+
+@router.get("/locale")
+async def get_ip_locale(request: Request, response: Response):
+    """根据访问 IP / 边缘地区头自动判定界面语言（中国大陆及港澳台返回 zh，海外返回 en）。"""
+    response.headers["Cache-Control"] = "private, no-store"
+    client_host = request.client.host if request.client else None
+    return detect_locale_from_request(request.headers, client_host)
 
 
 @router.put("/admin/features")

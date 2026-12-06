@@ -15,6 +15,13 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '3.15.1',
+    date: '2026-12-06',
+    added: [
+      '支持按访问 IP 所在地区自动识别界面与示例简历语言（中国大陆及港澳台默认中文，海外默认英文），手动切换后仍以个人选择为准',
+    ],
+  },
+  {
     version: '3.15.0',
     date: '2026-12-05',
     added: [
