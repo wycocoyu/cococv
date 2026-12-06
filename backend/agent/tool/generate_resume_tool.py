@@ -1,14 +1,17 @@
 import json
-import re
 import uuid
-from html import unescape
 from typing import Any, Optional
 
 from pydantic import Field
 
+from backend.agent.agent.shared_state import AgentSharedState
 from backend.agent.tool.base import BaseTool, ToolResult
 from backend.agent.tool.resume_data_store import ResumeDataStore
-from backend.agent.utils.optimize_progress import MODULE_LABEL
+from backend.agent.utils.optimize_progress import (
+    MODULE_LABEL,
+    build_creation_progress,
+    has_resume_content,
+)
 from backend.agent.utils.resume_richtext import normalize_editor_value
 from backend.core.logger import get_logger
 
@@ -37,17 +40,6 @@ GENERATE_RESUME_PROMPT = """你是专业简历写作专家。根据以下信息�
   "skillContent": "",
   "selfEvaluation": ""
 }}"""
-
-
-def _has_resume_content(value: Any) -> bool:
-    """Ignore item IDs and empty rich-text markup when describing readiness."""
-    if isinstance(value, str):
-        return bool(unescape(re.sub(r"<[^>]+>", "", value)).strip())
-    if isinstance(value, dict):
-        return any(_has_resume_content(item) for key, item in value.items() if key != "id")
-    if isinstance(value, list):
-        return any(_has_resume_content(item) for item in value)
-    return False
 
 
 class GenerateResumeTool(BaseTool):
@@ -105,11 +97,11 @@ class GenerateResumeTool(BaseTool):
             ):
                 for index, item in enumerate(resume_dict.get(section, [])):
                     value = item.get(field)
-                    if _has_resume_content(value):
+                    if has_resume_content(value):
                         item[field] = normalize_editor_value(value, f"{section}[{index}].{field}")
             for field in ("skillContent", "selfEvaluation"):
                 value = resume_dict.get(field)
-                if _has_resume_content(value):
+                if has_resume_content(value):
                     resume_dict[field] = normalize_editor_value(value, field)
 
             if self.session_id:
@@ -119,10 +111,18 @@ class GenerateResumeTool(BaseTool):
                         resume_dict[key] = existing[key]
                 ResumeDataStore.set_data(resume_dict, session_id=self.session_id)
 
-            populated, empty = [], []
-            for key, label in MODULE_LABEL.items():
-                sections = populated if _has_resume_content(resume_dict.get(key)) else empty
-                sections.append(label)
+            progress = build_creation_progress(resume_dict, target_role=job_description[:80])
+            progress["phase"] = "draft_generated"
+            if self.session_id:
+                state = ResumeDataStore._shared_state_by_session.get(self.session_id)
+                if state is None:
+                    state = self.shared_state or AgentSharedState(session_id=self.session_id)
+                    ResumeDataStore.set_shared_state(self.session_id, state)
+                self.shared_state = state
+                state.set("creation_progress", progress)
+
+            populated = [MODULE_LABEL[key] for key in progress["populated_sections"]]
+            empty = [MODULE_LABEL[key] for key in progress["missing_sections"]]
             summary = f"已生成面向「{job_description[:30]}」的简历"
             output = (
                 f"{summary}\n已有内容：{'、'.join(populated) or '无'}"

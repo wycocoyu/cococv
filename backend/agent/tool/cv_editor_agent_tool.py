@@ -23,6 +23,7 @@ from backend.agent.utils.experience_entry import (
     resolve_experience_add_path,
     to_internships_schema,
 )
+from backend.agent.utils.optimize_progress import build_creation_progress
 from backend.agent.utils.resume_richtext import is_richtext_path, normalize_editor_value
 from backend.agent.utils.coverage_check import check_coverage, check_invented
 from backend.agent.llm import LLM
@@ -305,6 +306,20 @@ add 教育经历示例 value(path=education):
 
                 # 同步更新 ResumeDataStore（因为 CVEditor 直接修改了传入的字典引用）
                 ResumeDataStore.set_data(resume_data, session_id=self.session_id)
+                if self.session_id:
+                    state = ResumeDataStore._shared_state_by_session.get(self.session_id)
+                    state = state if state is not None else self.shared_state
+                    if state is not None and state.has("creation_progress"):
+                        previous = state.get("creation_progress") or {}
+                        progress = build_creation_progress(
+                            ResumeDataStore.get_data(self.session_id),
+                            target_role=previous.get("target_role", ""),
+                        )
+                        progress["phase"] = "iterating"
+                        state.set("creation_progress", progress)
+                        if self.session_id not in ResumeDataStore._shared_state_by_session:
+                            ResumeDataStore.set_shared_state(self.session_id, state)
+                        self.shared_state = state
                 meta = ResumeDataStore._meta_by_session.get(self.session_id, {})
                 is_anonymous_session = self.user_id is None and not meta.get("user_id")
                 # 匿名会话不落盘服务端 DB；仅登录会话写回数据库
