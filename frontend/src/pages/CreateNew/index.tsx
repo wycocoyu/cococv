@@ -13,11 +13,13 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { setCurrentResumeId } from '@/services/resumeStorage'
 import { useLocale } from '@/contexts/LocaleContext'
 import { cn } from '@/lib/utils'
+import { useRuntimeFeatures } from '@/lib/runtimeEnv'
 
 export default function CreateNew() {
   const navigate = useNavigate()
   const location = useLocation()
   const { t } = useLocale()
+  const { agentEnabled } = useRuntimeFeatures()
   const returnPath = location.state?.from === '/my-resumes' ? '/my-resumes' : '/'
 
   const handleUpload = () => {
@@ -25,7 +27,7 @@ export default function CreateNew() {
   }
 
   const handleWizard = () => {
-    navigate('/my-resumes?openAIImport=1')
+    navigate(agentEnabled ? '/agent/new?mode=create' : '/my-resumes?openAIImport=1')
   }
 
   const handleBlank = () => {

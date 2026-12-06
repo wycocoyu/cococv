@@ -1,10 +1,15 @@
 import json
-from typing import Any, Optional
+import re
 import uuid
+from html import unescape
+from typing import Any, Optional
 
 from pydantic import Field
 
 from backend.agent.tool.base import BaseTool, ToolResult
+from backend.agent.tool.resume_data_store import ResumeDataStore
+from backend.agent.utils.optimize_progress import MODULE_LABEL
+from backend.agent.utils.resume_richtext import normalize_editor_value
 from backend.core.logger import get_logger
 
 logger = get_logger(__name__)
@@ -24,12 +29,25 @@ GENERATE_RESUME_PROMPT = """你是专业简历写作专家。根据以下信息�
 {{
   "basic": {{"name": "", "title": "", "email": "", "phone": "", "location": ""}},
   "education": [{{"id": "", "school": "", "major": "", "degree": "", "startDate": "", "endDate": "", "description": ""}}],
+  "workExperience": [{{"id": "", "company": "", "position": "", "date": "", "details": ""}}],
   "experience": [{{"id": "", "company": "", "position": "", "date": "", "details": ""}}],
   "projects": [{{"id": "", "name": "", "role": "", "date": "", "description": "", "link": ""}}],
   "openSource": [],
   "awards": [],
-  "skillContent": ""
+  "skillContent": "",
+  "selfEvaluation": ""
 }}"""
+
+
+def _has_resume_content(value: Any) -> bool:
+    """Ignore item IDs and empty rich-text markup when describing readiness."""
+    if isinstance(value, str):
+        return bool(unescape(re.sub(r"<[^>]+>", "", value)).strip())
+    if isinstance(value, dict):
+        return any(_has_resume_content(item) for key, item in value.items() if key != "id")
+    if isinstance(value, list):
+        return any(_has_resume_content(item) for item in value)
+    return False
 
 
 class GenerateResumeTool(BaseTool):
@@ -74,12 +92,42 @@ class GenerateResumeTool(BaseTool):
                     content = content[4:]
             resume_dict = json.loads(content.strip())
 
-            for section in ["education", "experience", "projects", "openSource", "awards"]:
+            for section in ["education", "workExperience", "experience", "projects", "openSource", "awards"]:
                 for item in resume_dict.get(section, []):
                     if not item.get("id"):
                         item["id"] = str(uuid.uuid4())
 
+            for section, field in (
+                ("workExperience", "details"),
+                ("experience", "details"),
+                ("projects", "description"),
+                ("openSource", "description"),
+            ):
+                for index, item in enumerate(resume_dict.get(section, [])):
+                    value = item.get(field)
+                    if _has_resume_content(value):
+                        item[field] = normalize_editor_value(value, f"{section}[{index}].{field}")
+            for field in ("skillContent", "selfEvaluation"):
+                value = resume_dict.get(field)
+                if _has_resume_content(value):
+                    resume_dict[field] = normalize_editor_value(value, field)
+
+            if self.session_id:
+                existing = ResumeDataStore.get_data(self.session_id) or {}
+                for key in ("resume_id", "user_id", "_meta"):
+                    if key in existing:
+                        resume_dict[key] = existing[key]
+                ResumeDataStore.set_data(resume_dict, session_id=self.session_id)
+
+            populated, empty = [], []
+            for key, label in MODULE_LABEL.items():
+                sections = populated if _has_resume_content(resume_dict.get(key)) else empty
+                sections.append(label)
             summary = f"已生成面向「{job_description[:30]}」的简历"
+            output = (
+                f"{summary}\n已有内容：{'、'.join(populated) or '无'}"
+                f"\n空白板块：{'、'.join(empty) or '无'}"
+            )
             structured_data = {
                 "type": "resume_generated",
                 "resume": resume_dict,
@@ -87,7 +135,7 @@ class GenerateResumeTool(BaseTool):
             }
             # structured_data 走显式通道;system JSON 双写保留兼容(Wave 1.1 迁移期)
             return ToolResult(
-                output=summary,
+                output=output,
                 system=json.dumps(structured_data, ensure_ascii=False),
                 structured_data=structured_data,
             )
