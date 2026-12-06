@@ -3,6 +3,7 @@
 import asyncio
 import os
 import sys
+from unittest.mock import AsyncMock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", ".."))
 
@@ -458,8 +459,8 @@ def test_view_suggestions_turn_blocks_editor_and_reanalysis():
     ResumeDataStore.clear_data(session_id)
 
 
-def test_view_suggestions_without_diagnosis_stays_diagnosis_only():
-    """未诊断就说"查看建议"：没有建议可看，仍走只读诊断轮。"""
+def test_view_suggestions_without_diagnosis_allows_suggestions():
+    """未诊断也可查看建议，工具内部按需补评估。"""
     session_id = "view-suggestions-no-diagnosis"
     ResumeDataStore.clear_data(session_id)
     agent = ResumeDomainRuntime(session_id=session_id)
@@ -467,12 +468,12 @@ def test_view_suggestions_without_diagnosis_stays_diagnosis_only():
     agent.memory.add_message(Message.user_message("查看修改建议"))
     agent._sync_turn_read_only_flag("查看修改建议")
 
-    assert agent._turn.view_suggestions is False
+    assert agent._turn.view_suggestions is True
     ResumeDataStore.clear_data(session_id)
 
 
-def test_cv_suggestions_tool_requires_diagnosis_and_serves_cache(monkeypatch):
-    """cv_suggestions_agent：无诊断引导先诊断；缓存命中零生成；生成后回写。"""
+def test_cv_suggestions_tool_auto_assesses_and_serves_cache(monkeypatch):
+    """cv_suggestions_agent：无诊断自动评估，建议生成后可复用缓存。"""
     from backend.agent.tool.cv_suggestions_agent_tool import CVSuggestionsAgentTool
 
     session_id = "cv-suggestions-tool-test"
@@ -483,11 +484,14 @@ def test_cv_suggestions_tool_requires_diagnosis_and_serves_cache(monkeypatch):
     )
     assert isinstance(tool, CVSuggestionsAgentTool)
 
-    # 1) 无诊断：引导先诊断，不报错
+    monkeypatch.setattr(
+        "backend.agent.llm.LLM.ask_tool",
+        AsyncMock(side_effect=RuntimeError("Offline test")),
+    )
     ResumeDataStore.set_data(dict(RICH_RESUME), session_id=session_id)
     result = asyncio.run(tool.execute("查看修改建议"))
     assert result.error is None
-    assert "还没有诊断结果" in result.output
+    assert result.structured_data["type"] == "resume_suggestions"
 
     # 2) 有诊断但无缓存建议：走 suggest() 生成并回写 shared_state
     suggestion = {
@@ -504,7 +508,10 @@ def test_cv_suggestions_tool_requires_diagnosis_and_serves_cache(monkeypatch):
     }
     assessment = {
         "assessment_id": "assessment_x",
-        "resume_ref": {"id": RICH_RESUME["resume_id"], "revision": "r1"},
+        "resume_ref": {
+            "id": RICH_RESUME["resume_id"],
+            "revision": ResumeGuidanceModule.resume_revision(RICH_RESUME),
+        },
         "details": {"suggestions": []},
     }
     agent._shared_state.set("resume_guidance_assessment", assessment)

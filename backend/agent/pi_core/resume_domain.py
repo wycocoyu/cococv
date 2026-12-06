@@ -33,6 +33,7 @@ from backend.agent.memory import (
     Intent,
 )
 from backend.agent.application.conversation.conversation_state import (
+    _NEGATED_EDIT_RE,
     ResumeRequestRoute,
     classify_resume_request,
     is_add_experience_query,
@@ -359,6 +360,16 @@ class ResumeDomainRuntime(ToolExecutionRuntime):
                 and is_read_only_query(user_input)
             )
             route = classify_resume_request(user_input)
+            text = re.sub(r"\s+", "", user_input or "")
+            if not _NEGATED_EDIT_RE.search(text) and re.search(
+                r"直接(?:帮我|给我)?(?:优化并)?(?:修改|改写|重写|改)", text
+            ):
+                route = ResumeRequestRoute.SPECIFIC_EDIT
+            elif route == ResumeRequestRoute.OTHER and re.fullmatch(
+                r"(?:请|麻烦)?(?:帮我|给我)?(?:全面)?"
+                r"(?:诊断|评估|打(?:个)?分|评分)(?:一下|下)?[吧。！!？?]*", text
+            ):
+                route = ResumeRequestRoute.DIAGNOSE
             single_n = is_diagnosis_apply_single_query(user_input)
             facts_n = is_suggestion_facts_query(user_input)
             apply_all = is_diagnosis_apply_query(user_input)
@@ -372,9 +383,7 @@ class ResumeDomainRuntime(ToolExecutionRuntime):
             apply_all = action_type == "apply_all"
             view_suggestions = action_type == "view_suggestions"
             submit_facts = action_type == "submit_facts"
-        # Phase 3 写入解锁：显式 apply 文案（"按建议帮我修改"等）+ 当前简历
-        # 确实已产出诊断，两者同时成立才解除只读诊断闸；否则（含首轮泛优化、
-        # 未诊断就说 apply 话术）仍先走只读诊断，防止跳过诊断直接改。
+        # 应用已有建议仍需当前简历的诊断标记，直接编辑不依赖此标记。
         completed = self._diagnosis_completed_for_loaded_resume()
         # pending 接力：上一轮弹了缺口选择框，本轮用户提交答案（前端 handleAskQuestionSubmit
         # 固定前缀"我确认这些信息"）。非确认消息到来即丢弃 pending，不粘住后续对话。
@@ -440,13 +449,10 @@ class ResumeDomainRuntime(ToolExecutionRuntime):
         # apply 轮 = 单轮出齐修改（由 prompt + ask 拦截保证）；gap 轮 = 先收集缺口再改
         self._turn.diagnosis_apply = is_apply_turn
         self._turn.diagnosis_gap_collect = is_gap_turn
-        # 查看建议轮（2026-07-16 诊断/建议拆分）：点「查看修改建议」只读展示
-        # 建议（cv_suggestions_agent），不重新诊断、不修改简历。
         is_view_turn = bool(
             not is_apply_turn
             and not is_gap_turn
             and view_suggestions
-            and completed
         )
         self._turn.view_suggestions = is_view_turn
         self._turn.diagnosis_only = bool(
