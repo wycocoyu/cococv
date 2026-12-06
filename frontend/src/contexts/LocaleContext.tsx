@@ -14,10 +14,14 @@ import {
 import {
   LOCALE_EVENT,
   applyLocaleAttr,
+  detectIpLocale,
+  getCachedIpLocale,
   getLocale,
+  getStoredLocale,
   setLocale as persistLocale,
   type Locale,
 } from '@/lib/i18n'
+import { getApiBaseUrl } from '@/lib/runtimeEnv'
 import { DICTS, type DictKey } from '@/i18n/dict'
 
 interface LocaleContextValue {
@@ -48,6 +52,12 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
     const sync = () => setLocaleState(getLocale())
     window.addEventListener(LOCALE_EVENT, sync)
     return () => window.removeEventListener(LOCALE_EVENT, sync)
+  }, [])
+
+  // 未手动选择语言时，按访问者 IP 自动判定中英文（中国大陆/港澳台 zh，海外 en）
+  useEffect(() => {
+    if (getStoredLocale() !== null || getCachedIpLocale() !== null) return
+    void detectIpLocale(getApiBaseUrl())
   }, [])
 
   const setLocale = useCallback((next: Locale) => {
