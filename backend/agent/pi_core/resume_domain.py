@@ -555,7 +555,10 @@ class ResumeDomainRuntime(ToolExecutionRuntime):
 
     def _resume_data_fingerprint(self) -> str:
         data = json.dumps(
-            ResumeDataStore.get_data(self.session_id),
+            {
+                "resume_data": ResumeDataStore.get_data(self.session_id),
+                "creation_progress": self._shared_state.get("creation_progress"),
+            },
             ensure_ascii=False,
             sort_keys=True,
         )

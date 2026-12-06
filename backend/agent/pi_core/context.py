@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import json
 import os
+import re
 from dataclasses import dataclass, replace
+from textwrap import shorten
 from typing import Iterable
+
+from backend.agent.utils.coverage_check import extract_number_facts
 
 from .types import AgentMessage, LLMMessage
 
 
 _SUPERSEDED_TEXT = "[Superseded by a newer read/edit]"
-_COMPACTED_TEXT = "[Compacted historical context]"
 
 
 @dataclass(frozen=True)
@@ -105,12 +109,60 @@ def compact_context(
     return result
 
 
+def _bounded_summary(text: str, limit: int) -> str:
+    text = " ".join(text.split())
+    if limit <= 3:
+        return text[:max(0, limit)]
+    if text.isascii():
+        return shorten(text, width=limit, placeholder="...")
+    return text[:limit]
+
+
 def _replacement_for(message: AgentMessage) -> str:
     if message.role == "tool":
-        return _COMPACTED_TEXT
+        prefix = f"[Compacted tool:{message.name or 'unknown'}] "
+        payload = message.structured_content or {}
+        if not payload and "{" in message.content:
+            try:
+                parsed = json.loads(message.content[message.content.index("{"):])
+                if isinstance(parsed, dict):
+                    payload = parsed
+            except json.JSONDecodeError:
+                pass
+        facts = [
+            f"{key}={json.dumps(payload[key], ensure_ascii=False)}"
+            for key in ("error", "path", "paths", "score", "scores", "sections", "populated_sections", "summary", "message")
+            if key in payload
+        ]
+        lead = _bounded_summary(message.content.partition("{")[0], 60)
+        summary = " | ".join(part for part in (lead, *facts) if part) if facts else message.content
+        return (prefix + _bounded_summary(summary, 160 - len(prefix)))[:160]
     if message.role == "assistant":
-        return "[Compacted assistant narration]"
-    return "[Compacted user context] " + message.content[:160]
+        prefix = "[Compacted assistant] "
+        sentences = re.split(r"\n+|(?<=[。！？!?])\s*|(?<=\.)\s+", message.content)
+        summary = next(
+            (part.strip() for part in sentences
+             if part.strip(" #*-\t\r") and not part.lstrip().startswith("#")),
+            "",
+        )
+        if not summary:
+            summary = ", ".join(call.name for call in message.tool_calls)
+        return prefix + _bounded_summary(summary, 140 - len(prefix))
+
+    replacement = "[Compacted user context] " + message.content[:160]
+    role_cues = re.findall(
+        r"(?:\btarget[ _]role\b|\bJD\b|目标(?:岗位|职位)|求职方向|应聘岗位)"
+        r"\s*[:：=]?\s*[^\n。！？!?;；，,]{1,48}",
+        message.content, re.IGNORECASE,
+    )
+    bullet_heads = re.findall(r"(?m)^\s*(?:[-*•]|\d+[.)、])\s+([^\n:：]{1,40})", message.content)
+    facts = role_cues + extract_number_facts(message.content) + bullet_heads
+    facts += re.findall(r"\b\d+(?:[,.]\d+)*\b", message.content)
+    for fact in facts:
+        fact = " ".join(fact.split())
+        if fact and fact not in replacement and len(replacement) + len(fact) + 3 <= 260:
+            replacement += " | " + fact
+    return replacement
 
 
 def _message_size(message: AgentMessage) -> int:

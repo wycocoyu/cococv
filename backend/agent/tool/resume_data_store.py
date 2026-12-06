@@ -24,6 +24,7 @@ _SHARED_STATE_SNAPSHOT_KEYS = (
     "resume_guidance_assessment",
     "diagnosis_apply_pending",
     "recent_user_context",
+    "creation_progress",
 )
 
 
