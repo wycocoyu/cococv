@@ -28,7 +28,19 @@ def to_core_messages(messages: Iterable[Message]) -> list[AgentMessage]:
     """Convert legacy memory messages without carrying UI-only fields forward."""
 
     result: list[AgentMessage] = []
+    messages = list(messages)
+    tool_calls_by_id = {
+        call.id: (call.function.name, _parse_arguments(call.function.arguments))
+        for message in messages
+        if message.role == Role.ASSISTANT
+        for call in (message.tool_calls or [])
+    }
     for message in messages:
+        tool_name, arguments = tool_calls_by_id.get(
+            message.tool_call_id, (message.name, None)
+        )
+        output = message.content or ""
+        error = _tool_output_error(output)
         calls = tuple(
             ToolCall(
                 id=call.id,
@@ -44,6 +56,11 @@ def to_core_messages(messages: Iterable[Message]) -> list[AgentMessage]:
                 tool_calls=calls,
                 tool_call_id=message.tool_call_id,
                 name=message.name,
+                supersede_key=(
+                    _supersede_key(tool_name, arguments, output, error)
+                    if message.role == Role.TOOL
+                    else None
+                ),
                 metadata={"thinking": message.thought} if message.thought else {},
             )
         )
@@ -252,14 +269,21 @@ async def execute_resume_tool(
         progress_updates = ()
 
     text = str(output or "")
-    error = text if text.startswith(("Error:", "错误：", "⚠️")) else None
+    error = _tool_output_error(text)
     return ToolResult(
         output=text,
         error=error,
         structured_content=structured or None,
-        supersede_key=_supersede_key(call.name),
+        supersede_key=_supersede_key(call.name, call.arguments, text, error),
         progress_updates=tuple(progress_updates),
     )
+
+
+def _tool_output_error(output: str) -> str | None:
+    text = output
+    if text.startswith("Observed output of cmd `"):
+        text = text.partition("\n")[2]
+    return output if text.startswith(("Error:", "错误：", "⚠️")) else None
 
 
 def _parse_arguments(raw: str | None) -> dict[str, Any]:
@@ -270,9 +294,24 @@ def _parse_arguments(raw: str | None) -> dict[str, Any]:
     return parsed if isinstance(parsed, dict) else {"_raw": raw or ""}
 
 
-def _supersede_key(tool_name: str) -> str | None:
-    if tool_name in {"cv_reader_agent", "get_resume_detail", "list_resumes"}:
+def _supersede_key(
+    tool_name: str,
+    arguments: Any = None,
+    output: str = "",
+    error: Any = None,
+) -> str | None:
+    if error or any(
+        marker in output
+        for marker in ("⚠️ 覆盖校验", "⚠️ 疑似编造", "持久化失败")
+    ):
+        return None
+    if tool_name == "cv_editor_agent":
+        path = arguments.get("path") if isinstance(arguments, dict) else None
+        return f"resume_edit:{path}" if path else "resume_edit"
+    if tool_name == "generate_resume":
+        return "resume_generate"
+    if tool_name in {"cv_reader_agent", "get_resume_detail"}:
         return "resume_read"
-    if tool_name in {"cv_editor_agent", "generate_resume"}:
-        return "resume_edit"
+    if tool_name == "list_resumes":
+        return "resume_list"
     return None

@@ -53,6 +53,13 @@ class ResumeTurnCoordinator:
             getattr(domain, "next_step_prompt", "") or ""
         )
 
+    async def refresh_resume_context(self) -> None:
+        domain = self._domain_provider()
+        refresh = getattr(domain, "refresh_resume_context", None)
+        if callable(refresh):
+            await refresh()
+            self._system_prompt = str(domain.system_prompt or "")
+
     def block_reason(self, tool_name: str) -> str | None:
         domain = self._domain_provider()
         public_policy = getattr(domain, "get_tool_block_reason", None)

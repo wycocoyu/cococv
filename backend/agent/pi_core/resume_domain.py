@@ -1,3 +1,4 @@
+import hashlib
 import json
 import re
 from typing import Any, Dict, List, Optional
@@ -135,6 +136,9 @@ class ResumeDomainRuntime(ToolExecutionRuntime):
     # self._turn.*。Wave A-2(P0-3):_pending_immediate_stream 委托已随
     # AgentStream 死分支一并删除(全仓无生产者)。
     _turn: TurnExecutionState = PrivateAttr(default_factory=TurnExecutionState)
+    _turn_user_input: str = PrivateAttr(default="")
+    _compound_task_hint: str = PrivateAttr(default="")
+    _resume_context_fingerprint: Optional[str] = PrivateAttr(default=None)
 
     @model_validator(mode="after")
     def initialize_helper(self) -> "ResumeDomainRuntime":
@@ -172,8 +176,10 @@ class ResumeDomainRuntime(ToolExecutionRuntime):
     def _init_shared_state(self) -> None:
         """Initialize session-scoped shared state and inject into tools."""
         session_id = self.session_id or "default"
-        self._shared_state = AgentSharedState(session_id=session_id)
-        ResumeDataStore.set_shared_state(session_id, self._shared_state)
+        self._shared_state = ResumeDataStore._shared_state_by_session.get(session_id)
+        if self._shared_state is None:
+            self._shared_state = AgentSharedState(session_id=session_id)
+            ResumeDataStore.set_shared_state(session_id, self._shared_state)
         self._inject_tool_context(self.available_tools.tools)
 
     def _inject_tool_context(self, tools: List[Any]) -> None:
@@ -335,6 +341,7 @@ class ResumeDomainRuntime(ToolExecutionRuntime):
         if last_user_idx == locked_idx:
             return
 
+        self._turn.reset_for_new_turn()
         self._read_only_locked_user_idx = last_user_idx
         if is_add_experience_query(user_input):
             self._turn.read_only = False
@@ -498,20 +505,41 @@ class ResumeDomainRuntime(ToolExecutionRuntime):
         )
         self._last_intent = route.intent
         self._store_intent_info(route.intent, route.intent_source)
-        if route.compound_hint:
-            self.memory.add_message(
-                Message.system_message(
-                    "用户这条请求包含多个子任务，请逐个完成全部子任务，"
-                    "全部完成后再结束。"
-                )
-            )
+        self._turn_user_input = user_input
+        self._compound_task_hint = (
+            "\n\n用户这条请求包含多个子任务，请逐个完成全部子任务，全部完成后再结束。"
+            if route.compound_hint
+            else ""
+        )
         self._maybe_init_optimize_progress(user_input)
         self.system_prompt, self.next_step_prompt = await self._generate_dynamic_prompts(
             user_input, route.intent
         )
         self.system_prompt = apply_visible_action_narration_guidance(
-            self.system_prompt
+            self.system_prompt + self._compound_task_hint
         )
+        self._resume_context_fingerprint = self._resume_data_fingerprint()
+
+    def _resume_data_fingerprint(self) -> str:
+        data = json.dumps(
+            ResumeDataStore.get_data(self.session_id),
+            ensure_ascii=False,
+            sort_keys=True,
+        )
+        return hashlib.sha256(data.encode("utf-8")).hexdigest()
+
+    async def refresh_resume_context(self) -> None:
+        fingerprint = self._resume_data_fingerprint()
+        if fingerprint == self._resume_context_fingerprint:
+            return
+        self._sync_resume_loaded_state()
+        system_prompt, _ = await self._generate_dynamic_prompts(
+            self._turn_user_input, self._last_intent
+        )
+        self.system_prompt = apply_visible_action_narration_guidance(
+            system_prompt + self._compound_task_hint
+        )
+        self._resume_context_fingerprint = fingerprint
 
     def should_auto_terminate(self, content: str, tool_calls: list) -> bool:
         """自定义自动终止逻辑
@@ -596,12 +624,10 @@ class ResumeDomainRuntime(ToolExecutionRuntime):
         某些轮次前端已传入 resume_data，但状态机仍为 resume_loaded=False，
         会误触发“请先加载简历”。这里以数据存在性作为兜底真值源。
         """
-        if self._conversation_state.context.resume_loaded:
-            return
-        if not self._has_resume_data_in_store():
-            return
-        self._conversation_state.update_resume_loaded(True)
-        logger.info("📋 resume_loaded state synced from ResumeDataStore")
+        loaded = self._has_resume_data_in_store()
+        if self._conversation_state.context.resume_loaded != loaded:
+            self._conversation_state.update_resume_loaded(loaded)
+            logger.info("📋 resume_loaded state synced from ResumeDataStore")
 
     def _maybe_init_optimize_progress(self, user_input: str) -> None:
         """整份优化任务初始化：本轮确实是整份优化相关时，确保
