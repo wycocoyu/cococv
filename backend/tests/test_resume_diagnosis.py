@@ -285,7 +285,9 @@ def test_analyzer_tool_returns_structured_card_and_marks_completion(monkeypatch)
 
     assess_calls = 0
 
-    async def fake_assess(_self, resume_data, question, *, on_progress=None):
+    async def fake_assess(
+        _self, resume_data, question, *, on_progress=None, session_jd="", conversation_context=""
+    ):
         nonlocal assess_calls
         assess_calls += 1
         payload = build_resume_diagnosis(resume_data)
@@ -509,7 +511,9 @@ def test_cv_suggestions_tool_requires_diagnosis_and_serves_cache(monkeypatch):
 
     suggest_calls = {"count": 0}
 
-    async def fake_suggest(self, resume_data, assessment_arg):
+    async def fake_suggest(
+        self, resume_data, assessment_arg, *, session_jd="", conversation_context=""
+    ):
         suggest_calls["count"] += 1
         assessment_arg["details"]["suggestions"] = [suggestion]
         return ResumeGuidanceModule.present(assessment_arg, "suggestions")

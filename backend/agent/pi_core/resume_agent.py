@@ -171,10 +171,12 @@ class ResumeAgentRuntime:
         state = self.__dict__.get("_native_shared_state")
         if state is None:
             session_id = self.__dict__["_runtime_kwargs"].get("session_id") or "default"
-            state = AgentSharedState(session_id=session_id)
             from backend.agent.tool.resume_data_store import ResumeDataStore
 
-            ResumeDataStore.set_shared_state(session_id, state)
+            state = ResumeDataStore._shared_state_by_session.get(session_id)
+            if state is None:
+                state = AgentSharedState(session_id=session_id)
+                ResumeDataStore.set_shared_state(session_id, state)
             object.__setattr__(self, "_native_shared_state", state)
         return state
 

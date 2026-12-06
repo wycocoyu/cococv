@@ -14,7 +14,7 @@ from typing import Any, Awaitable, Callable, Mapping
 from backend.agent.application.resume_diagnosis import build_resume_diagnosis
 from backend.agent.llm import LLM
 from backend.agent.schema import ToolChoice
-from backend.agent.utils.resume_context import redact_resume_for_llm
+from backend.agent.utils.resume_context import redact_context_text, redact_resume_for_llm
 from backend.ai_phrase_blacklist import (
     build_ai_phrase_check_block,
     build_ai_phrase_rule_block,
@@ -213,6 +213,23 @@ def _fallback_trace(payload: Mapping[str, Any]) -> list[str]:
 
 def _resume_context(resume_data: Mapping[str, Any]) -> str:
     return json.dumps(redact_resume_for_llm(resume_data), ensure_ascii=False, indent=2)
+
+
+def _session_context(
+    resume_data: Mapping[str, Any], session_jd: str, conversation_context: str
+) -> str:
+    parts = []
+    if session_jd.strip():
+        parts.append(
+            "目标岗位 JD（会话级）：\n"
+            + redact_context_text(session_jd, resume_data)[:2000]
+        )
+    if conversation_context.strip():
+        parts.append(
+            "近期用户上下文：\n"
+            + redact_context_text(conversation_context, resume_data)[:1200]
+        )
+    return "\n\n" + "\n\n".join(parts) if parts else ""
 
 
 def _tool_arguments(response: Any) -> dict[str, Any]:
@@ -531,6 +548,9 @@ class ResumeGuidanceModule:
         self,
         resume_data: Mapping[str, Any],
         assessment: dict[str, Any],
+        *,
+        session_jd: str = "",
+        conversation_context: str = "",
     ) -> dict[str, Any]:
         """基于已有诊断结论单独生成逐条修改建议（2026-07-16 诊断/建议拆分）。
 
@@ -556,8 +576,11 @@ class ResumeGuidanceModule:
             "dimensions": details.get("dimensions") or {},
         }
         user_prompt = (
-            f"诊断结论：\n{json.dumps(grounding, ensure_ascii=False)}\n\n"
+            "诊断结论：\n"
+            + redact_context_text(json.dumps(grounding, ensure_ascii=False), resume_data)
+            + "\n\n"
             f"已屏蔽联系方式的简历正文：\n{_resume_context(resume_data)}"
+            + _session_context(resume_data, session_jd, conversation_context)
         )
 
         raw_suggestions: Any = None
@@ -595,6 +618,8 @@ class ResumeGuidanceModule:
         question: str,
         *,
         on_progress: DiagnosisProgressCallback | None = None,
+        session_jd: str = "",
+        conversation_context: str = "",
     ) -> dict[str, Any]:
         baseline = build_resume_diagnosis(resume_data)
         revision = _resume_revision(resume_data)
@@ -635,6 +660,7 @@ class ResumeGuidanceModule:
             f"用户诊断目标：{_clean_text(question, max_length=200)}\n\n"
             f"结构基线：\n{json.dumps(compact_baseline, ensure_ascii=False)}\n\n"
             f"已屏蔽联系方式的简历正文：\n{_resume_context(resume_data)}"
+            + _session_context(resume_data, session_jd, conversation_context)
         )
 
         system_prompt = _guidance_system_prompt()
