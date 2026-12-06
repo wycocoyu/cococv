@@ -140,11 +140,12 @@ def test_apply_all_without_fact_gaps_applies_immediately(runtime):
 
 
 @pytest.mark.parametrize("action", [{"type": "view_suggestions"}, {"type": "apply_all"}, {"type": "apply_suggestion", "index": 1}])
-def test_explicit_actions_cannot_skip_diagnosis(runtime, action):
+def test_explicit_actions_without_diagnosis_remain_read_only(runtime, action):
     runtime.domain_agent._shared_state.set("resume_diagnosis_completed_for", "other-resume")
     runtime.memory.add_message(Message.user_message("Proceed"))
     asyncio.run(runtime.prepare_turn("Proceed", action=action))
-    assert runtime.get_turn_policy().diagnosis_only
+    assert runtime.get_turn_policy().diagnosis_only is (action["type"] != "view_suggestions")
+    assert runtime.get_turn_policy().view_suggestions is (action["type"] == "view_suggestions")
     assert runtime.tool_block_reason("cv_editor_agent")
 
 

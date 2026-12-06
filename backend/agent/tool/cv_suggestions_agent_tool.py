@@ -1,10 +1,4 @@
-"""CVSuggestions Agent Tool - 基于已有诊断单独生成/展示逐条修改建议（只读）。
-
-2026-07-16 诊断/建议拆分：诊断轮只出打分与诊断发现（快），逐条修改建议在
-用户点「查看修改建议」时由本工具单独生成——grounding 复用 shared_state 里
-的 assessment，不重跑诊断；生成结果回写 assessment，重复查看缓存命中零
-LLM 调用。本工具只读，不修改简历。
-"""
+"""按需补充评估并生成只读修改建议，复用当前简历版本的缓存。"""
 
 from typing import Any, Optional
 
@@ -29,8 +23,8 @@ Use this tool when the user asks to:
 - "看看这次诊断的建议" (show me the suggestions from this diagnosis)
 - "给我看具体建议" (show me the concrete suggestions)
 
-Requires a completed diagnosis (cv_analyzer_agent) in this session. This tool is
-READ-ONLY: it presents suggestions as a card and never edits the resume."""
+Requires a loaded resume. Reuses a current assessment or automatically assesses
+before generating suggestions. READ-ONLY: presents a card and never edits the resume."""
 
     parameters: dict = {
         "type": "object",
@@ -50,19 +44,6 @@ READ-ONLY: it presents suggestions as a card and never edits the resume."""
     async def execute(
         self, question: str, session_jd: str = "", conversation_context: str = ""
     ) -> ToolResult:
-        assessment = (
-            self.shared_state.get("resume_guidance_assessment")
-            if self.shared_state is not None
-            else None
-        )
-        if not isinstance(assessment, dict):
-            return ToolResult(
-                output=(
-                    "当前会话还没有诊断结果。请先用 cv_analyzer_agent 完成简历诊断，"
-                    "再查看修改建议。"
-                )
-            )
-
         resume_data = ResumeDataStore.get_data(self.session_id)
         if not isinstance(resume_data, dict):
             return ToolResult(
@@ -73,6 +54,29 @@ READ-ONLY: it presents suggestions as a card and never edits the resume."""
             ResumeGuidanceModule,
         )
 
+        guidance = ResumeGuidanceModule(llm=self.llm)
+        effective_jd = session_jd or ResumeDataStore.get_session_jd(self.session_id)
+        effective_ctx = conversation_context or (
+            self.shared_state.get("recent_user_context", "")
+            if self.shared_state is not None else ""
+        )
+        assessment = (
+            self.shared_state.get("resume_guidance_assessment")
+            if self.shared_state is not None else None
+        )
+        if not isinstance(assessment, dict) or (
+            (assessment.get("resume_ref") or {}).get("revision")
+            != guidance.resume_revision(resume_data)
+        ):
+            assessment = await guidance.assess(
+                resume_data,
+                question=question,
+                session_jd=effective_jd,
+                conversation_context=effective_ctx,
+            )
+            if self.shared_state is not None:
+                self.shared_state.set("resume_guidance_assessment", assessment)
+
         cached = (assessment.get("details") or {}).get("suggestions") or []
         if cached:
             # 重复查看：建议已生成并回写过，直接展示，零 LLM 调用
@@ -81,15 +85,11 @@ READ-ONLY: it presents suggestions as a card and never edits the resume."""
             )
             envelope = ResumeGuidanceModule.present(assessment, "suggestions")
         else:
-            guidance = ResumeGuidanceModule(llm=self.llm)
             envelope = await guidance.suggest(
                 resume_data,
                 assessment,
-                session_jd=session_jd or ResumeDataStore.get_session_jd(self.session_id),
-                conversation_context=conversation_context or (
-                    self.shared_state.get("recent_user_context", "")
-                    if self.shared_state is not None else ""
-                ),
+                session_jd=effective_jd,
+                conversation_context=effective_ctx,
             )
             # suggest() 已把建议回写进 assessment；存回 shared_state 让下次
             # 查看缓存命中（以及后续轮次可引用建议内容）

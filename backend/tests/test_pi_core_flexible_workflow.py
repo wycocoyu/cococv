@@ -1,0 +1,153 @@
+import asyncio
+from copy import deepcopy
+from unittest.mock import AsyncMock
+
+import pytest
+
+from backend.agent.application.resume_diagnosis_engine import ResumeGuidanceModule
+from backend.agent.llm import LLM
+from backend.agent.pi_core.resume_agent import ResumeAgentRuntime
+from backend.agent.schema import Message
+from backend.agent.tool.cv_suggestions_agent_tool import CVSuggestionsAgentTool
+from backend.agent.tool.resume_data_store import ResumeDataStore
+
+
+@pytest.fixture
+def runtime(monkeypatch, request):
+    for name in (
+        "_data_by_session", "_shared_state_by_session", "_meta_by_session",
+        "_jd_by_session", "_progress_by_session",
+    ):
+        monkeypatch.setattr(ResumeDataStore, name, {})
+    monkeypatch.setattr(ResumeDataStore, "_data", None)
+    llm = object.__new__(LLM)
+    llm.model = "offline-test"
+    llm.ask = AsyncMock(side_effect=AssertionError("Unexpected LLM call"))
+    llm.ask_tool = AsyncMock(side_effect=AssertionError("Unexpected LLM call"))
+    monkeypatch.setattr(LLM, "create_isolated", lambda **kwargs: llm)
+    runtime = ResumeAgentRuntime(session_id=request.node.name, llm=llm)
+    ResumeDataStore.set_data({
+        "resume_id": "flexible-resume",
+        "basic": {"title": "后端工程师"},
+        "workExperience": [{"company": "示例科技", "details": "负责订单接口。"}],
+    }, runtime.domain_agent.session_id)
+    return runtime
+
+
+@pytest.mark.parametrize("prior", ["missing", "none", "stale", "no_shared_state"])
+@pytest.mark.parametrize("explicit_context", [False, True])
+def test_suggestions_auto_assess_in_one_call(runtime, monkeypatch, prior, explicit_context):
+    domain = runtime.domain_agent
+    state = domain._shared_state
+    resume = ResumeDataStore.get_data(domain.session_id)
+    original = deepcopy(resume)
+    assessment = {
+        "assessment_id": "fresh-assessment",
+        "resume_ref": {
+            "id": resume["resume_id"],
+            "revision": ResumeGuidanceModule.resume_revision(resume),
+        },
+        "details": {"diagnosis_source": "llm", "suggestions": []},
+    }
+    if prior == "none":
+        state.set("resume_guidance_assessment", None)
+    elif prior == "stale":
+        stale = deepcopy(assessment)
+        stale["resume_ref"]["revision"] = "old-revision"
+        stale["details"]["suggestions"] = [{"title": "过期建议"}]
+        state.set("resume_guidance_assessment", stale)
+    shared_state = None if prior == "no_shared_state" else state
+    ResumeDataStore.set_session_jd(domain.session_id, "会话目标 JD")
+    state.set("recent_user_context", "会话中的真实经历")
+    kwargs = (
+        {"session_jd": "本轮目标 JD", "conversation_context": "本轮真实经历"}
+        if explicit_context else {}
+    )
+    expected_context = kwargs or {
+        "session_jd": "会话目标 JD",
+        "conversation_context": "会话中的真实经历" if shared_state else "",
+    }
+    suggestion = {
+        "section": "experience", "severity": "warning", "status": "proposed",
+        "title": "明确负责内容", "recommendation": "保留真实职责，精简重复表达。",
+        "requires_facts": [],
+    }
+
+    async def suggest(resume_data, assessed, **context):
+        if shared_state is not None:
+            assert shared_state.get("resume_guidance_assessment") is assessment
+        assessed["details"]["suggestions"] = [suggestion]
+        return ResumeGuidanceModule.present(assessed, "suggestions")
+
+    assess_mock = AsyncMock(return_value=assessment)
+    suggest_mock = AsyncMock(side_effect=suggest)
+    monkeypatch.setattr(ResumeGuidanceModule, "assess", assess_mock)
+    monkeypatch.setattr(ResumeGuidanceModule, "suggest", suggest_mock)
+    tool = CVSuggestionsAgentTool(
+        session_id=domain.session_id, shared_state=shared_state, llm=domain.llm,
+    )
+    result = asyncio.run(tool.execute("查看修改建议", **kwargs))
+
+    assess_mock.assert_awaited_once_with(resume, question="查看修改建议", **expected_context)
+    suggest_mock.assert_awaited_once_with(resume, assessment, **expected_context)
+    assert result.error is None
+    assert result.structured_data["type"] == "resume_suggestions"
+    assert result.structured_data["payload"]["suggestions"] == [suggestion]
+    assert result.structured_data["resume_ref"] == assessment["resume_ref"]
+    assert "本轮未修改简历" in result.output
+    assert ResumeDataStore.get_data(domain.session_id) == original
+    if shared_state is not None:
+        cached = asyncio.run(tool.execute("再看看建议"))
+        assert cached.structured_data == result.structured_data
+        assert assess_mock.await_count == suggest_mock.await_count == 1
+
+
+def test_suggestions_without_loaded_resume_do_not_assess(runtime, monkeypatch):
+    domain = runtime.domain_agent
+    ResumeDataStore.clear_data(domain.session_id)
+    assess = AsyncMock()
+    suggest = AsyncMock()
+    monkeypatch.setattr(ResumeGuidanceModule, "assess", assess)
+    monkeypatch.setattr(ResumeGuidanceModule, "suggest", suggest)
+    result = asyncio.run(CVSuggestionsAgentTool(
+        session_id=domain.session_id, shared_state=domain._shared_state, llm=domain.llm,
+    ).execute("查看修改建议"))
+    assert "No resume data loaded" in result.output
+    assess.assert_not_awaited()
+    suggest.assert_not_awaited()
+
+
+@pytest.mark.parametrize("action", [None, {"type": "view_suggestions"}])
+def test_view_suggestions_policy_without_prior_diagnosis(runtime, action):
+    query = "查看这次诊断的修改建议" if action is None else "执行选定操作"
+    runtime.memory.add_message(Message.user_message(query))
+    asyncio.run(runtime.prepare_turn(query, action=action))
+    policy = runtime.get_turn_policy()
+    assert policy.view_suggestions
+    assert not policy.diagnosis_only
+    assert not policy.diagnosis_apply
+    assert runtime.tool_block_reason("cv_suggestions_agent") is None
+    for name in ("cv_editor_agent", "cv_analyzer_agent", "ask_user_question"):
+        assert runtime.tool_block_reason(name)
+
+
+@pytest.mark.parametrize("query,diagnosis_only", [
+    ("直接帮我修改简历里的明显问题", False),
+    ("诊断并直接改写工作经历", False),
+    ("诊断并直接修改简历", False),
+    ("直接帮我改简历", False),
+    ("直接优化并改写简历", False),
+    ("帮我改写工作经历", False),
+    ("帮我全面诊断一下简历", True),
+    ("帮我诊断", True),
+    ("打个分", True),
+    ("评估一下", True),
+    ("帮我优化简历", True),
+    ("帮我诊断简历，不要直接帮我修改", True),
+    ("按照诊断建议帮我修改简历", True),
+])
+def test_explicit_edit_authorization_preserves_diagnosis_safety(runtime, query, diagnosis_only):
+    runtime.memory.add_message(Message.user_message(query))
+    asyncio.run(runtime.prepare_turn(query))
+    assert runtime.get_turn_policy().diagnosis_only is diagnosis_only
+    assert bool(runtime.tool_block_reason("cv_editor_agent")) is diagnosis_only
