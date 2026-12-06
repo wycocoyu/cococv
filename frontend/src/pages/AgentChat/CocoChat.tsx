@@ -685,6 +685,10 @@ function CocoChatContent() {
   const [resumePdfPreview, setResumePdfPreview] = useState<
     Record<string, ResumePdfPreviewState>
   >({});
+  const resumePdfPreviewRef = useRef(resumePdfPreview);
+  useEffect(() => {
+    resumePdfPreviewRef.current = resumePdfPreview;
+  }, [resumePdfPreview]);
 
   // 搜索结果相关状态
   const [searchResults, setSearchResults] = useState<
@@ -891,19 +895,23 @@ function CocoChatContent() {
 
   const updateResumePdfState = useCallback(
     (id: string, patch: Partial<ResumePdfPreviewState>) => {
-      setResumePdfPreview((prev) => ({
-        ...prev,
+      const next = {
+        ...resumePdfPreviewRef.current,
         [id]: {
-          ...(prev[id] || EMPTY_RESUME_PDF_STATE),
+          ...(resumePdfPreviewRef.current[id] || EMPTY_RESUME_PDF_STATE),
           ...patch,
         },
-      }));
+      };
+      resumePdfPreviewRef.current = next;
+      setResumePdfPreview(next);
     },
     [],
   );
 
   const pdfRenderAbortRef = useRef<AbortController | null>(null);
-  const pdfLoadingRef = useRef<Set<string>>(new Set());
+  const pdfRenderAttemptsRef = useRef<
+    Record<string, { fingerprint: string; controller: AbortController }>
+  >({});
 
   const renderResumePdfPreview = useCallback(
     async (
@@ -913,34 +921,32 @@ function CocoChatContent() {
       },
       force = false,
     ) => {
-      console.log(
-        "[DEBUG] renderResumePdfPreview called for:",
-        resumeEntry.id,
-        "force:",
-        force,
-        "stack:",
-        new Error().stack?.split("\n").slice(2, 5).join(" <- "),
-      );
       if (!resumeEntry.resumeData) return;
       const resumeId = resumeEntry.id;
-
-      if (!force && pdfLoadingRef.current.has(resumeId)) {
-        console.log(
-          "[DEBUG] renderResumePdfPreview skipped (already loading via ref)",
-        );
+      // Saving unchanged content updates timestamps without changing the PDF.
+      const fingerprint = JSON.stringify({
+        ...resumeEntry.resumeData,
+        createdAt: undefined,
+        updatedAt: undefined,
+      });
+      const preview = resumePdfPreviewRef.current[resumeId];
+      if (
+        !force &&
+        pdfRenderAttemptsRef.current[resumeId]?.fingerprint === fingerprint &&
+        (preview?.loading || preview?.blob || preview?.error)
+      ) {
         return;
       }
-      if (!force && resumePdfPreview[resumeId]?.blob) {
-        console.log(
-          "[DEBUG] renderResumePdfPreview skipped (already has blob)",
-        );
-        return;
-      }
 
-      pdfLoadingRef.current.add(resumeId);
       pdfRenderAbortRef.current?.abort();
       const abortController = new AbortController();
+      pdfRenderAttemptsRef.current[resumeId] = { fingerprint, controller: abortController };
       pdfRenderAbortRef.current = abortController;
+      const updatePreview = (patch: Partial<ResumePdfPreviewState>) => {
+        if (pdfRenderAttemptsRef.current[resumeId]?.controller === abortController) {
+          updateResumePdfState(resumeId, patch);
+        }
+      };
       const renderTimeoutMs = 120_000;
       const timeoutId = window.setTimeout(() => {
         abortController.abort();
@@ -957,7 +963,7 @@ function CocoChatContent() {
         "我的简历",
       );
       if (!isWorkspaceResumeData(canonicalData)) {
-        updateResumePdfState(resumeEntry.id, {
+        updatePreview({
           blob: null,
           loading: false,
           progress: "",
@@ -966,7 +972,7 @@ function CocoChatContent() {
         return;
       }
 
-      updateResumePdfState(resumeEntry.id, {
+      updatePreview({
         loading: true,
         progress: "正在渲染 PDF...",
         error: null,
@@ -979,20 +985,18 @@ function CocoChatContent() {
           sessionId: renderSessionId,
           resumeId: resumeEntry.id,
           force,
-          selectedResumeId,
-          allowPdfAutoRender,
         });
         const blob = await renderPDFStream(
           backendData as any,
           backendData.sectionOrder,
           (progress) => {
-            updateResumePdfState(resumeEntry.id, { progress });
+            updatePreview({ progress });
           },
           () => {
-            updateResumePdfState(resumeEntry.id, { progress: "渲染完成" });
+            updatePreview({ progress: "渲染完成" });
           },
           (error) => {
-            updateResumePdfState(resumeEntry.id, { error });
+            updatePreview({ error });
           },
           {
             sessionId: renderSessionId,
@@ -1004,7 +1008,7 @@ function CocoChatContent() {
           },
         );
 
-        updateResumePdfState(resumeEntry.id, {
+        updatePreview({
           blob,
           loading: false,
           progress: "",
@@ -1013,7 +1017,7 @@ function CocoChatContent() {
       } catch (error) {
         const aborted =
           error instanceof Error && error.name === "AbortError";
-        updateResumePdfState(resumeEntry.id, {
+        updatePreview({
           blob: null,
           loading: false,
           progress: "",
@@ -1025,7 +1029,6 @@ function CocoChatContent() {
         });
       } finally {
         window.clearTimeout(timeoutId);
-        pdfLoadingRef.current.delete(resumeId);
         if (pdfRenderAbortRef.current === abortController) {
           pdfRenderAbortRef.current = null;
         }
@@ -1033,11 +1036,8 @@ function CocoChatContent() {
     },
     [
       updateResumePdfState,
-      resumePdfPreview,
       currentSessionId,
       conversationId,
-      selectedResumeId,
-      allowPdfAutoRender,
     ],
   );
 
@@ -1433,20 +1433,6 @@ function CocoChatContent() {
       });
 
       setResumeData((prev) => (prev ? patchResume(prev) : prev));
-      setResumePdfPreview((prev) => {
-        const targetId = selectedResumeId || Object.keys(prev)[0];
-        if (!targetId) return prev;
-        return {
-          ...prev,
-          [targetId]: {
-            ...(prev[targetId] || EMPTY_RESUME_PDF_STATE),
-            blob: null,
-            loading: false,
-            progress: "",
-            error: null,
-          },
-        };
-      });
       setResumeError(null);
       setAllowPdfAutoRender(true);
     },
@@ -1512,15 +1498,6 @@ function CocoChatContent() {
               }
             : item,
         );
-      });
-      // 清空 PDF blob 以触发重新渲染
-      setResumePdfPreview((prev) => {
-        const targetId = selectedResumeId || Object.keys(prev)[0];
-        if (!targetId) return prev;
-        return {
-          ...prev,
-          [targetId]: { ...EMPTY_RESUME_PDF_STATE },
-        };
       });
       setAllowPdfAutoRender(true);
     },
@@ -2128,11 +2105,6 @@ function CocoChatContent() {
       });
     }
 
-    setResumePdfPreview(prev => {
-      const targetId = selectedResumeId || Object.keys(prev)[0];
-      if (!targetId) return prev;
-      return { ...prev, [targetId]: { ...EMPTY_RESUME_PDF_STATE } };
-    });
     setAllowPdfAutoRender(true);
     // 结果直接可见：短暂高亮预览面板，引导视线看右侧刚更新
     setPreviewJustUpdated(true);
@@ -3547,21 +3519,13 @@ function CocoChatContent() {
       setSelectedResumeId(selectedResume.id);
       setShowResumeSelector(false);
 
-      // 应用新简历数据后强制重渲 PDF 预览：
-      // 粘贴导入 / AI 编辑常是「更新现有简历（同 id）」，selectedResumeId 不变、旧 blob 有缓存，
-      // 不 force 的话 renderResumePdfPreview 会命中「already has blob」跳过，导致解析完右侧不刷新（要手动点刷新）。
-      void renderResumePdfPreview(
-        { id: selectedResume.id, resumeData: resumeDataWithMeta },
-        true,
-      );
-
       console.log(
         "[AgentChat] 简历已加载到对话区:",
         selectedResume.id,
         selectedResume.name,
       );
     },
-    [user?.id, renderResumePdfPreview],
+    [user?.id],
   );
 
   // generate_resume 生成的简历：自动落地到右侧预览（生成即所见，复用导入链路）
@@ -5206,7 +5170,7 @@ function CocoChatContent() {
         if (current) {
           setSelectedResumeId(current.id);
           setAllowPdfAutoRender(true);
-          void renderResumePdfPreview(current, true);
+          void renderResumePdfPreview(current);
           return;
         }
         // 一份简历都没有时，才打开选择器让用户创建 / 导入 / 选择

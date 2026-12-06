@@ -36,7 +36,13 @@ vi.mock('@/contexts/LocaleContext', () => {
 })
 vi.mock('@/hooks/useCLTP', () => ({ useCLTP: vi.fn() }))
 vi.mock('@/services/api', () => ({ renderPDFStream: vi.fn() }))
-// Avoid the logo module's import-time network preload.
+// Avoid the logo modules' import-time network preloads.
+vi.mock('@/pages/Workspace/v2/constants/companyLogos', () => ({
+  getLogoUrl: () => null,
+  matchCompanyLogo: () => null,
+  fetchLogos: vi.fn().mockResolvedValue([]),
+  onLogosLoaded: vi.fn(() => () => {}),
+}))
 vi.mock('@/pages/Workspace/v2/constants/schoolLogos', () => ({
   getSchoolLogoUrl: () => null,
   fetchSchoolLogos: vi.fn().mockResolvedValue([]),
@@ -68,6 +74,7 @@ vi.mock('@/components/chat/ResumeSelector', () => ({
   ),
 }))
 let timelineProps: ComponentProps<typeof MessageTimeline>
+let previewProps: ComponentProps<typeof AgentPdfPreviewPanel>
 vi.mock('@/components/agent-chat/MessageTimeline', () => ({
   default: (props: ComponentProps<typeof MessageTimeline>) => {
     timelineProps = props
@@ -83,9 +90,13 @@ vi.mock('@/components/agent-chat/MessageTimeline', () => ({
   },
 }))
 vi.mock('@/components/agent-chat/AgentPdfPreviewPanel', () => ({
-  default: ({ resumeName }: ComponentProps<typeof AgentPdfPreviewPanel>) => (
-    <aside data-testid="preview">{resumeName}</aside>
-  ),
+  default: (props: ComponentProps<typeof AgentPdfPreviewPanel>) => {
+    previewProps = props
+    return <>
+      <aside data-testid="preview">{props.resumeName}</aside>
+      <button onClick={props.onRerender}>重新渲染</button>
+    </>
+  },
 }))
 vi.mock('@/components/chat/SearchResultPanel', () => ({ default: () => null }))
 vi.mock('@/pages/Workspace/v2/shared/AIImportModal', () => ({ default: () => null }))
@@ -110,6 +121,7 @@ describe('CocoChat conversation creation', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.useFakeTimers()
+    HTMLElement.prototype.scrollIntoView = vi.fn()
     localStorage.clear()
     window.history.replaceState(null, '', '/agent/new')
     setRuntimeFeaturesForTest({ agent_enabled: true })
@@ -149,6 +161,7 @@ describe('CocoChat conversation creation', () => {
     vi.restoreAllMocks()
     vi.unstubAllGlobals()
     vi.useRealTimers()
+    delete (HTMLElement.prototype as Partial<HTMLElement>).scrollIntoView
   })
 
   async function render(path = '/agent/new') {
@@ -260,6 +273,82 @@ describe('CocoChat conversation creation', () => {
     expect(messageNodes().map((node) => node.textContent)).toEqual([welcome])
     expect(listLocalAgentSessions()[0].message_count).toBe(1)
     expect(historyWrites()).toHaveLength(1)
+  })
+
+  async function emitPreviewDraft(title = '后端工程师') {
+    await act(async () => {
+      cltpOptions.onSSEEvent!({
+        id: `draft-${Date.now()}`, type: 'resume_generated', timestamp: new Date().toISOString(),
+        data: { resume: { basic: { name: '测试候选人', title } }, summary: '草稿已更新' },
+      })
+    })
+  }
+
+  it('attempts a failed PDF once per version and retries only on request or content changes', async () => {
+    vi.mocked(renderPDFStream).mockImplementation(() => new Promise((_, reject) => {
+      setTimeout(() => reject(new Error('429 Too Many Requests')), 12)
+    }))
+    await render('/agent/new?mode=create')
+    await emitPreviewDraft()
+    await act(async () => vi.advanceTimersByTimeAsync(120))
+    expect(renderPDFStream).toHaveBeenCalledTimes(1)
+    expect(previewProps).toMatchObject({ loading: false, error: '429 Too Many Requests' })
+
+    await render('/agent/new?mode=create')
+    await emitPreviewDraft()
+    await act(async () => vi.advanceTimersByTimeAsync(120))
+    expect(renderPDFStream).toHaveBeenCalledTimes(1)
+
+    await act(async () => cltpOptions.onSSEEvent!({
+      id: 'unchanged-update', type: 'resume_updated', timestamp: new Date().toISOString(),
+      data: { resume_data: loadedResumes()[0].resumeData },
+    }))
+    await act(async () => vi.advanceTimersByTimeAsync(1000))
+    expect(renderPDFStream).toHaveBeenCalledTimes(1)
+    expect(previewProps.error).toBe('429 Too Many Requests')
+
+    await click('重新渲染')
+    expect(previewProps).toMatchObject({ loading: true, error: null })
+    await act(async () => vi.advanceTimersByTimeAsync(120))
+    expect(renderPDFStream).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(renderPDFStream).mock.calls[1][5]?.trigger).toBe('manual-retry')
+
+    await emitPreviewDraft('高级后端工程师')
+    await act(async () => vi.advanceTimersByTimeAsync(120))
+    expect(renderPDFStream).toHaveBeenCalledTimes(3)
+    expect(previewProps).toMatchObject({ loading: false, error: '429 Too Many Requests' })
+  })
+
+  it('refreshes a successful preview once when content changes but not for identical data', async () => {
+    await render('/agent/new?mode=create')
+    await emitPreviewDraft()
+    expect(renderPDFStream).toHaveBeenCalledTimes(1)
+    await act(async () => vi.advanceTimersByTimeAsync(120))
+    await emitPreviewDraft()
+    expect(renderPDFStream).toHaveBeenCalledTimes(1)
+    await emitPreviewDraft('高级后端工程师')
+    expect(renderPDFStream).toHaveBeenCalledTimes(2)
+    expect(previewProps).toMatchObject({ loading: false, error: null, pdfBlob: expect.any(Blob) })
+  })
+
+  it('renders edits made during a request and ignores the superseded failure', async () => {
+    let rejectFirst!: (error: Error) => void
+    vi.mocked(renderPDFStream).mockImplementationOnce(() => new Promise((_, reject) => {
+      rejectFirst = reject
+    }))
+    await render('/agent/new?mode=create')
+    await emitPreviewDraft()
+    const firstSignal = vi.mocked(renderPDFStream).mock.calls[0][5]?.signal
+    expect(previewProps.loading).toBe(true)
+    await emitPreviewDraft('高级后端工程师')
+    expect(renderPDFStream).toHaveBeenCalledTimes(2)
+    expect(firstSignal?.aborted).toBe(true)
+    const latestBlob = previewProps.pdfBlob
+    expect(latestBlob).toBeInstanceOf(Blob)
+    await act(async () => rejectFirst(new Error('Old request failed')))
+    expect(previewProps).toMatchObject({ pdfBlob: latestBlob, loading: false, error: null })
+    await emitPreviewDraft('高级后端工程师')
+    expect(renderPDFStream).toHaveBeenCalledTimes(2)
   })
 
   it('creates the first draft ID and reuses it with updated data on later resume_generated events', async () => {
