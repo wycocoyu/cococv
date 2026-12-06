@@ -87,31 +87,16 @@ def compact_context(
         return result
 
     protected_start = max(0, len(result) - policy.keep_recent_messages)
-    compacted = 0
-    for index, message in enumerate(result[:protected_start]):
-        if total_chars <= policy.max_chars:
-            break
-        if message.role == "system" or not message.content.strip():
-            continue
-        replacement = _replacement_for(message)
-        total_chars -= max(0, len(message.content) - len(replacement))
-        result[index] = replace(
-            message,
-            content=replacement,
-            metadata={**message.metadata, "compacted": True},
-        )
-        compacted += 1
-
-    if compacted and total_chars > policy.max_chars:
-        # Keep the newest user message readable even for unusually large
-        # prompts; compact only its content as a last resort.
+    for role in ("tool", "assistant", "user"):
         for index, message in enumerate(result[:protected_start]):
             if total_chars <= policy.max_chars:
-                break
-            if message.role != "user" or not message.content.strip():
+                return result
+            if message.role != role or message.metadata.get("compacted"):
                 continue
-            replacement = _COMPACTED_TEXT
-            total_chars -= max(0, len(message.content) - len(replacement))
+            replacement = _replacement_for(message)
+            if len(replacement) >= len(message.content):
+                continue
+            total_chars -= len(message.content) - len(replacement)
             result[index] = replace(
                 message,
                 content=replacement,
@@ -123,9 +108,9 @@ def compact_context(
 def _replacement_for(message: AgentMessage) -> str:
     if message.role == "tool":
         return _COMPACTED_TEXT
-    if message.role == "assistant" and message.tool_calls:
+    if message.role == "assistant":
         return "[Compacted assistant narration]"
-    return _COMPACTED_TEXT
+    return "[Compacted user context] " + message.content[:160]
 
 
 def _message_size(message: AgentMessage) -> int:

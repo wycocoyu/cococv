@@ -12,6 +12,7 @@ from pydantic import Field
 
 from backend.agent.tool.base import BaseTool, ToolResult
 from backend.agent.tool.resume_data_store import ResumeDataStore
+from backend.agent.utils.resume_context import redact_context_text
 from backend.core.logger import get_logger
 
 logger = get_logger(__name__)
@@ -46,7 +47,9 @@ READ-ONLY: it presents suggestions as a card and never edits the resume."""
     class Config:
         arbitrary_types_allowed = True
 
-    async def execute(self, question: str) -> ToolResult:
+    async def execute(
+        self, question: str, session_jd: str = "", conversation_context: str = ""
+    ) -> ToolResult:
         assessment = (
             self.shared_state.get("resume_guidance_assessment")
             if self.shared_state is not None
@@ -79,7 +82,15 @@ READ-ONLY: it presents suggestions as a card and never edits the resume."""
             envelope = ResumeGuidanceModule.present(assessment, "suggestions")
         else:
             guidance = ResumeGuidanceModule(llm=self.llm)
-            envelope = await guidance.suggest(resume_data, assessment)
+            envelope = await guidance.suggest(
+                resume_data,
+                assessment,
+                session_jd=session_jd or ResumeDataStore.get_session_jd(self.session_id),
+                conversation_context=conversation_context or (
+                    self.shared_state.get("recent_user_context", "")
+                    if self.shared_state is not None else ""
+                ),
+            )
             # suggest() 已把建议回写进 assessment；存回 shared_state 让下次
             # 查看缓存命中（以及后续轮次可引用建议内容）
             if self.shared_state is not None:
@@ -95,7 +106,14 @@ READ-ONLY: it presents suggestions as a card and never edits the resume."""
             )
 
         structured = {"type": "resume_suggestions", **envelope}
+        lines = [f"已整理 {len(suggestions)} 条修改建议，结果见建议卡。本轮未修改简历。"]
+        for index, item in enumerate(suggestions, start=1):
+            lines.append(
+                f"{index}. [{item.get('section', '')}|{item.get('severity', '')}|{item.get('status', '')}] "
+                f"{item.get('title', '')} — {item.get('recommendation', '')} / "
+                f"requires_facts: {', '.join(item.get('requires_facts') or [])}"
+            )
         return ToolResult(
-            output=f"已整理 {len(suggestions)} 条修改建议，结果见建议卡。本轮未修改简历。",
+            output=redact_context_text("\n".join(lines), resume_data),
             structured_data=structured,
         )

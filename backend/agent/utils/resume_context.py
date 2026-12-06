@@ -181,3 +181,27 @@ def redact_resume_for_llm(resume: Mapping[str, Any]) -> Dict[str, Any]:
         return value
 
     return scrub(normalize_resume_for_context(resume))
+
+
+def redact_context_text(text: str, resume: Mapping[str, Any] | None = None) -> str:
+    if resume:
+        normalized = normalize_resume_for_context(resume)
+        redacted = redact_resume_for_llm(resume)
+        private_values: set[str] = set()
+
+        def collect(original: Any, cleaned: Any) -> None:
+            if cleaned == "[已隐藏]":
+                if isinstance(original, str) and original.strip():
+                    private_values.add(original.strip())
+                return
+            if isinstance(original, Mapping):
+                for key, value in original.items():
+                    collect(value, cleaned[key])
+            elif isinstance(original, list) and isinstance(cleaned, list):
+                for value, clean_value in zip(original, cleaned):
+                    collect(value, clean_value)
+
+        collect(normalized, redacted)
+        for value in sorted(private_values, key=len, reverse=True):
+            text = text.replace(value, "[已隐藏]")
+    return _EMAIL_RE.sub("[邮箱已隐藏]", _PHONE_RE.sub("[电话已隐藏]", text))

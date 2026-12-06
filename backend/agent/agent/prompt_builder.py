@@ -79,6 +79,10 @@ class PromptBuilder:
         if skills_addendum:
             system_prompt = f"{system_prompt}\n\n{skills_addendum}"
 
+        session_jd = ResumeDataStore.get_session_jd(self._session_id)
+        if session_jd:
+            system_prompt = f"{system_prompt}\n\n## 目标岗位 JD（会话级）\n{session_jd[:2000]}"
+
         # Hybrid: 注入简历内容到 system prompt
         # 整份优化场景下过滤隐私信息（phone/email/location），只保留求职相关信息。
         # 不能用 intent == Intent.FULL_OPTIMIZE 判断——LLM-first 让权守卫会把这个

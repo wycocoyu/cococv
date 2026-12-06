@@ -23,6 +23,7 @@ from backend.agent.prompt.manus import (
     SYSTEM_PROMPT,
 )
 from backend.agent.prompt.voice import apply_visible_action_narration_guidance
+from backend.agent.utils.resume_context import redact_context_text
 from backend.agent.utils.resume_richtext import html_to_context_text, normalize_editor_value
 from backend.agent.tool import Terminate, ToolCollection
 from backend.agent.memory import (
@@ -85,6 +86,18 @@ _CV_EDITOR_FAILURE_MARKERS = (
     "已跳过：",
     "已跳过:",
 )
+
+
+def _extract_session_jd(user_input: str) -> str:
+    match = re.search(
+        r"(?:【目标岗位\s*JD】\s*[:：]?|目标岗位\s*JD\s*[:：]|职位描述\s*[:：]|岗位要求\s*[:：])\s*(.+)",
+        user_input,
+        flags=re.IGNORECASE | re.DOTALL,
+    )
+    if not match:
+        return ""
+    jd = match.group(1).strip()
+    return jd if len(jd) >= 30 else ""
 
 
 class ResumeDomainRuntime(ToolExecutionRuntime):
@@ -493,6 +506,21 @@ class ResumeDomainRuntime(ToolExecutionRuntime):
     async def prepare_pi_core_turn(self, user_input: str) -> None:
         """Prepare routing, policy and prompt state for one Pi Core turn."""
 
+        resume_data = ResumeDataStore.get_data(self.session_id)
+        session_jd = _extract_session_jd(user_input)
+        if session_jd:
+            ResumeDataStore.set_session_jd(
+                self.session_id, redact_context_text(session_jd, resume_data)
+            )
+        if self._shared_state is not None:
+            recent_context = self._shared_state.get("recent_user_context", "")
+            current_context = re.sub(
+                r"\s+", " ", redact_context_text(user_input, resume_data)
+            ).strip()[:600]
+            self._shared_state.set(
+                "recent_user_context",
+                f"{recent_context}\n{current_context}".strip()[-1200:],
+            )
         self._sync_turn_read_only_flag(user_input)
         self._sync_resume_loaded_state()
         self._ensure_conversation_state_llm()
