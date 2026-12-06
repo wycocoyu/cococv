@@ -115,15 +115,30 @@
 
 ---
 
-## 🤖 AI Agent / CLI 本地使用（免登录 · 零 LaTeX 依赖）
+## 🧠 自研简历优化 Agent（Pi-Core）
 
-| 宿主 | 安装命令 | 触发方式 |
+我们在产品内从零自研了一套专职**简历生成、诊断与精修的流式 Agent（Pi-Core）**，免登录即可在 [**cococv.cn/agent/new**](https://cococv.cn/agent/new) 左聊右看使用：
+
+- **专职工具链闭环**：串联 **读档解析（`cv_reader`）→ 可解释诊断与 JD / ATS 对齐（`cv_analyzer`）→ 结构化建议卡片（`cv_suggestions`）→ 精准局部改写（`cv_editor`）**，每条建议支持独立点击「帮我改这条」或弹窗补齐缺失的真实业务指标，绝不整篇重写丢失细节
+- **左聊右看实时预览**：Agent 每次增删改直接同步驱动右侧简历渲染，改完一键导入双栏工作区继续精调版式
+- **免登录 · BYOK · 隐私脱敏**：支持直接免费体验或填入自有 API Key（BYOK），对话历史存留在本地浏览器；开启隐私模式后，发给大模型前会自动匿名化姓名、手机号、邮箱与证件号，返回后再于本地无感还原
+
+---
+
+## 🧩 官方 Agent Skills（`skills/resume-agent/` · 免登录零依赖）
+
+不想打开网页填表？我们把整套简历工作流打包成了标准 **Agent Skill**（内置 `.codex-plugin/`、`.claude-plugin/` 插件清单与零依赖本地脚本 `cococv_local.py`），**无需登录、无需安装 XeLaTeX**（仅需 Python 3.10+）即可在本地编码助手里直接做简历：
+
+| 宿主 | 安装方式 | 触发方式 |
 | :--- | :--- | :--- |
-| **Codex** | `cococv skill install --harness codex` | 输入 `$resume-agent` |
-| **Claude Code** | `cococv skill install --harness claude`（或添加本仓插件市场） | 输入 `/resume-agent` |
-| **Cursor / OpenCode / Pi / WorkBuddy** | `cococv skill install --harness all`（或复制 `skills/resume-agent/`） | 直接说「用 resume-agent 做简历」 |
+| **Codex（CLI / Desktop）** | `cococv skill install --harness codex`（或加载 `.codex-plugin/`） | 输入 `$resume-agent` |
+| **Claude Code** | `cococv skill install --harness claude`（或添加本仓 `.claude-plugin/` 市场） | 输入 `/resume-agent` |
+| **Cursor / OpenCode / Pi / WorkBuddy** | `cococv skill install --harness all`（或复制 `skills/resume-agent/` 目录） | 直接说「用 resume-agent 做简历」 |
 
-安装后直接对话即可：**本地读档重排**（支持 `.pdf/.docx/.md/.html/.json`/截图）、**从零问答成稿**、**按 JD 改写与同屏选模板**，本地离线直出 `.html` / `.png` / `.pdf`，或用 `cococv handoff` 一键同步到 [cococv.cn](https://cococv.cn) 精修。
+- **本地直读，免传云端**：直接给本地 `.pdf / .docx / .md / .html / .json` 或截图路径即可用本地 Agent 额度解析整理；没有现成简历也会分轮问答引导成稿
+- **零幻觉防杜撰**：严格忠实候选人真实经历，缺失数据标为 `【待补】` 追问核实，从不编造指标
+- **页面平衡自检 + 双路出稿**：本地秒出可编辑 `.html`、逐页 `.png`（自动看图检查是否多出几行溢出）与离线 `.pdf`；需要经典 XeLaTeX 高清排版时，经确认后通过 `handoff` 60 分钟链接一键同步至 [cococv.cn](https://cococv.cn) 精排
+- **模板中心口令联动**：在 [cococv.cn/templates](https://cococv.cn/templates) 选中任意模板点「复制口令」发给 Agent 即可直接套用
 
 ---
 
