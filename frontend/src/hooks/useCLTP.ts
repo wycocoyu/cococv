@@ -14,6 +14,7 @@ import { getRecentHistoryPayload } from "@/services/agentLocalHistory";
 import {
   streamAgent,
   type AgentStreamEvent,
+  type AgentCardAction,
 } from "@/services/agentStream";
 import { createAgentEventAdapter } from "@/agent-presentation/AgentEventAdapter";
 import {
@@ -57,7 +58,7 @@ export interface UseCLTPResult {
   lastError: string | null;
   lastErrorCode: string | null;
   answerCompleteCount: number;
-  sendMessage: (message: string, resumeDataOverride?: any) => Promise<void>;
+  sendMessage: (message: string, resumeDataOverride?: any, action?: AgentCardAction) => Promise<void>;
   finalizeStream: () => void;
   cancelStream: (reason: RunCancelReason, message?: string) => void;
   disconnect: () => void;
@@ -166,7 +167,7 @@ export function useCLTP(options: UseCLTPOptions = {}): UseCLTPResult {
   );
 
   const sendMessage = useCallback(
-    async (message: string, resumeDataOverride?: any) => {
+    async (message: string, resumeDataOverride?: any, action?: AgentCardAction) => {
       if (!agentEnabled) {
         setLastError("Agent is disabled by VITE_AGENT_ENABLED");
         return;
@@ -232,6 +233,7 @@ export function useCLTP(options: UseCLTPOptions = {}): UseCLTPResult {
         await streamAgent(
           {
             message: content,
+            action,
             conversation_id: conversationId || null,
             resume_data:
               resumeDataOverride !== undefined

@@ -16,6 +16,7 @@ import ResumeSuggestionsCard from "./ResumeSuggestionsCard";
 import { filterAgentStructuredEvents } from "@/lib/runtimeEnv";
 import { classifyStructuredToolPresentation } from "@/utils/toolPresentation";
 import type { ResumeSuggestion } from "@/types/resumeDiagnosis";
+import type { AgentCardAction } from "@/services/agentStream";
 
 export interface StructuredEventData {
   type: string;
@@ -26,7 +27,7 @@ export interface StructuredEventData {
 export interface StructuredCardProps {
   data: StructuredEventData;
   /** 卡内动作按钮（如建议卡「帮我按建议修改」）：以用户消息发出一轮对话 */
-  onAction?: (message: string) => void;
+  onAction?: (message: string, action?: AgentCardAction) => void;
 }
 
 /** 建议轮（cv_suggestions_agent）的只读建议卡：type="resume_suggestions"。
@@ -42,16 +43,16 @@ function ResumeSuggestionsStructuredCard({ data, onAction }: StructuredCardProps
     <ResumeSuggestionsCard
       suggestions={rawSuggestions as ResumeSuggestion[]}
       onApply={
-        onAction ? () => onAction("按照诊断建议帮我修改简历") : undefined
+        onAction ? (action) => onAction("按照诊断建议帮我修改简历", action) : undefined
       }
       onApplyOne={
         onAction
-          ? (index, title) => onAction(`按建议第${index}条修改：${title}`)
+          ? (index, title, action) => onAction(`按建议第${index}条修改：${title}`, action)
           : undefined
       }
       onCollectFacts={
         onAction
-          ? (index, title) => onAction(`补充第${index}条建议需要的信息：${title}`)
+          ? (index, title, action) => onAction(`补充第${index}条建议需要的信息：${title}`, action)
           : undefined
       }
     />
@@ -99,7 +100,7 @@ export function StructuredCards({
   /** Asking 模式提交回调;不传则 AskQuestionCard 拿不到 onSubmit(开发期可见、但提交无效) */
   askQuestionHandler?: AskQuestionContextValue;
   /** 卡内动作按钮回调（如建议卡 apply chip）；不传则相应按钮不渲染 */
-  onAction?: (message: string) => void;
+  onAction?: (message: string, action?: AgentCardAction) => void;
 }) {
   const visibleItems = filterAgentStructuredEvents(items).filter(
     (item) => classifyStructuredToolPresentation(item.type) === "artifact",

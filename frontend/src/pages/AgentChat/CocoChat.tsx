@@ -18,6 +18,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useEnvironment } from "@/contexts/EnvironmentContext";
 import { useLocale } from "@/contexts/LocaleContext";
 import { useCLTP } from "@/hooks/useCLTP";
+import type { AgentCardAction } from "@/services/agentStream";
 import { useRuntimeFeatures } from "@/lib/runtimeEnv";
 import { uploadResumeImageStream } from "@/lib/uploadResumeImageStream";
 import { getAuthHeaders as buildAuthHeaders } from "@/lib/authHeaders";
@@ -810,6 +811,10 @@ function CocoChatContent() {
   >("entry");
   const [aiImportModalOpen, setAiImportModalOpen] = useState(false);
   const currentRunUserInputRef = useRef("");
+  const currentRunCardActionRef = useRef<AgentCardAction>();
+  useEffect(() => {
+    currentRunCardActionRef.current = undefined;
+  }, [conversationId]);
   // show_resume 触发的"弹选择面板"请求:流式中只标记,回复完整落地后再弹(Bug:提前弹卡)
   const pendingSelectorOpenRef = useRef(false);
   const [pendingResumeInput, setPendingResumeInput] = useState<string>(""); // 暂存用户输入，选择简历后继续处理
@@ -4168,6 +4173,7 @@ function CocoChatContent() {
       // 用户只说过一次话,时间线不该出现第二个一模一样的气泡
       // (2026-07-13 实测截图追踪问题 2)
       silentUserBubble?: boolean,
+      action?: AgentCardAction,
     ) => {
       if (
         (!userMessage.trim() && (!attachments || attachments.length === 0)) ||
@@ -4185,9 +4191,10 @@ function CocoChatContent() {
       pendingAutoContinueRef.current = null;
       autoContinueFiredCountRef.current = 0;
 
+      currentRunCardActionRef.current = action;
       const trimmedMessage = userMessage.trim();
       const pasteResumeText =
-        !attachments || attachments.length === 0
+        !action && (!attachments || attachments.length === 0)
           ? extractPasteImportResumeText(trimmedMessage)
           : null;
 
@@ -4376,7 +4383,7 @@ function CocoChatContent() {
         resumeDataOverride !== undefined
           ? resumeDataOverride
           : resumeDataRef.current;
-      await sendMessage(userMessage, effectiveResumeData);
+      await sendMessage(userMessage, effectiveResumeData, action);
     },
     [
       isProcessing,
@@ -4409,7 +4416,12 @@ function CocoChatContent() {
       // bypassProcessingGuard=true：选择框提交是"回复 agent 的提问"，此时
       // isProcessing 可能还是 true（后端 FINISHED 但前端 SSE 收尾状态更新有
       // 延迟），走正常 guard 会被挡住静默 return——用户实测"提交无反应"。
-      void sendUserTextMessage(message, undefined, undefined, true);
+      const actionType = currentRunCardActionRef.current?.type;
+      const action: AgentCardAction | undefined =
+        actionType === "collect_facts" || actionType === "apply_all"
+          ? { type: "submit_facts" }
+          : undefined;
+      void sendUserTextMessage(message, undefined, undefined, true, undefined, action);
     },
     [askQuestionSubmitted, sendUserTextMessage],
   );
@@ -4527,6 +4539,7 @@ function CocoChatContent() {
         lastDoneRunRef.current = -1;
         currentProcessNodesRef.current = [];
         currentRunUserInputRef.current = "";
+        currentRunCardActionRef.current = undefined;
         hasPatchInCurrentStreamRef.current = false;
         currentAssistantMessageIdRef.current = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
         setSearchResults((prev) => prev.filter((item) => item.messageId !== "current"));
@@ -4606,6 +4619,7 @@ function CocoChatContent() {
       lastDoneRunRef.current = -1;
       currentProcessNodesRef.current = [];
       currentRunUserInputRef.current = "";
+      currentRunCardActionRef.current = undefined;
       hasPatchInCurrentStreamRef.current = false;
       currentAssistantMessageIdRef.current = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
       setSearchResults((prev) => prev.filter((item) => item.messageId !== "current"));
@@ -5366,9 +5380,9 @@ function CocoChatContent() {
                     setResumeSelectorInitialStep("entry");
                     setShowResumeSelector(true);
                   }}
-                  onSuggestionClick={(msg) => {
+                  onSuggestionClick={(msg, action) => {
                     setInput("");
-                    void sendUserTextMessage(msg);
+                    void sendUserTextMessage(msg, undefined, undefined, undefined, undefined, action);
                   }}
                   onDownloadPdf={handleDownloadPdf}
                   onGoEditor={handleGoEditor}
@@ -5381,9 +5395,9 @@ function CocoChatContent() {
                 <StreamingLane
                   conversationRun={currentRunState}
                   isProcessing={isProcessing}
-                  onSuggestionClick={(msg) => {
+                  onSuggestionClick={(msg, action) => {
                     setInput("");
-                    void sendUserTextMessage(msg);
+                    void sendUserTextMessage(msg, undefined, undefined, undefined, undefined, action);
                   }}
                   stripResumeEditMarkdown={stripResumeEditMarkdown}
                   onOpenSearchPanel={setActiveSearchPanel}

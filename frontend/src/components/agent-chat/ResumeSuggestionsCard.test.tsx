@@ -55,6 +55,37 @@ describe("ResumeSuggestionsCard · 逐条改 / 一键改 三态按钮", () => {
     container.remove();
   });
 
+  it("emits structured actions with the current 1-based suggestion index", () => {
+    const allCalls: unknown[][] = [];
+    const oneCalls: unknown[][] = [];
+    const factCalls: unknown[][] = [];
+    act(() => {
+      root.render(
+        <ResumeSuggestionsCard
+          suggestions={[PROPOSED, NEEDS_FACT, { ...PROPOSED, suggestion_id: "s3" }]}
+          onApply={(...args) => allCalls.push(args)}
+          onApplyOne={(...args) => oneCalls.push(args)}
+          onCollectFacts={(...args) => factCalls.push(args)}
+        />,
+      );
+    });
+    act(() => findButton(container, "全部按建议修改")!.click());
+    act(() => findButton(container, "帮我改这条")!.click());
+    act(() => findButton(container, "下一条")!.click());
+    act(() => findButton(container, "补充信息并修改")!.click());
+    act(() => findButton(container, "下一条")!.click());
+    act(() => findButton(container, "帮我改这条")!.click());
+
+    expect(allCalls).toEqual([[{ type: "apply_all" }]]);
+    expect(oneCalls).toEqual([
+      [1, "量化实习成果", { type: "apply_suggestion", index: 1 }],
+      [3, "量化实习成果", { type: "apply_suggestion", index: 3 }],
+    ]);
+    expect(factCalls).toEqual([
+      [2, "教育经历缺院校", { type: "collect_facts", index: 2 }],
+    ]);
+  });
+
   it("proposed 条渲染「帮我改这条」+「全部按建议修改」两个按钮", () => {
     act(() => {
       root.render(
