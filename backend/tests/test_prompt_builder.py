@@ -92,7 +92,8 @@ def test_broad_optimize_loads_full_resume_guidance_skills():
 
     assert "[Skill: resume-diagnosis]" in guidance
     assert "[Skill: resume-suggest]" in guidance
-    assert "一次诊断同时产出诊断结论和只读修改建议" in guidance
+    assert "一次诊断同时产出诊断结论和只读修改建议" not in guidance
+    assert "cv_suggestions_agent" in guidance
     assert "缺少真实事实时不得生成示例值" in guidance
 
 
