@@ -203,6 +203,35 @@ describe('CocoChat conversation creation', () => {
     )
   })
 
+  it('opens standalone workspace artifacts and forwards structured actions', async () => {
+    const first = { type: 'resume_suggestions', payload: { assessment_id: 'first', suggestions: [] } }
+    stream.currentRunState = {
+      ...stream.currentRunState,
+      artifacts: [{ artifactId: 'suggestions-first', kind: 'resume_suggestions', payload: first }],
+    }
+    await render('/agent/new?mode=create')
+    expect(container.querySelector('[data-testid="preview"]')).not.toBeNull()
+    expect(loadedResumes()).toEqual([])
+    expect(timelineProps.preferWorkspaceArtifacts).toBe(true)
+    expect(previewProps.suggestionsArtifact).toEqual(first)
+
+    await act(async () => previewProps.onClose())
+    expect(previewProps.concealed).toBe(true)
+    await act(async () => timelineProps.onOpenArtifact?.('suggestions'))
+    expect(previewProps).toMatchObject({ concealed: false, activeTab: 'suggestions' })
+
+    const latest = { ...first, payload: { assessment_id: 'latest', suggestions: [] } }
+    stream.currentRunState = {
+      ...stream.currentRunState,
+      artifacts: [...stream.currentRunState.artifacts, { artifactId: 'suggestions-latest', kind: 'resume_suggestions', payload: latest }],
+    }
+    await render('/agent/new?mode=create')
+    expect(previewProps.suggestionsArtifact).toEqual(latest)
+    const action = { type: 'apply_suggestion', index: 2 } as const
+    await act(async () => previewProps.onArtifactAction?.('按建议第2条修改', action))
+    expect(stream.sendMessage).toHaveBeenLastCalledWith('按建议第2条修改', null, action)
+  })
+
   it('keeps ordinary answers unstructured after an unrelated turn', async () => {
     await render('/agent/new?mode=create')
     await act(async () => timelineProps.onSuggestionClick?.('补充建议中的信息', { type: 'collect_facts', index: 2 }))

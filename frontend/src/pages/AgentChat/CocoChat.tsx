@@ -28,7 +28,7 @@ import {
   getSessionLimitMessage,
   isSessionLimitExceededResponse,
 } from "@/utils/sessionLimits";
-import AgentPdfPreviewPanel from "@/components/agent-chat/AgentPdfPreviewPanel";
+import AgentPdfPreviewPanel, { type ArtifactTab } from "@/components/agent-chat/AgentPdfPreviewPanel";
 import { convertToBackendFormat } from "@/pages/Workspace/v2/utils/convertToBackend";
 import {
   DEFAULT_MENU_SECTIONS,
@@ -90,7 +90,7 @@ import StreamingLane, {
   buildVisibleConversationRun,
 } from "@/components/agent-chat/StreamingLane";
 import type { StructuredEventData } from "@/components/agent-chat/StructuredCardRegistry";
-import type { DiagnosisToolStructuredData } from "@/types/resumeDiagnosis";
+import { isResumeDiagnosisStructuredData, type DiagnosisToolStructuredData, type ResumeDiagnosisStructuredData } from "@/types/resumeDiagnosis";
 import type { AskQuestionAnswer } from "@/components/agent-chat/AskQuestionContext";
 import { useTextStream } from "@/hooks/useTextStream";
 import { useToolEventRouter } from "@/hooks/agent-chat/useToolEventRouter";
@@ -667,6 +667,11 @@ function CocoChatContent() {
   // 对话，PDF/缩放/滚动状态全保留，展开零等待。入口：面板头部「收起预览」，
   // 恢复：输入框工具条的低调眼睛图标。
   const [previewConcealed, setPreviewConcealed] = useState(false);
+  const [activeArtifactTab, setActiveArtifactTab] = useState<ArtifactTab>("resume");
+  useEffect(() => {
+    setActiveArtifactTab("resume");
+    setPreviewConcealed(false);
+  }, [conversationId]);
   const previewPulseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // 简历卡片相关状态
@@ -891,7 +896,6 @@ function CocoChatContent() {
   const selectedResumePdfState = selectedResumeId
     ? resumePdfPreview[selectedResumeId] || EMPTY_RESUME_PDF_STATE
     : EMPTY_RESUME_PDF_STATE;
-  const isResumePreviewActive = Boolean(selectedResumeId);
 
   const updateResumePdfState = useCallback(
     (id: string, patch: Partial<ResumePdfPreviewState>) => {
@@ -1622,6 +1626,37 @@ function CocoChatContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [handleSSEEvent, pushPatch]),
   });
+  const { diagnosisArtifact, suggestionsArtifact } = useMemo(() => {
+    const legacyPayloads = (messageId: string): Record<string, unknown>[] => [
+      ...diagnosisToolEvents.filter((item) => item.messageId === messageId).map((item) => ({ ...item.data })),
+      ...structuredEvents.filter((item) => item.messageId === messageId).map((item) => item.data),
+    ];
+    const payloads = [
+      ...messages.flatMap((message) =>
+        message.turnSnapshot
+          ? message.turnSnapshot.artifacts.map((artifact) => artifact.payload)
+          : legacyPayloads(message.id),
+      ),
+      ...legacyPayloads("current"),
+      ...currentRunState.artifacts.map((artifact) => artifact.payload),
+    ];
+    let diagnosisArtifact: ResumeDiagnosisStructuredData | null = null;
+    let suggestionsArtifact: Record<string, unknown> | null = null;
+    for (const payload of payloads) {
+      if (isResumeDiagnosisStructuredData(payload)) diagnosisArtifact = payload;
+      if (payload.type === "resume_suggestions") suggestionsArtifact = payload;
+    }
+    return { diagnosisArtifact, suggestionsArtifact };
+  }, [messages, diagnosisToolEvents, structuredEvents, currentRunState.artifacts]);
+  const isResumePreviewActive = Boolean(selectedResumeId || diagnosisArtifact || suggestionsArtifact);
+  const handleOpenArtifact = useCallback((tab: ArtifactTab) => {
+    setPreviewConcealed(false);
+    setActiveArtifactTab(tab);
+    if (tab === "resume" && !selectedResumeId && loadedResumes.length > 0) {
+      setSelectedResumeId(loadedResumes[loadedResumes.length - 1].id);
+    }
+  }, [selectedResumeId, loadedResumes]);
+
   const currentThought = useMemo(
     () => deriveThoughtText(currentRunState.process),
     [currentRunState.process],
@@ -5178,7 +5213,7 @@ function CocoChatContent() {
         setShowResumeSelector(true);
       }}
       onStop={handleStopGeneration}
-      previewConcealed={Boolean(selectedResumeId) && previewConcealed}
+      previewConcealed={isResumePreviewActive && previewConcealed}
       onRevealPreview={() => setPreviewConcealed(false)}
     />
   );
@@ -5321,6 +5356,8 @@ function CocoChatContent() {
                   ))}
 
                 <MessageTimeline
+                  preferWorkspaceArtifacts
+                  onOpenArtifact={handleOpenArtifact}
                   messages={messages}
                   loadedResumes={loadedResumes}
                   searchResults={searchResults}
@@ -5334,6 +5371,7 @@ function CocoChatContent() {
                   onImportRetry={handleImportRetry}
                   onOpenSearchPanel={setActiveSearchPanel}
                   onOpenResume={(resumeForMessage) => {
+                    handleOpenArtifact("resume");
                     setAllowPdfAutoRender(true);
                     setSelectedResumeId(resumeForMessage.id);
                     if (resumeForMessage.resumeData) {
@@ -5357,6 +5395,8 @@ function CocoChatContent() {
                 />
 
                 <StreamingLane
+                  preferWorkspaceArtifacts
+                  onOpenArtifact={handleOpenArtifact}
                   conversationRun={currentRunState}
                   isProcessing={isProcessing}
                   onSuggestionClick={(msg, action) => {
@@ -5437,11 +5477,15 @@ function CocoChatContent() {
             )}
           </section>
 
-          {/* Right: Resume Preview - 只在有选中简历时显示；concealed 时
-              视觉隐藏但保持挂载渲染（对话区看起来是纯聊天，展开零等待） */}
-          {selectedResumeId && (
+          {isResumePreviewActive && (
             <AgentPdfPreviewPanel
               resumeName={selectedLoadedResume?.name}
+              resumeData={selectedLoadedResume?.resumeData}
+              diagnosisArtifact={diagnosisArtifact}
+              suggestionsArtifact={suggestionsArtifact}
+              activeTab={activeArtifactTab}
+              onTabChange={setActiveArtifactTab}
+              onArtifactAction={(msg, action) => void sendUserTextMessage(msg, undefined, undefined, false, false, action)}
               pdfBlob={selectedResumePdfState.blob}
               loading={selectedResumePdfState.loading}
               progress={selectedResumePdfState.progress}
@@ -5454,17 +5498,10 @@ function CocoChatContent() {
                   void renderResumePdfPreview(selectedLoadedResume, true);
                 }
               }}
-              onClose={() => {
-                setAllowPdfAutoRender(false);
-                setSelectedResumeId(null);
-              }}
-              onSave={async () => {
-                if (!selectedLoadedResume) return;
-                await saveResume(
-                  (selectedLoadedResume as any).resumeData,
-                  selectedLoadedResume.id,
-                );
-              }}
+              onClose={() => setPreviewConcealed(true)}
+              onSave={selectedLoadedResume?.resumeData ? async () => {
+                await saveResume(selectedLoadedResume.resumeData!, selectedLoadedResume.id);
+              } : undefined}
             />
           )}
         </div>

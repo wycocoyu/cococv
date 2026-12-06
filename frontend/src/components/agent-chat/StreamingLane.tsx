@@ -19,6 +19,8 @@ interface SearchData {
 }
 
 interface StreamingLaneProps {
+  preferWorkspaceArtifacts?: boolean;
+  onOpenArtifact?: (tab: "resume" | "diagnosis" | "suggestions") => void;
   conversationRun: ConversationRunState;
   isProcessing: boolean;
   onSuggestionClick?: (msg: string, action?: AgentCardAction) => void;
@@ -80,6 +82,8 @@ function sanitizeResumeDiffData(diff?: { before?: string; after?: string } | nul
 }
 
 export default function StreamingLane({
+  preferWorkspaceArtifacts,
+  onOpenArtifact,
   conversationRun,
   isProcessing,
   onSuggestionClick,
@@ -105,6 +109,7 @@ export default function StreamingLane({
     <>
       {hasActiveContent && (
         <StreamingOutputPanel
+          preferWorkspaceArtifacts={preferWorkspaceArtifacts}
           conversationRun={presentationRun}
           isProcessing={isProcessing}
           onResponseTypewriterComplete={onResponseTypewriterComplete}
@@ -112,6 +117,8 @@ export default function StreamingLane({
           onConversationAction={(action) => {
             if (action.type === "send_message") {
               onSuggestionClick?.(action.message, action.action);
+            } else if (action.type === "artifact.open") {
+              onOpenArtifact?.(action.tab);
             } else if (action.type === "search.open") {
               onOpenSearchPanel(action.data as unknown as SearchData);
             }

@@ -32,7 +32,7 @@ export interface StructuredCardProps {
 
 /** 建议轮（cv_suggestions_agent）的只读建议卡：type="resume_suggestions"。
  *  payload.suggestions 为空/形状不对时不渲染（数据缺失兜底，不崩不裸露）。 */
-function ResumeSuggestionsStructuredCard({ data, onAction }: StructuredCardProps) {
+export function ResumeSuggestionsStructuredCard({ data, onAction }: StructuredCardProps) {
   const rawSuggestions = (data.payload as { suggestions?: unknown } | undefined)
     ?.suggestions;
   if (!Array.isArray(rawSuggestions) || rawSuggestions.length === 0) {
