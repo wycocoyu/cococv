@@ -30,11 +30,11 @@ export interface MessageMeta {
 }
 
 export interface AgentToolProgress {
-  current: number;
-  total: number;
-  label: string;
-  summary: string;
-  stages: string[];
+  current?: number;
+  total?: number;
+  label?: string;
+  summary?: string;
+  stages?: string[];
 }
 
 export type AgentProcessNode =
