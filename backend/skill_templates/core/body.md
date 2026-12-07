@@ -54,7 +54,7 @@ SKILL_PY="$(
 > 2. **出稿路线或模板口令**：经典 LaTeX（推荐）、HTML 版本（纯本地），或模板中心复制口令
 > 3. **求职方向与页数**：目标岗位（可附 JD）、中文或英文、单页或双页
 
-## 第二步 · 按输入分流采集与补问
+## 第二步 · 按输入分流采集、掘金与诊断
 
 - **路径 A · 用户提供了本地文件路径或截图（PDF / Word / Markdown / HTML / JSON / 图片）**
   立即后台运行零依赖读取（支持多页文字提取与 macOS 无弹窗逐页出图；**严禁弹桌面 GUI 预览窗读 PDF**）：
@@ -63,9 +63,27 @@ SKILL_PY="$(
   ```
   - 若返回 `format == "image"` 或 `page_images`（扫描件 PDF / 截图），逐页读图提取完整内容，切勿漏读第 2 页及后续页。
 - **路径 B · 用户从零开始**
-  不一次性甩 15 项表单。**每轮最多补问 3 个最关键问题**（目标岗位与页数 → 教育与核心工作/实习/项目 → 技术栈与量化指标），也支持读取用户本地项目目录提炼亮点，先出初稿再逐轮消除 `【待补】`。
-- **路径 C · 对照 JD 诊断改写或换模板**
-  对照目标 JD 指出真实证据缺口，将空泛描述改写为 `动作 -> 机制 -> 量化影响`（缺数字标 `【待补】`），再匹配最合适模板。
+  不一次性甩 15 项表单。**每轮最多补问 3 个最关键问题**（目标岗位与页数 → 教育与核心工作/实习/项目 → 技术栈与量化指标），也支持按下方「路径 D」读取用户本地项目目录提炼亮点，先出初稿再逐轮消除 `【待补】`。
+- **路径 C · 全面诊断与对照 JD 去 AI 腔改写**
+  先读取 [references/diagnosis-and-rewrite.md](references/diagnosis-and-rewrite.md)，并对当前 `resume.json` 运行离线结构诊断：
+  ```bash
+  python3 "$SKILL_PY" diagnose resume.json --json
+  # 完整 CLI 等价命令：cococv diagnose resume.json --json
+  ```
+  结合诊断基线（`must_fix` / `should_fix` / `optional`）与目标 JD 指出真实证据缺口：
+  - 按中国校招/社招与技术/非技术岗口径分流评估，认可真实定性成果，不强迫凑量化数字。
+  - 核查技能栏与经历是否互相印证、时间线是否一致、表述能否支撑面试深挖追问。
+  - 改写严格遵循 `真实动作 -> 具体机制 -> 可核验影响`，**禁用 AI 套话、互联网黑话与「不是……而是……」否定排比**，缺失指标统一标 `【待补】`。
+- **路径 D · 本地 Git 代码仓与项目亮点掘金 SOP（100% 只读）**
+  当用户提供本地代码仓库路径（或希望从既有工程提炼简历项目）时，严格按以下只读步骤执行（**严禁修改仓内文件、切换分支、提交或运行未知构建脚本**）：
+  1. **只读扫描项目概览**：查看 `README.md` 与工程清单（`pyproject.toml`、`package.json`、`go.mod`、`Cargo.toml`、`pom.xml` 等），确认技术栈、模块边界与核心职责。
+  2. **按作者筛选本人提交**：先确认用户 Git 身份（读取 `git config user.name` / `user.email` 或向用户核实），运行只读命令定位本人真实贡献与高频改动目录：
+     ```bash
+     git -C "<仓库路径>" log --author="<姓名或邮箱>" --no-merges --stat -n 50
+     ```
+     严禁把同事或上游框架代码当成用户个人贡献。
+  3. **深挖核心源码与设计文档**：只读核对高频改动或用户指定的入口源码、PR 说明、ADR/设计文档与测试覆盖，提炼「要解决什么具体问题 → 为什么做此技术取舍 → 落地后的结构改善或可核验效果」，确保经得起面试追问。
+  4. **零编造与去 AI 腔收敛**：对照 [references/diagnosis-and-rewrite.md](references/diagnosis-and-rewrite.md) 输出项目描述；仓库里查不到的线上 QPS、留存、收益或耗时降幅**严禁推算或编造**，一律标为 `【待补】` 并列出待用户确认清单。
 
 ## 第三步 · 模板选择矩阵（LaTeX 首推 + 本地 HTML 辅助）
 
@@ -95,7 +113,7 @@ python3 "$SKILL_PY" templates --gallery template-gallery.html --resume resume.js
 python3 "$SKILL_PY" init -o resume.json --title "后端开发简历" --json
 ```
 
-编辑前务必直接读取 [references/schema.md](references/schema.md)（完整 CLI 环境可运行 `resume-agent schema`；`cococv_local.py` 不含 `schema` 子命令）：
+编辑前务必直接读取 [references/schema.md](references/schema.md) 与 [references/diagnosis-and-rewrite.md](references/diagnosis-and-rewrite.md)（完整 CLI 环境可运行 `resume-agent schema`；`cococv_local.py` 不含 `schema` 子命令）：
 
 - **8 个 HTML 富文本字段**（`education[*].description`、`workExperience[*].details`、`experience[*].details`、`projects[*].description`、`openSource[*].description`、`customData[*][*].description`、`selfEvaluation`、`skillContent`）：使用干净 HTML（如 `<ul class="custom-list"><li><p><strong>关键词</strong>：职责与量化结果</p></li></ul>` 或 `<p>...</p>`）。
 - **纯文本字段**（尤其是 `awards[*].description` 及姓名、公司、学校、职位、日期）：严禁写入 HTML 标签，否则 LaTeX 编译会原样印出 `<p>`。
@@ -107,11 +125,12 @@ python3 "$SKILL_PY" init -o resume.json --title "后端开发简历" --json
   ```
 - **模块显隐与顺序**：通过 `menuSections` 的 `enabled` 与顺序控制，空模块设 `enabled: false`。
 
-每次编辑后必须校验通过（Exit Code `0`）：
+每次编辑后必须校验通过（Exit Code `0`），推荐同步运行离线诊断检查证据缺口：
 
 ```bash
 python3 "$SKILL_PY" validate resume.json --json
-# 完整 CLI 等价命令：resume-agent validate resume.json --json
+python3 "$SKILL_PY" diagnose resume.json --json
+# 完整 CLI 等价命令：resume-agent validate resume.json --json / cococv diagnose resume.json --json
 ```
 
 ## 第五步 · 渲染导出、视觉自检与按需上云交付

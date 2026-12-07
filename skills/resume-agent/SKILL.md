@@ -1,15 +1,15 @@
 ---
 name: "resume-agent"
-description: "Guided local-first AI resume builder for CocoCV (Resume-Agent): interview users without an existing resume, read local PDF/Word/Markdown/HTML/JSON resumes directly by path, recommend and preview 21 built-in templates, validate Workspace v2 ResumeData JSON, and export HTML, PNG previews, or PDFs with zero mandatory login (plus optional Web handoff and workspace sync)."
+description: "Guided local-first AI resume builder for CocoCV (Resume-Agent): interview users without an existing resume, read local PDF/Word/Markdown/HTML/JSON resumes directly by path, mine local Git repositories read-only, diagnose and rewrite resumes without AI clichés, recommend and preview 21 built-in templates, validate Workspace v2 ResumeData JSON, and export HTML, PNG previews, or PDFs with zero mandatory login (plus optional Web handoff and workspace sync)."
 metadata:
   short-description: "Guided local resume importer, builder, HTML, PNG, and PDF"
 ---
 
 # Resume Agent（CocoCV 本地简历制作与排版）
 
-在 Codex 中使用 `$resume-agent` 唤醒本技能。主推 CocoCV 原生 **经典 LaTeX (`default`)** 一页纸高清排版（自动嵌入高校校徽、大厂 Logo 与中文可复制检索），同时内置 20 套零依赖本地 HTML 模板（`asu-tech`、`asu-01`～`asu-18`、`html-classic`）作为纯离线辅助方案，全部 27 套线上模板可在 `https://cococv.cn/templates` 免登录预览。
+在 AI 助手 中使用 `resume-agent` 唤醒本技能。主推 CocoCV 原生 **经典 LaTeX (`default`)** 一页纸高清排版（自动嵌入高校校徽、大厂 Logo 与中文可复制检索），同时内置 20 套零依赖本地 HTML 模板（`asu-tech`、`asu-01`～`asu-18`、`html-classic`）作为纯离线辅助方案，全部 27 套线上模板可在 `https://cococv.cn/templates` 免登录预览。
 
-日常推荐主线为「本地整理解析 + 经典 LaTeX 高清出稿」：原生 `default` 模板在本机同时具备 `cococv` CLI 与 `xelatex` 时可直接离线编译，绝大多数未装本地排版环境的电脑则先在本机用当前 Codex 额度解析整理并核对内容，经用户明确确认后，生成 60 分钟专属链接直达 CocoCV 网站（`https://cococv.cn`）云端编译下载高清 PDF。若用户完全不想上传资料，也随时可选本地 HTML 版本（仅需 Python 3.10+，全程零依赖离线直出）。所有结构化数据严格遵循 Workspace v2 `ResumeData` 规范。
+日常推荐主线为「本地整理解析 + 经典 LaTeX 高清出稿」：原生 `default` 模板在本机同时具备 `cococv` CLI 与 `xelatex` 时可直接离线编译，绝大多数未装本地排版环境的电脑则先在本机用当前 AI 助手 额度解析整理并核对内容，经用户明确确认后，生成 60 分钟专属链接直达 CocoCV 网站（`https://cococv.cn`）云端编译下载高清 PDF。若用户完全不想上传资料，也随时可选本地 HTML 版本（仅需 Python 3.10+，全程零依赖离线直出）。所有结构化数据严格遵循 Workspace v2 `ResumeData` 规范。
 
 ## 核心铁律
 
@@ -25,7 +25,7 @@ metadata:
 
 ```bash
 SKILL_PY="$(
-  for d in "${PWD}/skills" .agents/skills .claude/skills .codex/skills ~/.codex ~/.agents/skills ~/.codex/skills ~/.claude/skills ~/.claude/plugins ~/.cursor/skills ~/.config/opencode/skills ~/.gemini/antigravity/skills ~/.codebuddy/skills; do
+  for d in "${PWD}/skills" .agents/skills .claude/skills .codex/skills ~/.universal ~/.agents/skills ~/.codex/skills ~/.claude/skills ~/.claude/plugins ~/.cursor/skills ~/.config/opencode/skills ~/.gemini/antigravity/skills ~/.codebuddy/skills; do
     [ -d "$d" ] && find "$d" -maxdepth 6 -name cococv_local.py 2>/dev/null
   done | head -n1
 )"
@@ -40,7 +40,7 @@ SKILL_PY="$(
 当用户开启新对话且未直接给出完整经历或本地文件（含只点名要 `default` 但尚未给材料）时，严禁擅自把用户锁死到某个内部 HTML 代号（如直接报 `asu-tech`），首轮回复必须用大白话讲清四件事：
 
 1. **网页模板中心放开头**：先给 **CocoCV 网页模板中心（`https://cococv.cn/templates`）**，免登录预览全部 27 套样式（首推最经典的 LaTeX 一页纸版式，也含多套现代单/双栏样式），看中后点「复制口令」发回来。
-2. **本地额度直读旧简历，省掉云端 OCR**：有现成简历可直接上传或发本地路径，用当前本地 `Codex` 额度直接解析整理，不用走网站云端 OCR；不想本地解析也可直接打开 `https://cococv.cn/create-new` 用网站自带 OCR 导入（登录后支持云端同步）。
+2. **本地额度直读旧简历，省掉云端 OCR**：有现成简历可直接上传或发本地路径，用当前本地 `AI 助手` 额度直接解析整理，不用走网站云端 OCR；不想本地解析也可直接打开 `https://cococv.cn/create-new` 用网站自带 OCR 导入（登录后支持云端同步）。
 3. **经典 LaTeX 为主、HTML 版本为辅双选**：
    - **经典 LaTeX 排版（主推，自动配校徽与大厂 Logo）**：先在本地整理核对好内容，经你明确同意后生成一条 60 分钟专属链接导入 `cococv.cn` 云端编译环境一键导出高清 PDF（本机已装本地排版环境时直接离线生成）。
    - **HTML 版本（纯离线辅助备选）**：如果完全不想上传资料，全程留在自己电脑里生成网页版和 PDF，不用装软件也不用登录。
@@ -52,7 +52,7 @@ SKILL_PY="$(
 >
 > 你可以先逛一下 **CocoCV 网页模板中心（https://cococv.cn/templates）**，免登录预览全部 27 套样式（首推支持高校校徽与大厂 Logo 的经典 LaTeX 版式），看中后点一下「复制口令」发我就行。
 >
-> **有现成简历的话，直接上传或发本地文件路径**，我会直接用你本地 **Codex** 的额度帮你解析整理，**不用走网站云端 OCR**（如果想直接网页识别，也可打开 **https://cococv.cn/create-new** 用网站自带 OCR 导入，登录后支持云端同步）。整理好后有两种出稿方式任选：
+> **有现成简历的话，直接上传或发本地文件路径**，我会直接用你本地 **AI 助手** 的额度帮你解析整理，**不用走网站云端 OCR**（如果想直接网页识别，也可打开 **https://cococv.cn/create-new** 用网站自带 OCR 导入，登录后支持云端同步）。整理好后有两种出稿方式任选：
 > 1. **经典 LaTeX 排版（推荐主选，高清一页纸 + 校徽大厂 Logo）**：内容核对并经你明确同意后，生成一条 60 分钟专属链接导入 **CocoCV 网站（cococv.cn）** 云端一键编译下载 PDF（未经同意绝不上传）。
 > 2. **HTML 版本（纯离线辅助备选）**：不想上传任何资料就选它，全程留在你电脑里零依赖生成网页版和 PDF。
 >
@@ -61,7 +61,7 @@ SKILL_PY="$(
 > 2. **出稿路线或模板口令**：经典 LaTeX（推荐）、HTML 版本（纯本地），或模板中心复制口令
 > 3. **求职方向与页数**：目标岗位（可附 JD）、中文或英文、单页或双页
 
-## 第二步 · 按输入分流采集与补问
+## 第二步 · 按输入分流采集、掘金与诊断
 
 - **路径 A · 用户提供了本地文件路径或截图（PDF / Word / Markdown / HTML / JSON / 图片）**
   立即后台运行零依赖读取（支持多页文字提取与 macOS 无弹窗逐页出图；**严禁弹桌面 GUI 预览窗读 PDF**）：
@@ -70,9 +70,27 @@ SKILL_PY="$(
   ```
   - 若返回 `format == "image"` 或 `page_images`（扫描件 PDF / 截图），逐页读图提取完整内容，切勿漏读第 2 页及后续页。
 - **路径 B · 用户从零开始**
-  不一次性甩 15 项表单。**每轮最多补问 3 个最关键问题**（目标岗位与页数 → 教育与核心工作/实习/项目 → 技术栈与量化指标），也支持读取用户本地项目目录提炼亮点，先出初稿再逐轮消除 `【待补】`。
-- **路径 C · 对照 JD 诊断改写或换模板**
-  对照目标 JD 指出真实证据缺口，将空泛描述改写为 `动作 -> 机制 -> 量化影响`（缺数字标 `【待补】`），再匹配最合适模板。
+  不一次性甩 15 项表单。**每轮最多补问 3 个最关键问题**（目标岗位与页数 → 教育与核心工作/实习/项目 → 技术栈与量化指标），也支持按下方「路径 D」读取用户本地项目目录提炼亮点，先出初稿再逐轮消除 `【待补】`。
+- **路径 C · 全面诊断与对照 JD 去 AI 腔改写**
+  先读取 [references/diagnosis-and-rewrite.md](references/diagnosis-and-rewrite.md)，并对当前 `resume.json` 运行离线结构诊断：
+  ```bash
+  python3 "$SKILL_PY" diagnose resume.json --json
+  # 完整 CLI 等价命令：cococv diagnose resume.json --json
+  ```
+  结合诊断基线（`must_fix` / `should_fix` / `optional`）与目标 JD 指出真实证据缺口：
+  - 按中国校招/社招与技术/非技术岗口径分流评估，认可真实定性成果，不强迫凑量化数字。
+  - 核查技能栏与经历是否互相印证、时间线是否一致、表述能否支撑面试深挖追问。
+  - 改写严格遵循 `真实动作 -> 具体机制 -> 可核验影响`，**禁用 AI 套话、互联网黑话与「不是……而是……」否定排比**，缺失指标统一标 `【待补】`。
+- **路径 D · 本地 Git 代码仓与项目亮点掘金 SOP（100% 只读）**
+  当用户提供本地代码仓库路径（或希望从既有工程提炼简历项目）时，严格按以下只读步骤执行（**严禁修改仓内文件、切换分支、提交或运行未知构建脚本**）：
+  1. **只读扫描项目概览**：查看 `README.md` 与工程清单（`pyproject.toml`、`package.json`、`go.mod`、`Cargo.toml`、`pom.xml` 等），确认技术栈、模块边界与核心职责。
+  2. **按作者筛选本人提交**：先确认用户 Git 身份（读取 `git config user.name` / `user.email` 或向用户核实），运行只读命令定位本人真实贡献与高频改动目录：
+     ```bash
+     git -C "<仓库路径>" log --author="<姓名或邮箱>" --no-merges --stat -n 50
+     ```
+     严禁把同事或上游框架代码当成用户个人贡献。
+  3. **深挖核心源码与设计文档**：只读核对高频改动或用户指定的入口源码、PR 说明、ADR/设计文档与测试覆盖，提炼「要解决什么具体问题 → 为什么做此技术取舍 → 落地后的结构改善或可核验效果」，确保经得起面试追问。
+  4. **零编造与去 AI 腔收敛**：对照 [references/diagnosis-and-rewrite.md](references/diagnosis-and-rewrite.md) 输出项目描述；仓库里查不到的线上 QPS、留存、收益或耗时降幅**严禁推算或编造**，一律标为 `【待补】` 并列出待用户确认清单。
 
 ## 第三步 · 模板选择矩阵（LaTeX 首推 + 本地 HTML 辅助）
 
@@ -102,7 +120,7 @@ python3 "$SKILL_PY" templates --gallery template-gallery.html --resume resume.js
 python3 "$SKILL_PY" init -o resume.json --title "后端开发简历" --json
 ```
 
-编辑前务必直接读取 [references/schema.md](references/schema.md)（完整 CLI 环境可运行 `resume-agent schema`；`cococv_local.py` 不含 `schema` 子命令）：
+编辑前务必直接读取 [references/schema.md](references/schema.md) 与 [references/diagnosis-and-rewrite.md](references/diagnosis-and-rewrite.md)（完整 CLI 环境可运行 `resume-agent schema`；`cococv_local.py` 不含 `schema` 子命令）：
 
 - **8 个 HTML 富文本字段**（`education[*].description`、`workExperience[*].details`、`experience[*].details`、`projects[*].description`、`openSource[*].description`、`customData[*][*].description`、`selfEvaluation`、`skillContent`）：使用干净 HTML（如 `<ul class="custom-list"><li><p><strong>关键词</strong>：职责与量化结果</p></li></ul>` 或 `<p>...</p>`）。
 - **纯文本字段**（尤其是 `awards[*].description` 及姓名、公司、学校、职位、日期）：严禁写入 HTML 标签，否则 LaTeX 编译会原样印出 `<p>`。
@@ -114,11 +132,12 @@ python3 "$SKILL_PY" init -o resume.json --title "后端开发简历" --json
   ```
 - **模块显隐与顺序**：通过 `menuSections` 的 `enabled` 与顺序控制，空模块设 `enabled: false`。
 
-每次编辑后必须校验通过（Exit Code `0`）：
+每次编辑后必须校验通过（Exit Code `0`），推荐同步运行离线诊断检查证据缺口：
 
 ```bash
 python3 "$SKILL_PY" validate resume.json --json
-# 完整 CLI 等价命令：resume-agent validate resume.json --json
+python3 "$SKILL_PY" diagnose resume.json --json
+# 完整 CLI 等价命令：resume-agent validate resume.json --json / cococv diagnose resume.json --json
 ```
 
 ## 第五步 · 渲染导出、视觉自检与按需上云交付

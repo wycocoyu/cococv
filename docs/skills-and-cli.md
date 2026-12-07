@@ -102,12 +102,12 @@ cococv skill uninstall --harness codex
 用 $resume-agent 按模板 default 做一份简历，读取我本地的 ~/Downloads/我的旧简历.pdf，自动匹配校徽和大厂 Logo，缺失指标标【待补】绝不编造，整理好后给我生成 60 分钟链接去 CocoCV 编译经典 LaTeX PDF。
 ```
 
-### 场景 2：没有现成简历，分轮问答从零成稿
+### 场景 2：没有现成简历，分轮问答与本地代码仓掘金成稿
 
-不知道怎么写简历时，直接说从零开始。Agent 不会一次性甩十几项长表单，而是每轮最多追问 3 个关键问题，也支持读取你本机项目目录提炼工程亮点，缺失量化指标统一标记为 `【待补】`，整理完毕后再一键出经典 XeLaTeX 或本地 HTML：
+不知道怎么写简历时，直接说从零开始。Agent 不会一次性甩十几项长表单，而是每轮最多追问 3 个关键问题；同时支持只读扫描你本机的 Git 代码仓库（读取 `README`、`git log --author`、核心模块与设计文档），从真实提交与技术取舍中提炼经得起面试追问的项目亮点，缺失的线上指标统一标为 `【待补】` 绝不编造，整理完毕后再一键出经典 XeLaTeX 或本地 HTML：
 
 ```text
-用 $resume-agent 从零开始帮我做一份 AI Agent / 全栈工程师单页简历（经典 LaTeX 版式），我把 GitHub 仓库路径和几段零散笔记发你。
+用 $resume-agent 从零开始帮我做一份 AI Agent / 全栈工程师单页简历（经典 LaTeX 版式），我把本地代码仓库路径和几段零散笔记发你，只读提炼我的真实提交贡献，缺失数据标【待补】。
 ```
 
 ### 场景 3：网页模板中心「复制口令」一键联动
@@ -154,6 +154,7 @@ python3 skills/resume-agent/scripts/cococv_local.py templates \
 | `init` | ✅ | ✅ | 生成干净的 Workspace v2 `resume.json` 骨架 |
 | `schema` | ✅ | — | 导出权威 `ResumeData` JSON Schema 与字段约定 |
 | `validate` | ✅ | ✅ | 只读严格校验 `resume.json`（含 HTML/纯文本字段边界检查） |
+| `diagnose` | ✅ | ✅ | 离线运行结构完整度、成果证据、面试风险与岗位匹配诊断 |
 | `render` | ✅ | ✅ | 渲染 `.html` / `.png` / `.pdf`（支持 Headless Chrome CDP 与本地 XeLaTeX） |
 | `handoff` | ✅ | ✅ | 显式确认后上传临时草稿，返回 `cococv.cn` 60 分钟链接 |
 | `assets list / optimize` | ✅ | ✅ | 检索内置 30 公司 Logo + 33 高校校徽，裁剪压缩证件照与自定义 Logo |
@@ -175,6 +176,10 @@ cococv schema
 
 # 严格校验（不修改原文件；awards[*].description 含 HTML 标签会被拦截）
 cococv validate resume.json --json
+
+# 离线诊断（纯标准库即可运行：输出评分、must_fix / should_fix / optional 与面试风险）
+cococv diagnose resume.json --json
+python3 skills/resume-agent/scripts/cococv_local.py diagnose resume.json --json
 ```
 
 #### 2. 渲染导出（经典 XeLaTeX 为主 · 本地 HTML 为辅）
@@ -242,9 +247,9 @@ cococv sync push resume.json --json
 3. **`validate` 报错 `awards[0].description` 不能包含 HTML 标签怎么办？**
    - `awards[*].description` 与姓名、学校、公司、职位、日期属于纯文本字段，若写入 `<p>` 标签会被 LaTeX 原样印出。请仅在 8 个指定富文本字段中使用 HTML 标签，完整字段规范见 [`skills/resume-agent/references/schema.md`](../skills/resume-agent/references/schema.md)。
 4. **贡献者如何修改 Skill 文本或脚本？**
-   - 切勿直接手改生成的 `skills/resume-agent/SKILL.md`。请编辑单一真源 [`backend/skill_templates/core/body.md`](../backend/skill_templates/core/body.md)（或 `core/scripts/cococv_local.py`），然后重新构建并跑守门测试：
+   - 切勿直接手改生成的 `skills/resume-agent/SKILL.md`。请编辑单一真源 [`backend/skill_templates/core/body.md`](../backend/skill_templates/core/body.md)（或 `core/references/diagnosis-and-rewrite.md`、`core/scripts/cococv_local.py`、`backend/agent/application/resume_diagnosis.py`），然后重新构建并跑守门测试：
      ```bash
-     cococv skill build --harness codex --layout flat --out skills
+     cococv skill build --harness universal --layout flat --out skills
      cococv skill build --harness all --out dist/skills
      pytest backend/tests/test_skill_templates.py backend/tests/test_codex_skill.py
      ```

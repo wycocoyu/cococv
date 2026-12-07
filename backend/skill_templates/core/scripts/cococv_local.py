@@ -38,6 +38,7 @@ if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
 import html_generator  # noqa: E402
+import resume_diagnosis  # noqa: E402
 
 HTML_TEMPLATES = {"asu-tech", "html-classic"} | {f"asu-{i:02d}" for i in range(1, 19)}
 DEFAULT_WEB_API_URL = "https://cococv.cn"
@@ -389,13 +390,18 @@ def find_xelatex_executable() -> Path | None:
     if found:
         return Path(found)
 
+    home = Path.home()
     for p in (
         Path("/Library/TeX/texbin/xelatex"),
         Path("/usr/local/texlive/bin/universal-apple/xelatex"),
         Path("/usr/local/texlive/bin/x86_64-darwin/xelatex"),
+        home / "Library" / "TinyTeX" / "bin" / "universal-darwin" / "xelatex",
+        home / "Library" / "TinyTeX" / "bin" / "x86_64-darwin" / "xelatex",
+        home / ".local" / "bin" / "xelatex",
+        home / "bin" / "xelatex",
     ):
         try:
-            if p.exists():
+            if p.is_file():
                 return p
         except OSError:
             continue
@@ -757,22 +763,59 @@ def cmd_init(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_validate(args: argparse.Namespace) -> int:
-    file_path = Path(args.file)
+def _load_valid_resume_or_raise(file_path: Path, *, command: str, include_valid: bool = False) -> dict[str, Any]:
     raw_data, issues, err = load_and_validate_file(file_path)
+    extra_base: dict[str, Any] = {"command": command, "file": str(file_path)}
+    if include_valid:
+        extra_base["valid"] = False
     if err and not issues:
-        raise LocalToolError(err, code="file_error", extra={"command": "validate", "valid": False, "file": str(file_path), "errors": []})
+        if include_valid:
+            extra_base["errors"] = []
+        raise LocalToolError(err, code="file_error", extra=extra_base)
     if issues:
         raise LocalToolError(
             err or f"Validation failed with {len(issues)} error(s) in {file_path}",
             code="invalid_json" if err else "validation_failed",
-            extra={"command": "validate", "valid": False, "file": str(file_path), "errors": issues},
+            extra={**extra_base, "errors": issues},
         )
     assert raw_data is not None
+    return raw_data
+
+
+def cmd_validate(args: argparse.Namespace) -> int:
+    file_path = Path(args.file)
+    raw_data = _load_valid_resume_or_raise(file_path, command="validate", include_valid=True)
     if args.json:
         _emit_json({"ok": True, "command": "validate", "valid": True, "file": str(file_path), "id": raw_data.get("id"), "errors": []})
     else:
         print(f"Valid ResumeData: {file_path} (id={raw_data.get('id')})")
+    return 0
+
+
+def cmd_diagnose(args: argparse.Namespace) -> int:
+    file_path = Path(args.file)
+    raw_data = _load_valid_resume_or_raise(file_path, command="diagnose", include_valid=True)
+    diagnosis = resume_diagnosis.build_resume_diagnosis(raw_data)
+    if args.json:
+        _emit_json({"ok": True, "command": "diagnose", "file": str(file_path), **diagnosis})
+    else:
+        scores = diagnosis["summary"]
+        details = diagnosis["details"]
+        print(details["overall_evaluation"])
+        print(
+            f"Scores: overall={scores['overall_score']}, content={scores['content_score']}, "
+            f"interview={scores['interview_score']}, matching={scores['matching_score']}"
+        )
+        for bucket, label in (("must_fix", "Must fix"), ("should_fix", "Should fix"), ("optional", "Optional")):
+            items = details["issues"][bucket]
+            if items:
+                print(f"{label}:")
+                for item in items:
+                    print(f"  - {item}")
+        if details["strengths"]:
+            print("Strengths:")
+            for item in details["strengths"]:
+                print(f"  - {item}")
     return 0
 
 
@@ -2071,6 +2114,10 @@ def build_parser() -> argparse.ArgumentParser:
     p_val = sub.add_parser("validate", parents=[common], help="Validate a ResumeData JSON file.")
     p_val.add_argument("file")
     p_val.set_defaults(func=cmd_validate)
+
+    p_diag = sub.add_parser("diagnose", parents=[common], help="Validate and run offline deterministic diagnosis on a ResumeData JSON file.")
+    p_diag.add_argument("file")
+    p_diag.set_defaults(func=cmd_diagnose)
 
     p_ren = sub.add_parser("render", parents=[common], help="Render ResumeData JSON locally.")
     p_ren.add_argument("file")
