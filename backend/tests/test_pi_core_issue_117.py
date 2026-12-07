@@ -108,10 +108,11 @@ def test_single_apply_resets_only_on_new_real_user_turn(runtime_factory, next_qu
             },
         }
     )
-    # This is the real suggestion-card syntax, not an approximate edit query.
+    # Card action sets single-apply state for the current user turn.
     query = "按建议第1条修改：Clarify achievement"
+    card_action = {"type": "apply_suggestion", "index": 1}
     domain.memory.add_message(Message.user_message(query))
-    asyncio.run(runtime.prepare_turn(query))
+    asyncio.run(runtime.prepare_turn(query, action=card_action))
     assert domain._turn.diagnosis_apply_single == 1
     assert "只改这一条建议" in runtime.get_system_prompt()
 
@@ -122,7 +123,7 @@ def test_single_apply_resets_only_on_new_real_user_turn(runtime_factory, next_qu
     domain.queue_resume_patch(patch)
     domain.memory.add_message(Message.assistant_message("处理中"))
     domain.memory.add_message(Message.user_message("## 用户输入\n意图识别结果"))
-    domain._sync_turn_read_only_flag(query)
+    domain._sync_turn_read_only_flag(query, action=card_action)
     assert domain._turn.diagnosis_apply_single == 1
     assert domain._turn.pending_edit_tool_call is pending
     assert domain._turn.finish_after_load_resume_tool is True

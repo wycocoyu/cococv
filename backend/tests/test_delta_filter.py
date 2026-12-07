@@ -97,31 +97,3 @@ def test_whitespace_lowercase_anchor_prefix_held():
     for partial in ["文a[[ MODU", "文b[[ module_don", "文c[[\tMODULE_DONE"]:
         out = filter_streaming_markers(partial)
         assert "[[" not in out, f"{partial!r} -> {out!r}"
-
-
-def test_reviewing_checklist_char_budget():
-    """单项超长 fact 不渲染、计入其余,由代码全量核验(Codex 终轮 P2)。"""
-    from backend.agent.utils.optimize_progress import render_progress_checklist
-
-    progress = {
-        "status": "reviewing",
-        "pending": [],
-        "done": ["experience"],
-        "facts": {"experience": ["巨" * 200, "正常项97%"]},
-    }
-    text = render_progress_checklist(progress)
-    assert "巨" * 50 not in text
-    assert "正常项97%" in text
-    assert "其余 1 项" in text
-
-
-def test_verify_facts_no_json_escape_false_missing():
-    """含引号/反斜杠的 fact 迁移后不因 JSON 转义误报(叶子拼接检索)。"""
-    from backend.agent.utils.optimize_progress import verify_facts_coverage
-
-    progress = {"facts": {"projects": ['系统"Alpha"', "路径C\\D"]}}
-    resume = {
-        "projects": [],
-        "experience": [{"details": '负责系统"Alpha"与路径C\\D的维护'}],
-    }
-    assert verify_facts_coverage(progress, resume) == {}

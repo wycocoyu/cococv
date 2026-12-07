@@ -28,38 +28,78 @@ FAST_SIMPLE_EDIT_ENABLED = (
     os.getenv("AGENT_FAST_SIMPLE_EDIT_ENABLED", "true").strip().lower() != "false"
 )
 
-# 只读查看：读取/展示简历内容，不含优化/修改意图
+# 只读查看：读取/展示简历内容，不含优化/修改/评估意图
+_ONLY_VIEW_RE = re.compile(r"(?:只|仅)(?:看|查看|读取|展示|显示|浏览)")
 _READ_ONLY_QUERY_RE = re.compile(
-    r"(读取|查看|展示|显示|列出|看看|给我看|告诉我|说一下|发我)"
+    r"(读取|查看|展示|显示|列出|看看|给我看|告诉我|说一下|发我|只看|仅看|仅查看)"
 )
 _OPTIMIZE_VERB_PATTERN = (
     r"优化|润色|完善|改进|提升|调整|打磨|修改|改写|重写|改一改|改改|"
-    r"改得更好|写得更好|写得更专业|改好|改短|改成|改为|精简|改"
+    r"改得更好|写得更好|写得更专业|改好|改短|改成|改为|精简|扩写|改"
+)
+_WRITE_VERB_PATTERN = (
+    rf"{_OPTIMIZE_VERB_PATTERN}|更新|添加|删除|删掉|去掉|导入|新增|录入|"
+    r"插入|写入|应用|补充|补齐|补全|填写|替换|设置|编辑|翻译|重做"
 )
 _NEGATED_EDIT_RE = re.compile(
-    rf"(?:别|不要|不用|无需|先别|暂时别)[^，。；,!;]{{0,24}}"
-    rf"(?:{_OPTIMIZE_VERB_PATTERN})"
+    rf"(?:别|不要|不用|无需|先别|暂时别|不许|禁止)[^，。；,!;]{{0,24}}"
+    rf"(?:{_WRITE_VERB_PATTERN}|动)"
 )
-_WRITE_QUERY_RE = re.compile(
-    rf"(?:{_OPTIMIZE_VERB_PATTERN}|更新|添加|删除|导入|新增|录入|插入|"
-    r"写入|应用|替换|设置|编辑)"
+_WRITE_QUERY_RE = re.compile(rf"(?:{_WRITE_VERB_PATTERN})")
+_EXPLICIT_DIAGNOSIS_ONLY_RE = re.compile(
+    r"(?:只|仅|先只|光)(?:做|进行|需要|要|帮我|给我)?(?:全面|整体)?"
+    r"(?:简历|履历)?(?:诊断|评估|分析|打(?:个)?分|评分)"
 )
+_EVAL_OR_SUGGEST_QUERY_RE = re.compile(
+    r"(诊断|评估|分析|打(?:个)?分|评分|建议|问题|毛病|不足|短板|怎么样|如何|怎么)"
+)
+
+
+def has_unoverridden_negated_edit(user_input: str) -> bool:
+    """命中否定编辑（如“不要改/先别优化”）且剩余分句无正向写入动词。"""
+    text = re.sub(r"\s+", "", (user_input or "").strip())
+    if not text or not _NEGATED_EDIT_RE.search(text):
+        return False
+    remaining = _NEGATED_EDIT_RE.sub("", text)
+    return not bool(_WRITE_QUERY_RE.search(remaining))
+
+
+def is_explicit_diagnosis_only_query(user_input: str) -> bool:
+    """用户明确要求“只诊断/不要改”（自由对话下唯一启用 diagnosis_only 封杀的条件）。"""
+    text = re.sub(r"\s+", "", (user_input or "").strip())
+    if not text:
+        return False
+    remaining = _NEGATED_EDIT_RE.sub("", text)
+    if _WRITE_QUERY_RE.search(remaining):
+        return False
+    if _EXPLICIT_DIAGNOSIS_ONLY_RE.search(text):
+        return True
+    return bool(
+        has_unoverridden_negated_edit(text)
+        and re.search(r"(诊断|评估|分析|打(?:个)?分|评分)", text)
+    )
 
 
 def _is_negated_edit_read_only(text: str) -> bool:
-    return bool(_NEGATED_EDIT_RE.search(text) and _READ_ONLY_QUERY_RE.search(text))
+    return bool(has_unoverridden_negated_edit(text) and _READ_ONLY_QUERY_RE.search(text))
 
 
 def is_read_only_query(user_input: str) -> bool:
-    """用户是否在只读查看简历（不应触发 cv_editor）。"""
+    """用户是否在纯查看简历原文（复合编辑请求或评估/建议提问不命中）。"""
     text = (user_input or "").strip()
     if not text:
+        return False
+    if is_explicit_diagnosis_only_query(text):
         return False
     if _is_negated_edit_read_only(text):
         return True
     if _WRITE_QUERY_RE.search(text):
         return False
-    return bool(_READ_ONLY_QUERY_RE.search(text))
+    if not _READ_ONLY_QUERY_RE.search(text):
+        return False
+    if _ONLY_VIEW_RE.search(text):
+        return True
+    return not bool(_EVAL_OR_SUGGEST_QUERY_RE.search(text))
 
 
 _ADD_EXPERIENCE_RE = re.compile(

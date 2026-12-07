@@ -9,6 +9,7 @@ class ResumeCapability:
     name: str
     tool_whitelist: List[str] = field(default_factory=list)
     instructions_addendum: str = ""
+    skill_domains: tuple[str, ...] = ("resume",)
 
 
 class CapabilityRegistry:
