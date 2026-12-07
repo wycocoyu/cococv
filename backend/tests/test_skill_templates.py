@@ -433,30 +433,29 @@ def test_state_dir_priority_and_fallback(tmp_path: Path, monkeypatch: pytest.Mon
     assert state_dir() == custom_override
 
 
-def test_bundled_html_generator_matches_backend_source() -> None:
-    expected = (REPO_ROOT / "backend" / "html_generator.py").read_text(encoding="utf-8").replace("\r\n", "\n")
-    committed_copy = COMMITTED_SKILL / "scripts" / "html_generator.py"
+def _assert_bundled_script_matches_backend(source_rel: Path, script_name: str) -> None:
+    expected = (REPO_ROOT / "backend" / source_rel).read_text(encoding="utf-8").replace("\r\n", "\n")
+    committed_copy = COMMITTED_SKILL / "scripts" / script_name
     assert committed_copy.is_file()
-    assert committed_copy.read_text(encoding="utf-8") == expected
+    assert committed_copy.read_text(encoding="utf-8").replace("\r\n", "\n") == expected
+    adapters = _adapters()
     for harness in ("claude", "codex", "pi", "workbuddy"):
-        bundled = REPO_ROOT / "dist" / "skills" / harness / "resume-agent" / "scripts" / "html_generator.py"
-        assert bundled.is_file()
-        assert bundled.read_text(encoding="utf-8") == expected
+        rendered = render_harness(adapters[harness])
+        assert rendered[f"scripts/{script_name}"] == expected
+        bundled = REPO_ROOT / "dist" / "skills" / harness / "resume-agent" / "scripts" / script_name
+        if bundled.is_file():
+            assert bundled.read_text(encoding="utf-8").replace("\r\n", "\n") == expected
+
+
+def test_bundled_html_generator_matches_backend_source() -> None:
+    _assert_bundled_script_matches_backend(Path("html_generator.py"), "html_generator.py")
 
 
 def test_bundled_resume_diagnosis_matches_backend_source() -> None:
-    expected = (
-        (REPO_ROOT / "backend" / "agent" / "application" / "resume_diagnosis.py")
-        .read_text(encoding="utf-8")
-        .replace("\r\n", "\n")
+    _assert_bundled_script_matches_backend(
+        Path("agent") / "application" / "resume_diagnosis.py",
+        "resume_diagnosis.py",
     )
-    committed_copy = COMMITTED_SKILL / "scripts" / "resume_diagnosis.py"
-    assert committed_copy.is_file()
-    assert committed_copy.read_text(encoding="utf-8") == expected
-    for harness in ("claude", "codex", "pi", "workbuddy"):
-        bundled = REPO_ROOT / "dist" / "skills" / harness / "resume-agent" / "scripts" / "resume_diagnosis.py"
-        assert bundled.is_file()
-        assert bundled.read_text(encoding="utf-8") == expected
 
 
 def test_bundled_cococv_local_runs_zero_dependency_stdlib_only(tmp_path: Path) -> None:
