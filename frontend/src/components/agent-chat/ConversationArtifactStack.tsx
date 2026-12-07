@@ -385,12 +385,15 @@ export default function ConversationArtifactStack({
             onOpenArtifact={useWorkspaceArtifacts
               ? () => onAction({ type: "artifact.open", tab: "resume", artifactId: item.artifactId })
               : undefined}
-            onDismiss={() =>
-              setDismissedArtifactIds((previous) => {
-                const next = new Set(previous);
-                next.add(item.artifactId);
-                return next;
-              })
+            // 工作台模式下产物卡片是历史记录的一部分，不给「×」以免用户把生成的简历卡片从对话里永久藏掉
+            onDismiss={useWorkspaceArtifacts
+              ? undefined
+              : () =>
+                setDismissedArtifactIds((previous) => {
+                  const next = new Set(previous);
+                  next.add(item.artifactId);
+                  return next;
+                })
             }
           />
         ))}

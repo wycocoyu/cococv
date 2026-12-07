@@ -88,7 +88,8 @@ export default function AgentPdfPreviewPanel({
   concealed = false,
   onToggleConceal,
 }: AgentPdfPreviewPanelProps) {
-  const { t } = useLocale();
+  const { locale, t } = useLocale();
+  const isEn = locale === "en";
   const dynamicMode = artifacts !== undefined;
   const resumeContext = useOptionalResumeContext();
   const homeId = dynamicMode ? "resume-live" : "resume";
@@ -315,14 +316,14 @@ export default function AgentPdfPreviewPanel({
       className={`fixed inset-0 z-30 flex-col border-l border-slate-200 bg-chat-canvas transition-shadow duration-500 lg:relative lg:inset-auto lg:z-auto dark:border-slate-800 dark:bg-slate-950 ${
         // concealed：display:none 视觉隐藏但保持挂载——PDF blob、缩放、滚动
         // 位置全保留，展开零等待；对话区随 flex 自动占满整行
-        concealed ? "hidden" : "flex w-full min-w-0 lg:w-[45%] lg:min-w-[420px]"
+        concealed ? "hidden" : "flex w-full min-w-0 lg:w-[48%] xl:w-[50%] lg:min-w-[420px]"
       } ${justUpdated && !concealed ? "ring-2 ring-inset ring-blue-400/70 animate-pulse" : ""}`}
     >
       <div className="sticky top-0 z-20 shrink-0 border-b border-chat-border/80 bg-chat-canvas/95 px-5 py-3.5 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-950/95">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
             <h2 className="text-sm font-semibold text-chat-ink dark:text-slate-100">
-              {isWorkspace ? "简历工作台" : t("chat.preview.title")}
+              {isWorkspace ? (isEn ? "Resume Workspace" : "简历工作台") : t("chat.preview.title")}
             </h2>
             {resumeName && (
               <p className="mt-0.5 truncate text-xs text-chat-ink-muted">{resumeName}</p>
@@ -337,7 +338,7 @@ export default function AgentPdfPreviewPanel({
                 onClick={() => setArtifactListOpen((open) => !open)}
                 className="rounded-lg px-2.5 py-1.5 text-xs text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-slate-400 dark:hover:bg-slate-800"
               >
-                产物 {workspaceArtifacts.length}
+                {isEn ? `Artifacts ${workspaceArtifacts.length}` : `产物 ${workspaceArtifacts.length}`}
               </button>
             )}
             {isResume && onSave && (
@@ -418,7 +419,7 @@ export default function AgentPdfPreviewPanel({
           </div>
         </div>
         {artifactListOpen && (
-          <nav id={`${workspaceId}-artifacts`} aria-label="产物列表" className="mt-2 max-h-60 overflow-auto rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-900">
+          <nav id={`${workspaceId}-artifacts`} aria-label={isEn ? "Artifact list" : "产物列表"} className="mt-2 max-h-60 overflow-auto rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-900">
             {workspaceArtifacts.map((artifact) => (
               <button
                 key={artifact.id}
@@ -438,17 +439,17 @@ export default function AgentPdfPreviewPanel({
       {isSecondary && (
         <div className="flex h-11 shrink-0 items-center gap-2 border-b border-slate-200 px-3 dark:border-slate-800">
           <button type="button" onClick={() => selectArtifact(homeArtifact)} className="shrink-0 rounded-lg px-2 py-1.5 text-xs text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-slate-400 dark:hover:bg-slate-800">
-            ← 返回简历
+            {isEn ? "← Back to resume" : "← 返回简历"}
           </button>
           <h3 className="min-w-0 flex-1 truncate text-center text-[13px] font-semibold text-slate-700 dark:text-slate-200" title={report?.title || selectedArtifact.title}>{report?.title || selectedArtifact.title}</h3>
           {report && (
             <div className="flex shrink-0 gap-1">
-              <button type="button" onClick={handleReportCopy} className="rounded-lg px-2 py-1.5 text-xs text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-slate-300 dark:hover:bg-slate-800">复制</button>
-              <button type="button" onClick={handleReportDownload} className="rounded-lg px-2 py-1.5 text-xs text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-slate-300 dark:hover:bg-slate-800">下载 .md</button>
+              <button type="button" onClick={handleReportCopy} className="rounded-lg px-2 py-1.5 text-xs text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-slate-300 dark:hover:bg-slate-800">{isEn ? "Copy" : "复制"}</button>
+              <button type="button" onClick={handleReportDownload} className="rounded-lg px-2 py-1.5 text-xs text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-slate-300 dark:hover:bg-slate-800">{isEn ? "Download .md" : "下载 .md"}</button>
             </div>
           )}
           {canUndo && (
-            <button type="button" onClick={() => resumeContext?.undoPatches(appliedPatchIds)} className="shrink-0 rounded-lg px-2 py-1.5 text-xs text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-slate-300 dark:hover:bg-slate-800">撤销修改</button>
+            <button type="button" onClick={() => resumeContext?.undoPatches(appliedPatchIds)} className="shrink-0 rounded-lg px-2 py-1.5 text-xs text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-slate-300 dark:hover:bg-slate-800">{isEn ? "Undo" : "撤销修改"}</button>
           )}
         </div>
       )}
@@ -479,8 +480,8 @@ export default function AgentPdfPreviewPanel({
                     {loading
                       ? progress || t("chat.preview.renderingMsg")
                       : error
-                        ? "PDF 暂不可用，简历内容已保留"
-                        : "PDF 尚未生成，可先查看简历内容"}
+                        ? isEn ? "PDF preview unavailable, resume content preserved" : "PDF 暂不可用，简历内容已保留"
+                        : isEn ? "PDF not rendered yet, structured content shown below" : "PDF 尚未生成，可先查看简历内容"}
                   </span>
                   {!loading && (
                     <button
@@ -489,7 +490,7 @@ export default function AgentPdfPreviewPanel({
                       className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 font-medium text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-slate-800"
                     >
                       <RefreshCw className="size-3.5" />
-                      {error ? t("chat.preview.retry") : "生成 PDF"}
+                      {error ? t("chat.preview.retry") : isEn ? "Render PDF" : "生成 PDF"}
                     </button>
                   )}
                 </div>
@@ -539,7 +540,7 @@ export default function AgentPdfPreviewPanel({
 
       {!concealed && onQuoteToChat && quote?.id === selectedId && (
         <div className="pointer-events-none absolute inset-x-0 bottom-5 z-20 flex justify-center">
-          <button type="button" data-testid="quote-to-chat-btn" onPointerDown={captureQuote} onMouseDown={captureQuote} onClick={handleQuote} className="pointer-events-auto rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">引用到对话</button>
+          <button type="button" data-testid="quote-to-chat-btn" onPointerDown={captureQuote} onMouseDown={captureQuote} onClick={handleQuote} className="pointer-events-auto rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">{isEn ? "Quote to chat" : "引用到对话"}</button>
         </div>
       )}
 

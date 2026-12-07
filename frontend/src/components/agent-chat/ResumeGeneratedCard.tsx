@@ -1,6 +1,7 @@
 import React from 'react'
 import { FileText, X } from 'lucide-react'
 import { useOptionalResumeContext } from '../../contexts/ResumeContext'
+import { useLocale } from '@/contexts/LocaleContext'
 import type { ResumeData } from '@/pages/Workspace/v2/types'
 
 interface Props {
@@ -12,6 +13,8 @@ interface Props {
 
 export function ResumeGeneratedCard({ resume, summary, onDismiss, onOpenArtifact }: Props) {
   const ctx = useOptionalResumeContext()
+  const { locale } = useLocale()
+  const isEn = locale === 'en'
   const workCount = (resume.workExperience?.length ?? 0) + (resume.experience?.length ?? 0)
   const projectCount = resume.projects?.length ?? 0
   const educationCount = resume.education?.length ?? 0
@@ -27,9 +30,9 @@ export function ResumeGeneratedCard({ resume, summary, onDismiss, onOpenArtifact
           <div className="break-words text-sm font-semibold leading-relaxed text-slate-900 dark:text-slate-100">{summary}</div>
           <div className="mt-3 flex flex-wrap gap-2">
             {resume.basic?.name && <span className={`${countClass} break-words`}>{resume.basic.name}</span>}
-            <span className={countClass}>{workCount} 段工作经历</span>
-            {projectCount > 0 && <span className={countClass}>{projectCount} 个项目</span>}
-            {educationCount > 0 && <span className={countClass}>{educationCount} 段教育经历</span>}
+            {workCount > 0 && <span className={countClass}>{isEn ? `${workCount} work exp` : `${workCount} 段工作经历`}</span>}
+            {projectCount > 0 && <span className={countClass}>{isEn ? `${projectCount} projects` : `${projectCount} 个项目`}</span>}
+            {educationCount > 0 && <span className={countClass}>{isEn ? `${educationCount} education` : `${educationCount} 段教育经历`}</span>}
           </div>
         </div>
         {onDismiss && (
@@ -50,7 +53,7 @@ export function ResumeGeneratedCard({ resume, summary, onDismiss, onOpenArtifact
           disabled={!onOpenArtifact && !ctx}
           className="rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 dark:focus-visible:ring-offset-slate-900"
         >
-          查看产物 <span aria-hidden="true">→</span>
+          {isEn ? 'View resume' : '查看产物'} <span aria-hidden="true">→</span>
         </button>
       </div>
     </div>

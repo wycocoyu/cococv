@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import inspect
 import json
 import re
 from dataclasses import dataclass
@@ -250,6 +251,61 @@ def _session_context(
     return "\n\n" + "\n\n".join(parts) if parts else ""
 
 
+_TRAILING_COMMA_RE = re.compile(r",(\s*[}\]])")
+_CODE_FENCE_RE = re.compile(r"^\s*```[A-Za-z0-9_-]*\s*|\s*```\s*$")
+# 供应商返回的工具参数偶发不可用（截断、围栏、原始换行），一律值得再试一次。
+_RETRYABLE_TOOL_ERRORS = (
+    AttributeError,
+    TypeError,
+    ValueError,
+    json.JSONDecodeError,
+)
+
+
+def _json_object_candidates(raw: str) -> list[str]:
+    text = raw.strip()
+    candidates = [text]
+    unfenced = _CODE_FENCE_RE.sub("", text).strip()
+    if unfenced and unfenced not in candidates:
+        candidates.append(unfenced)
+    start, end = text.find("{"), text.rfind("}")
+    if start != -1 and end > start:
+        extracted = text[start : end + 1]
+        if extracted not in candidates:
+            candidates.append(extracted)
+    return candidates
+
+
+def _loads_tool_json(raw: str) -> dict[str, Any]:
+    """解析工具参数 JSON，容忍代码围栏、字符串内原始控制字符和尾随逗号。
+
+    线上 DeepSeek 偶发返回带围栏或未转义换行的参数，直接 json.loads 会抛
+    JSONDecodeError 并把整轮诊断打回结构基线。
+    """
+    for candidate in _json_object_candidates(str(raw or "")):
+        repaired = _TRAILING_COMMA_RE.sub(r"\1", candidate)
+        for text in (candidate, repaired):
+            for strict in (True, False):
+                try:
+                    parsed = json.loads(text, strict=strict)
+                except ValueError:
+                    continue
+                if isinstance(parsed, dict):
+                    return parsed
+    raise ValueError("diagnosis tool arguments are not an object")
+
+
+def _max_tokens_override(llm: Any) -> dict[str, Any]:
+    """仅当适配器显式声明 max_tokens 参数时才透传，避免与 max_completion_tokens 冲突。"""
+    try:
+        parameter = inspect.signature(llm.ask_tool).parameters.get("max_tokens")
+    except (TypeError, ValueError):
+        return {}
+    if parameter is None or parameter.kind is inspect.Parameter.VAR_KEYWORD:
+        return {}
+    return {"max_tokens": max(4096, getattr(llm, "max_tokens", 4096) or 4096)}
+
+
 def _tool_arguments(response: Any) -> dict[str, Any]:
     calls = getattr(response, "tool_calls", None) or []
     if not calls:
@@ -257,7 +313,7 @@ def _tool_arguments(response: Any) -> dict[str, Any]:
     function = getattr(calls[0], "function", None)
     arguments = getattr(function, "arguments", None)
     if isinstance(arguments, str):
-        arguments = json.loads(arguments)
+        arguments = _loads_tool_json(arguments)
     if not isinstance(arguments, dict):
         raise ValueError("diagnosis tool arguments are not an object")
     return arguments
@@ -547,6 +603,18 @@ class ResumeGuidanceModule:
         """Stable revision used to reject stale cached assessments."""
         return _resume_revision(resume_data)
 
+    async def _ask_tool_arguments(self, **call_kwargs: Any) -> dict[str, Any]:
+        """调用带工具的 LLM 并解析参数；参数不可用时轻量重试一次。"""
+        call_kwargs.update(_max_tokens_override(self.llm))
+        try:
+            return _tool_arguments(await self.llm.ask_tool(**call_kwargs))
+        except _RETRYABLE_TOOL_ERRORS as exc:
+            logger.warning(
+                "LLM tool payload unusable; retrying once: {}",
+                type(exc).__name__,
+            )
+        return _tool_arguments(await self.llm.ask_tool(**call_kwargs))
+
     @staticmethod
     def present(
         assessment: Mapping[str, Any], mode: str
@@ -631,14 +699,15 @@ class ResumeGuidanceModule:
         system_prompt = _suggestions_system_prompt()
         raw_suggestions: Any = None
         try:
-            response = await self.llm.ask_tool(
-                messages=[{"role": "user", "content": user_prompt}],
-                system_msgs=[{"role": "system", "content": system_prompt}],
-                tools=[_SUBMIT_SUGGESTIONS_TOOL],
-                tool_choice=ToolChoice.REQUIRED,
-                temperature=0.2,
-            )
-            raw_suggestions = _tool_arguments(response).get("suggestions")
+            raw_suggestions = (
+                await self._ask_tool_arguments(
+                    messages=[{"role": "user", "content": user_prompt}],
+                    system_msgs=[{"role": "system", "content": system_prompt}],
+                    tools=[_SUBMIT_SUGGESTIONS_TOOL],
+                    tool_choice=ToolChoice.REQUIRED,
+                    temperature=0.2,
+                )
+            ).get("suggestions")
         except Exception as exc:
             # External AI boundary：建议生成失败时回退结构基线建议，
             # 与诊断轮的 heuristic_fallback 语义一致。
@@ -731,7 +800,7 @@ class ResumeGuidanceModule:
                 )
 
         try:
-            response = await self.llm.ask_tool(
+            diagnosis = await self._ask_tool_arguments(
                 messages=[{"role": "user", "content": user_prompt}],
                 system_msgs=[{"role": "system", "content": system_prompt}],
                 tools=[_SUBMIT_DIAGNOSIS_TOOL],
@@ -740,22 +809,10 @@ class ResumeGuidanceModule:
             )
         except Exception as exc:
             # External AI boundary: the product explicitly keeps the structural
-            # baseline available when the provider is down or times out.
+            # baseline available when the provider is down, times out, or keeps
+            # returning an unusable tool payload.
             logger.warning(
                 "LLM resume diagnosis request failed; using structural fallback: {}",
-                type(exc).__name__,
-            )
-            baseline["details"]["public_trace"] = fallback_trace
-            baseline["details"]["diagnosis_source"] = "heuristic_fallback"
-            return finish(baseline)
-
-        try:
-            diagnosis = _tool_arguments(response)
-        except (AttributeError, TypeError, ValueError) as exc:
-            # Invalid provider payload is an external-boundary validation failure,
-            # not a reason to hide bugs in the local merge logic below.
-            logger.warning(
-                "LLM resume diagnosis payload invalid; using structural fallback: {}",
                 type(exc).__name__,
             )
             baseline["details"]["public_trace"] = fallback_trace

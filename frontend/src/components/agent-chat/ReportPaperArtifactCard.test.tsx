@@ -14,6 +14,7 @@ describe("ReportPaperArtifactCard", () => {
 
   beforeEach(() => {
     onOpen.mockClear();
+    localStorage.setItem("app-language", "zh");
     container = document.createElement("div");
     document.body.appendChild(container);
     root = createRoot(container);
@@ -52,5 +53,14 @@ describe("ReportPaperArtifactCard", () => {
     act(() => root.render(<ReportPaperArtifactCard title="建议" subtitle="本轮建议" previewLines={[]} onOpen={onOpen} />));
     expect(container.textContent).toContain("本轮建议");
     expect(container.textContent).not.toContain("Markdown 报告 · 点击阅读");
+  });
+
+  it("localizes the default subtitle without overriding an explicit one", () => {
+    localStorage.setItem("app-language", "en");
+    act(() => root.render(<ReportPaperArtifactCard title="Diagnosis" previewLines={["一"]} onOpen={onOpen} />));
+    expect(container.textContent).toContain("Markdown report · Click to read");
+    act(() => root.render(<ReportPaperArtifactCard title="Diagnosis" subtitle="Custom" previewLines={[]} onOpen={onOpen} />));
+    expect(container.textContent).toContain("Custom");
+    expect(container.textContent).not.toContain("Markdown report · Click to read");
   });
 });

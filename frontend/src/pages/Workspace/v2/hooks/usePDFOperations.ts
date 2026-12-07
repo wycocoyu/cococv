@@ -6,11 +6,23 @@ import { saveAs } from 'file-saver'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { renderPDFStream, renderPDF } from '../../../../services/api'
 import { getStoredAuthRole, isAuthEnabled } from '@/lib/runtimeEnv'
+import { getLocale } from '@/lib/i18n'
 import { getStoredPDFRenderMode, setStoredPDFRenderMode, type PDFRenderMode } from '@/services/pdfRenderMode'
 import { saveResume, setCurrentResumeId } from '../../../../services/resumeStorage'
 import type { ResumeData } from '../types'
 import { convertToBackendFormat } from '../utils/convertToBackend'
 import { useAuth } from '@/contexts/AuthContext'
+
+/** 服务端编译引擎缺失或 LaTeX 语法报错：普通渲染兜底只会再撞一次 HTTP 500 */
+const SERVER_COMPILER_ERROR = /xelatex|LaTeX编译错误|texlive|miktex|未找到/i
+const MISSING_COMPILER = /xelatex|texlive|miktex|未检测到 XeLaTeX/i
+
+function formatRenderError(message: string): string {
+  if (!MISSING_COMPILER.test(message)) return `渲染失败：${message}`
+  return getLocale() === 'en'
+    ? 'PDF compiler unavailable on this server. Switch to HTML Live above for instant preview and export.'
+    : '当前环境未安装 PDF 编译引擎（XeLaTeX），可点击上方「HTML Live」切换实时预览与导出。'
+}
 
 interface UsePDFOperationsProps {
   resumeData: ResumeData
@@ -115,6 +127,10 @@ export function usePDFOperations({ resumeData, currentResumeId, setCurrentId }: 
         const streamErrorMsg = getErrorMessage(streamError)
         if (!isCurrentRender()) return
         console.error('PDF 流式渲染失败，尝试普通渲染:', streamError)
+        // 服务端缺编译引擎或 LaTeX 语法报错时，普通渲染只会再撞一次 HTTP 500，直接放弃兜底
+        if (SERVER_COMPILER_ERROR.test(streamErrorMsg)) {
+          throw new Error(streamErrorMsg)
+        }
         setProgress(`流式渲染失败：${streamErrorMsg}\n正在切换为普通渲染...`)
         try {
           blob = await renderPDF(
@@ -142,7 +158,7 @@ export function usePDFOperations({ resumeData, currentResumeId, setCurrentId }: 
       const message = getErrorMessage(error)
       console.error('PDF 渲染失败:', error)
       setProgress('')
-      setRenderError(`渲染失败：${message}`)
+      setRenderError(formatRenderError(message))
     } finally {
       if (activeAbortControllerRef.current === abortController) {
         activeAbortControllerRef.current = null

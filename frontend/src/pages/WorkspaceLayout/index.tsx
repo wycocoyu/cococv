@@ -24,6 +24,7 @@ import {
 } from "@/components/icons/NavIcons";
 import { cn } from "@/lib/utils";
 import { useLocale } from "@/contexts/LocaleContext";
+import { LanguageToggle } from "@/components/LanguageSwitch";
 import { Avatar } from "@/components/Avatar";
 import { BrandLogo, BrandMark } from "@/components/BrandLogo";
 import { LATEST_CHANGELOG } from "@/data/changelog";
@@ -677,9 +678,14 @@ export default function WorkspaceLayout({
                       </button>
             ) : null}
           </div>
-          {!sidebarCollapsed && (
+          {!sidebarCollapsed ? (
             <div className="flex items-center justify-center gap-2 mt-2.5 px-2">
               <span className="text-[10px] font-medium uppercase tracking-wide text-ink-300 neo:font-mono neo:text-black/45 dark:text-white/50">{t('nav.version', { v: LATEST_CHANGELOG.version })}</span>
+              <LanguageToggle />
+            </div>
+          ) : (
+            <div className="flex items-center justify-center mt-2.5">
+              <LanguageToggle />
             </div>
           )}
         </div>

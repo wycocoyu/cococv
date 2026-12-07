@@ -18,6 +18,7 @@ describe("TurnResumeChangesCard", () => {
   let root: Root;
   const button = (text: string) => [...container.querySelectorAll("button")].find((el) => el.textContent?.trim() === text)!;
   beforeEach(() => {
+    localStorage.setItem("app-language", "zh");
     container = document.createElement("div");
     document.body.append(container);
     root = createRoot(container);
@@ -74,5 +75,33 @@ describe("TurnResumeChangesCard", () => {
     expect(button("撤销")).toBeUndefined();
     act(() => root.render(<TurnResumeChangesCard patches={[]} onReview={vi.fn()} />));
     expect(container.textContent).toBe("");
+  });
+
+  it("labels two projects edited in one turn with distinct summaries instead of duplicate 项目经历", () => {
+    const projectPatches: PendingPatch[] = ["协作平台", "数据看板"].map((name, index) => ({
+      patch_id: `project-${index}`, message_id: "turn-1", paths: [`projects[${index}].description`],
+      before: { _raw: "旧" }, after: { _raw: `新${name}` },
+      summary: `修改了 项目经历「${name}」的描述`, status: "applied",
+    }));
+    act(() => root.render(<TurnResumeChangesCard patches={projectPatches} onReview={vi.fn()} />));
+    const labels = [...container.querySelectorAll<HTMLElement>("button span[title]")].map((item) => item.textContent);
+    expect(labels).toEqual(["项目经历「协作平台」的描述", "项目经历「数据看板」的描述"]);
+    expect(container.textContent).toContain("已编辑 2 个模块");
+    expect(container.textContent).not.toContain("项目经历 / 项目经历");
+  });
+
+  it("maps raw summary paths and renders English chrome", () => {
+    act(() => root.render(<TurnResumeChangesCard patches={[
+      { ...patches[0], summary: "basic.summary", paths: ["basic.summary"] },
+      { ...patches[1], summary: "新增了 自我评价", paths: ["selfEvaluation"] },
+    ]} onReview={vi.fn()} />));
+    expect([...container.querySelectorAll<HTMLElement>("button span[title]")].map((item) => item.textContent))
+      .toEqual(["个人总结", "自我评价"]);
+
+    localStorage.setItem("app-language", "en");
+    act(() => root.render(<TurnResumeChangesCard patches={[{ ...patches[0], summary: "selfEvaluation", paths: ["selfEvaluation"] }]} onReview={vi.fn()} onUndoTurn={vi.fn()} />));
+    expect(container.textContent).toContain("Edited Summary");
+    expect(button("Review")).toBeDefined();
+    expect(button("Undo")).toBeDefined();
   });
 });

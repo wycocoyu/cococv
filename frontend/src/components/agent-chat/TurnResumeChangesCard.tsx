@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { PendingPatch } from "@/contexts/ResumeContext";
+import { useLocale } from "@/contexts/LocaleContext";
 import { DEFAULT_MENU_SECTIONS } from "@/pages/Workspace/v2/types";
 import { formatPatchDiffSide } from "@/utils/resumePatch";
 
@@ -11,24 +12,39 @@ interface TurnResumeChangesCardProps {
 }
 
 const focusRing = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500";
+const SUMMARY_VERB = /^(?:修改了|新增了|删除了|Updated|Added|Deleted)\s*/i;
+const RAW_PATH = /^[A-Za-z_$][\w$]*(?:\.[\w$]+|\[\d+\])*$/;
+
+/** 优先用后端 summary（已含「项目经历「XX」的描述」这类可区分文案），
+ *  只有 summary 为空或仍是原始点路径时才退回模块名，否则同一轮改两个项目会得到两行同名。 */
+function deriveRowLabel(patch: PendingPatch, isEn: boolean): string {
+  const summary = (patch.summary ?? "").replace(SUMMARY_VERB, "").trim();
+  if (summary === "basic.summary" || summary === "selfEvaluation") return isEn ? "Summary" : "个人总结";
+  if (summary && !RAW_PATH.test(summary)) return summary;
+  const labels = patch.paths.map((path) => {
+    const section = path.split(/[.[]/)[0];
+    const key = section === "skillContent" ? "skills" : section;
+    return DEFAULT_MENU_SECTIONS.find((item) => item.id === key)?.title ?? path;
+  });
+  return [...new Set(labels)].join(" / ") || summary;
+}
 
 export function TurnResumeChangesCard({ patches, onReview, onSelectPatch, onUndoTurn }: TurnResumeChangesCardProps) {
   const [expanded, setExpanded] = useState(false);
+  const { locale } = useLocale();
+  const isEn = locale === "en";
   const rows = patches.map((patch) => {
-    const labels = patch.paths.map((path) => {
-      const section = path.split(/[.[]/)[0];
-      const key = section === "skillContent" ? "skills" : section;
-      return DEFAULT_MENU_SECTIONS.find((item) => item.id === key)?.title ?? path;
-    });
     const delta = Array.from(formatPatchDiffSide(patch.paths, patch.after, Infinity)).length - Array.from(formatPatchDiffSide(patch.paths, patch.before, Infinity)).length;
-    return { patch, label: [...new Set(labels)].join(" / ") || patch.summary, added: Math.max(0, delta), removed: Math.max(0, -delta) };
+    return { patch, label: deriveRowLabel(patch, isEn), added: Math.max(0, delta), removed: Math.max(0, -delta) };
   });
   if (!rows.length) return null;
   const totalAdded = rows.reduce((sum, row) => sum + row.added, 0);
   const totalRemoved = rows.reduce((sum, row) => sum + row.removed, 0);
   const title = patches.every((patch) => patch.status === "undone")
-    ? `已撤销 ${patches.length} 个模块的修改`
-    : patches.length === 1 ? `已编辑 ${rows[0].label}` : `已编辑 ${patches.length} 个模块`;
+    ? isEn ? `Undid changes in ${patches.length} sections` : `已撤销 ${patches.length} 个模块的修改`
+    : patches.length === 1
+      ? isEn ? `Edited ${rows[0].label}` : `已编辑 ${rows[0].label}`
+      : isEn ? `Edited ${patches.length} sections` : `已编辑 ${patches.length} 个模块`;
 
   return (
     <section data-turn-resume-changes-card aria-label={title} className="my-2 min-w-0 overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-700/80 dark:bg-slate-900">
@@ -44,9 +60,9 @@ export function TurnResumeChangesCard({ patches, onReview, onSelectPatch, onUndo
           </div>
         </div>
         <div className="flex shrink-0 gap-1">
-          <button type="button" onClick={onReview} className={`rounded-md border border-slate-200 px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 ${focusRing}`}>审阅</button>
+          <button type="button" onClick={onReview} className={`rounded-md border border-slate-200 px-2.5 py-1 text-xs text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 ${focusRing}`}>{isEn ? "Review" : "审阅"}</button>
           {onUndoTurn && patches.some((patch) => patch.status === "applied") && (
-            <button type="button" onClick={onUndoTurn} className={`rounded-md px-2 py-1 text-xs text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800 ${focusRing}`}>撤销</button>
+            <button type="button" onClick={onUndoTurn} className={`rounded-md px-2 py-1 text-xs text-slate-500 hover:bg-slate-50 dark:text-slate-400 dark:hover:bg-slate-800 ${focusRing}`}>{isEn ? "Undo" : "撤销"}</button>
           )}
         </div>
       </div>
@@ -61,7 +77,7 @@ export function TurnResumeChangesCard({ patches, onReview, onSelectPatch, onUndo
       </div>
       {rows.length > 3 && (
         <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)} className={`w-full border-t border-slate-100 px-4 py-2 text-left text-xs text-slate-500 hover:bg-slate-50 dark:border-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 ${focusRing}`}>
-          {expanded ? "收起" : `再显示 ${rows.length - 3} 个模块`}
+          {expanded ? (isEn ? "Show less" : "收起") : isEn ? `Show ${rows.length - 3} more` : `再显示 ${rows.length - 3} 个模块`}
         </button>
       )}
     </section>

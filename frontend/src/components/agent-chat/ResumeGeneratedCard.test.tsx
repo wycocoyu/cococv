@@ -45,6 +45,7 @@ describe('ResumeGeneratedCard', () => {
   let root: Root
 
   beforeEach(() => {
+    localStorage.setItem('app-language', 'zh')
     container = document.createElement('div')
     document.body.appendChild(container)
     root = createRoot(container)
@@ -71,16 +72,27 @@ describe('ResumeGeneratedCard', () => {
   })
 
   it.each([
-    ['workExperience only', { workExperience: resume.workExperience, experience: [] }, 2],
-    ['experience only', { workExperience: undefined, experience: resume.experience }, 1],
-    ['missing collections', { workExperience: undefined, experience: undefined }, 0],
+    ['workExperience only', { workExperience: resume.workExperience, experience: [] }, '2 段工作经历'],
+    ['experience only', { workExperience: undefined, experience: resume.experience }, '1 段工作经历'],
+    ['missing collections', { workExperience: undefined, experience: undefined }, null],
   ] as const)('handles %s and hides empty optional counts', (_, work, expected) => {
     const data = { ...resume, ...work, projects: [], education: [] } as ResumeData
     act(() => root.render(<ResumeGeneratedCard resume={data} summary="简历已生成" onDismiss={vi.fn()} />))
 
-    expect(container.textContent).toContain(`${expected} 段工作经历`)
+    if (expected) expect(container.textContent).toContain(expected)
+    else expect(container.textContent).not.toContain('段工作经历')
     expect(container.textContent).not.toContain('个项目')
     expect(container.textContent).not.toContain('段教育经历')
+  })
+
+  it('renders English chrome and counts when the locale is en', () => {
+    localStorage.setItem('app-language', 'en')
+    act(() => root.render(<ResumeGeneratedCard resume={resume} summary="Resume ready" onOpenArtifact={vi.fn()} />))
+
+    expect(container.textContent).toContain('3 work exp')
+    expect(container.textContent).toContain('1 projects')
+    expect(container.textContent).toContain('1 education')
+    expect(button(container, 'View resume')).toBeDefined()
   })
 
   it('opens the original resume through context without dismissing', () => {

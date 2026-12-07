@@ -108,8 +108,10 @@ add 教育经历示例 value(path=education):
         "experience": "实习经历",
         "projects": "项目经历",
         "openSource": "开源经历",
+        "open_source": "开源经历",
         "opensource": "开源经历",
         "education": "教育经历",
+        "workExperience": "工作经历",
         "awards": "荣誉奖项",
     }
     _FIELD_CN = {
@@ -118,9 +120,11 @@ add 教育经历示例 value(path=education):
         "date": "时间", "role": "角色", "link": "链接",
     }
     _TOP_FIELD_CN = {
-        "selfEvaluation": "自我评价", "skillContent": "专业技能",
-        "basic.name": "姓名", "basic.phone": "电话", "basic.email": "邮箱",
-        "basic.title": "求职意向", "basic.location": "所在地",
+        "selfEvaluation": "个人总结", "summary": "个人总结", "basic.summary": "个人总结",
+        "skillContent": "专业技能", "skills": "专业技能",
+        "basic.name": "姓名", "basic.phone": "联系电话", "basic.email": "联系邮箱",
+        "basic.title": "求职意向", "objective": "求职意向",
+        "basic.location": "所在城市", "basic.city": "所在城市",
     }
 
     def _humanize_path(self, path_str: str) -> str:

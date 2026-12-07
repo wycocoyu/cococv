@@ -20,6 +20,11 @@ _NUMBER_EVIDENCE_RE = re.compile(
 )
 _SKILL_SPLIT_RE = re.compile(r"[、,，;/；|\n]+")
 _LATIN_SKILL_RE = re.compile(r"[A-Za-z][A-Za-z0-9.+#-]{1,24}")
+# generate_resume 常把成绩写进 description/details 而不是 gpa 字段，按正文兜底识别。
+_GPA_OR_RANK_RE = re.compile(
+    r"\b(?:gpa|rank)\b|绩点|专业前|排名|top\s*\d+\s*%", re.IGNORECASE
+)
+_INTERN_TARGET_RE = re.compile(r"实习|应届|校招|intern|campus|graduate", re.IGNORECASE)
 _DIRECTION_KEYWORDS = (
     "后端",
     "前端",
@@ -171,6 +176,10 @@ def build_resume_diagnosis(resume_data: Mapping[str, Any]) -> Dict[str, Any]:
     )
     skills_text = _plain_text(resume.get("skillContent") or resume.get("skills") or "")
     skill_count = len([item for item in _SKILL_SPLIT_RE.split(skills_text) if item.strip()])
+    # 实习/应届岗用项目替代工作经历是常态，不能按社招标准判「经历为空」。
+    project_backed_intern = bool(
+        _INTERN_TARGET_RE.search(target) and not has_experience and has_projects
+    )
 
     descriptions = [_entry_description(entry) for entry in evidence_entries]
     descriptions = [text for text in descriptions if text]
@@ -225,6 +234,7 @@ def build_resume_diagnosis(resume_data: Mapping[str, Any]) -> Dict[str, Any]:
     content_score += 4 if summary_text else 0
     content_score += 5 * date_ratio
     content_score += 8 * detailed_ratio
+    content_score += 8 if project_backed_intern else 0
     content_score = _clamp_score(content_score)
 
     interview_score = 35
@@ -233,6 +243,7 @@ def build_resume_diagnosis(resume_data: Mapping[str, Any]) -> Dict[str, Any]:
     interview_score += 20 * quantified_ratio
     interview_score += 12 * detailed_ratio
     interview_score += 4 if has_education else 0
+    interview_score += 6 if project_backed_intern else 0
     interview_score = _clamp_score(interview_score)
 
     matching_score = 35
@@ -242,6 +253,7 @@ def build_resume_diagnosis(resume_data: Mapping[str, Any]) -> Dict[str, Any]:
     matching_score += 7 if direction_alignment else 0
     matching_score += 6 if has_experience else 0
     matching_score += 4 if has_projects else 0
+    matching_score += 4 if project_backed_intern else 0
     matching_score = _clamp_score(matching_score)
 
     overall_score = _clamp_score(
@@ -267,6 +279,7 @@ def build_resume_diagnosis(resume_data: Mapping[str, Any]) -> Dict[str, Any]:
         education_missing_date = any(not _has_date(entry) for entry in education)
         has_gpa_or_rank = any(
             _plain_text(entry.get("gpa") or entry.get("rank"))
+            or _GPA_OR_RANK_RE.search(_plain_text(entry))
             for entry in education
         )
         if education_missing_school:
@@ -277,7 +290,12 @@ def build_resume_diagnosis(resume_data: Mapping[str, Any]) -> Dict[str, Any]:
             optional.append("教育经历未提供 GPA 或专业排名；成绩有优势时可补充，没有可不写。")
 
     if not has_experience:
-        must_fix.append("工作或实习经历为空，当前缺少最关键的岗位胜任证据。")
+        if project_backed_intern:
+            optional.append(
+                "暂无工作或实习经历；投递实习或应届岗时建议把核心项目的技术取舍与可验证指标写透。"
+            )
+        else:
+            must_fix.append("工作或实习经历为空，当前缺少最关键的岗位胜任证据。")
     elif quantified_ratio >= 0.5:
         strengths.append("经历中已有量化结果，能够较快建立成果可信度。")
     else:
