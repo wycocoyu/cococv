@@ -2,6 +2,7 @@ import type { Resume } from '@/types/resume'
 import type { ResumeData } from '@/pages/Workspace/v2/types'
 import type { SavedResume, StorageAdapter, StorageOperationContext } from './StorageAdapter'
 import { stripPhotoFromResumeData, stripPhotoFromSavedResume } from './sanitizeResume'
+import { getCompatibleItem, removeCompatibleItem, setCompatibleItem } from '@/utils/storageCompat'
 import {
   clearLocalPortraitPhotos,
   deleteLocalPortraitPhoto,
@@ -10,8 +11,8 @@ import {
   saveLocalPortraitPhoto,
 } from './localPhotoStore'
 
-const STORAGE_KEY = 'resume_resumes'
-const CURRENT_KEY = 'resume_current'
+const STORAGE_KEY = 'cococv_resumes'
+const CURRENT_KEY = 'cococv_current'
 
 function withPhoto(item: SavedResume, photo: string | null): SavedResume {
   if (!photo) return item
@@ -35,11 +36,11 @@ async function hydrateSavedResumePhoto(item: SavedResume): Promise<SavedResume> 
 export class LocalStorageAdapter implements StorageAdapter {
   private readAllResumes(): SavedResume[] {
     try {
-      const data = localStorage.getItem(STORAGE_KEY)
+      const data = getCompatibleItem(STORAGE_KEY)
       const parsed = data ? (JSON.parse(data) as SavedResume[]) : []
       const sanitized = parsed.map(stripPhotoFromSavedResume)
       if (data && JSON.stringify(parsed) !== JSON.stringify(sanitized)) {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(sanitized))
+        setCompatibleItem(STORAGE_KEY, JSON.stringify(sanitized))
       }
       return sanitized
     } catch {
@@ -53,14 +54,14 @@ export class LocalStorageAdapter implements StorageAdapter {
   }
 
   getCurrentResumeId(): string | null {
-    return localStorage.getItem(CURRENT_KEY)
+    return getCompatibleItem(CURRENT_KEY)
   }
 
   setCurrentResumeId(id: string | null): void {
     if (id) {
-      localStorage.setItem(CURRENT_KEY, id)
+      setCompatibleItem(CURRENT_KEY, id)
     } else {
-      localStorage.removeItem(CURRENT_KEY)
+      removeCompatibleItem(CURRENT_KEY)
     }
   }
 
@@ -94,7 +95,7 @@ export class LocalStorageAdapter implements StorageAdapter {
           updatedAt: now
         }
         resumes[index] = updated
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(resumes))
+        setCompatibleItem(STORAGE_KEY, JSON.stringify(resumes))
         if (rawPhoto) {
           await saveLocalPortraitPhoto(id, rawPhoto)
         } else {
@@ -113,7 +114,7 @@ export class LocalStorageAdapter implements StorageAdapter {
       updatedAt: now
     }
     resumes.push(newResume)
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(resumes))
+    setCompatibleItem(STORAGE_KEY, JSON.stringify(resumes))
     if (rawPhoto) {
       await saveLocalPortraitPhoto(newResume.id, rawPhoto)
     } else {
@@ -127,7 +128,7 @@ export class LocalStorageAdapter implements StorageAdapter {
     const resumes = this.readAllResumes()
     const filtered = resumes.filter(r => r.id !== id)
     if (filtered.length !== resumes.length) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(filtered))
+      setCompatibleItem(STORAGE_KEY, JSON.stringify(filtered))
       await deleteLocalPortraitPhoto(id)
       if (this.getCurrentResumeId() === id) {
         this.setCurrentResumeId(filtered.length > 0 ? filtered[0].id : null)
@@ -147,7 +148,7 @@ export class LocalStorageAdapter implements StorageAdapter {
     if (index >= 0) {
       resumes[index].name = newName
       resumes[index].updatedAt = Date.now()
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(resumes))
+      setCompatibleItem(STORAGE_KEY, JSON.stringify(resumes))
       return true
     }
     return false
@@ -177,7 +178,7 @@ export class LocalStorageAdapter implements StorageAdapter {
     if (index >= 0) {
       resumes[index].alias = alias
       resumes[index].updatedAt = Date.now()
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(resumes))
+      setCompatibleItem(STORAGE_KEY, JSON.stringify(resumes))
       return true
     }
     return false
@@ -192,15 +193,15 @@ export class LocalStorageAdapter implements StorageAdapter {
     const index = resumes.findIndex(r => r.id === id)
     if (index >= 0) {
       resumes[index].pinned = pinned
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(resumes))
+      setCompatibleItem(STORAGE_KEY, JSON.stringify(resumes))
       return true
     }
     return false
   }
 
   clearAllResumes(): void {
-    localStorage.removeItem(STORAGE_KEY)
-    localStorage.removeItem(CURRENT_KEY)
+    removeCompatibleItem(STORAGE_KEY)
+    removeCompatibleItem(CURRENT_KEY)
     void clearLocalPortraitPhotos()
   }
 }

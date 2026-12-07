@@ -100,7 +100,7 @@ export const useDashboardLogic = ({ offset, limit }: DashboardPageRequest) => {
     
     // 监听 storage 事件，当其他页面修改 localStorage 时刷新
     const handleStorage = (e: StorageEvent) => {
-      if (e.key === 'resume_resumes') {
+      if (e.key === 'cococv_resumes' || e.key === 'resume_resumes') {
         loadResumes()
       }
     }

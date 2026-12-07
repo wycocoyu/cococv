@@ -35,7 +35,8 @@ def test_full_capability_contains_base_and_all_resume_tools(monkeypatch):
 
     collection = build_resume_tool_collection("full")
 
-    assert set(collection.tool_map) == {"ask_human", "terminate"} | DOMAIN_TOOL_NAMES
+    assert set(collection.tool_map) == {"terminate"} | DOMAIN_TOOL_NAMES
+    assert "ask_human" not in collection.tool_map
 
 
 def test_capability_whitelists_keep_base_tools_and_only_allowed_domain_tools(
@@ -48,21 +49,18 @@ def test_capability_whitelists_keep_base_tools_and_only_allowed_domain_tools(
     optimize = build_resume_tool_collection("optimize")
 
     assert set(analyze.tool_map) == {
-        "ask_human",
         "terminate",
         "cv_reader_agent",
         "show_resume",
         "cv_analyzer_agent",
     }
     assert set(edit.tool_map) == {
-        "ask_human",
         "terminate",
         "cv_reader_agent",
         "show_resume",
         "cv_editor_agent",
     }
     assert set(optimize.tool_map) == {
-        "ask_human",
         "terminate",
         "cv_reader_agent",
         "show_resume",

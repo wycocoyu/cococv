@@ -300,6 +300,23 @@ describe("AgentPdfPreviewPanel · live resume and on-demand readers", () => {
     expect(button("保存失败")).toBeDefined();
   });
 
+  it("opens the full editor from the toolbar in both locales and hides the entry without a handler", () => {
+    const onGoEditor = vi.fn();
+    act(() => root.render(<AgentPdfPreviewPanel {...BASE_PROPS} resumeData={RESUME} onGoEditor={onGoEditor} />));
+    act(() => button("去编辑器精排").click());
+    expect(onGoEditor).toHaveBeenCalledTimes(1);
+
+    localStorage.setItem("app-language", "en");
+    act(() => root.render(<AgentPdfPreviewPanel {...BASE_PROPS} resumeData={RESUME} onGoEditor={onGoEditor} />));
+    act(() => button("Edit in Studio").click());
+    expect(onGoEditor).toHaveBeenCalledTimes(2);
+
+    act(() => root.render(<AgentPdfPreviewPanel {...BASE_PROPS} resumeData={RESUME} />));
+    expect(button("Edit in Studio")).toBeUndefined();
+    act(() => root.render(<AgentPdfPreviewPanel {...BASE_PROPS} resumeData={RESUME} onGoEditor={onGoEditor} artifacts={ARTIFACTS} activeArtifactId="turn 2 diagnosis" />));
+    expect(button("Edit in Studio")).toBeUndefined();
+  });
+
   it("renders report-only payloads as ordinary GFM Markdown, not resume or diagnosis cards", () => {
     act(() => root.render(<AgentPdfPreviewPanel {...BASE_PROPS} artifacts={ARTIFACTS} activeArtifactId="turn 2 diagnosis" />));
     expect(reader().querySelector("h1")?.textContent).toBe("经历诊断");

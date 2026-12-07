@@ -40,6 +40,23 @@ describe('localPhotoStore & LocalStorageAdapter portrait photo isolation', () =>
     expect(await getLocalPortraitPhoto('r2')).toBe(SAMPLE_PNG_DATA_URL)
   })
 
+  it('migrates legacy resume_resumes / resume_current forward to cococv_* keys on read', async () => {
+    const legacy = [
+      { id: 'legacy_1', name: '旧简历', templateType: 'latex', data: { basic: { name: '旧简历' } }, createdAt: 1, updatedAt: 2 },
+    ]
+    localStorage.setItem('resume_resumes', JSON.stringify(legacy))
+    localStorage.setItem('resume_current', 'legacy_1')
+
+    const adapter = new LocalStorageAdapter()
+    const all = await adapter.getAllResumes()
+
+    expect(all).toHaveLength(1)
+    expect(all[0].id).toBe('legacy_1')
+    expect(adapter.getCurrentResumeId()).toBe('legacy_1')
+    expect(JSON.parse(localStorage.getItem('cococv_resumes')!)).toEqual(legacy)
+    expect(localStorage.getItem('cococv_current')).toBe('legacy_1')
+  })
+
   it('keeps localStorage stripped while hydrating basic.photo via localPhotoStore', async () => {
     const adapter = new LocalStorageAdapter()
     const saved = await adapter.saveResume(
@@ -68,7 +85,7 @@ describe('localPhotoStore & LocalStorageAdapter portrait photo isolation', () =>
     expect((saved.data as any).basic.photo).toBe(SAMPLE_PNG_DATA_URL)
 
     // localStorage JSON must NOT contain the base64 portrait photo
-    const rawJson = localStorage.getItem('resume_resumes') || ''
+    const rawJson = localStorage.getItem('cococv_resumes') || ''
     expect(rawJson).not.toContain('data:image/png;base64')
     const parsedRaw = JSON.parse(rawJson)
     expect(parsedRaw[0].data.basic.photo).toBeUndefined()
@@ -319,7 +336,7 @@ describe('localPhotoStore & LocalStorageAdapter portrait photo isolation', () =>
       expect(dbStores.get('portrait_photos')?.get('idb_resume_1')).toBe(SAMPLE_PNG_DATA_URL)
       expect((saved.data as any).basic.photo).toBe(SAMPLE_PNG_DATA_URL)
 
-      const raw = localStorage.getItem('resume_resumes') || ''
+      const raw = localStorage.getItem('cococv_resumes') || ''
       expect(raw).not.toContain('data:image/png;base64')
 
       const loaded = await adapter.getResume('idb_resume_1')
