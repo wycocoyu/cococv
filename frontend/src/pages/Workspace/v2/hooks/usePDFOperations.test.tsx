@@ -58,12 +58,12 @@ describe('usePDFOperations', () => {
   })
 
   it('skips the redundant fallback render when the server has no LaTeX compiler', async () => {
-    vi.mocked(renderPDFStream).mockRejectedValue(new Error('未找到 xelatex，请先安装 texlive'))
+    vi.mocked(renderPDFStream).mockRejectedValue(new Error('  eval "$(/usr/libexec/path_helper)"'))
 
     await act(async () => { await operations.handleRender() })
 
     expect(renderPDF).not.toHaveBeenCalled()
-    expect(operations.renderError).toBe('当前环境未安装 PDF 编译引擎（XeLaTeX），可点击上方「HTML Live」切换实时预览与导出。')
+    expect(operations.renderError).toBe('当前环境未安装 PDF 编译引擎（XeLaTeX），可点击上方「HTML 实时」切换实时预览与导出。')
     expect(operations.renderError).not.toContain('apt-get')
     expect(operations.loading).toBe(false)
   })
