@@ -1001,7 +1001,7 @@ class LLM:
     ) -> AsyncIterator[AssistantChunk]:
         """Yield provider-neutral assistant chunks without an intermediary queue."""
         try:
-            if tool_choice not in TOOL_CHOICE_VALUES:
+            if tool_choice is not None and tool_choice not in TOOL_CHOICE_VALUES:
                 raise ValueError(f"Invalid tool_choice: {tool_choice}")
 
             supports_images = self.model in MULTIMODAL_MODELS
@@ -1025,8 +1025,7 @@ class LLM:
                 "model": self.model,
                 **({"extra_body": self.extra_body} if self.extra_body else {}),
                 "messages": messages,
-                "tools": tools,
-                "tool_choice": tool_choice,
+                **({"tools": tools, "tool_choice": tool_choice or ToolChoice.AUTO} if tools else {}),
                 "timeout": timeout,
                 "stream": True,
                 **kwargs,
