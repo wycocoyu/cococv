@@ -577,4 +577,23 @@ describe('CocoChat conversation creation', () => {
     expect(loadedResumes()[0]).toMatchObject({ id, resumeData: { basic: { title: '补充项目后的后端工程师简历' } } })
     expect(cltpOptions.resumeData).toMatchObject({ resume_id: id, basic: { title: '补充项目后的后端工程师简历' } })
   })
+
+  it('aliases a generated resume artifact onto the live resume instead of adding a ghost 产物 2', async () => {
+    await render('/agent/new?mode=create')
+    await emitPreviewDraft()
+    stream.currentRunState = {
+      ...stream.currentRunState,
+      artifacts: [{
+        artifactId: 'generated-1', kind: 'resume_generated',
+        payload: { resume: { basic: { name: '测试候选人', title: '后端工程师' } }, summary: '草稿已更新' },
+      }],
+    }
+    await render('/agent/new?mode=create')
+
+    const resumeArtifacts = previewProps.artifacts!.filter((item) => item.kind === 'resume')
+    expect(resumeArtifacts).toHaveLength(1)
+    expect(resumeArtifacts[0].id).toBe('resume-live')
+    await act(async () => timelineProps.onOpenArtifact?.('resume', 'generated-1'))
+    expect(previewProps.activeArtifactId).toBe('resume-live')
+  })
 })

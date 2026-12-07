@@ -9,6 +9,7 @@ import pytest
 from backend.agent.application.resume_diagnosis import build_resume_diagnosis
 from backend.agent.application.resume_diagnosis_engine import (
     ResumeGuidanceModule,
+    _loads_tool_json,
     format_diagnosis_markdown,
     format_suggestions_markdown,
 )
@@ -23,11 +24,13 @@ from backend.agent.prompt.manus import SYSTEM_PROMPT
 from backend.agent.prompt.voice import apply_visible_action_narration_guidance
 from backend.agent.schema import Message
 from backend.agent.tool.cv_analyzer_agent_tool import CVAnalyzerAgentTool
+from backend.agent.tool.cv_editor_agent_tool import CVEditorAgentTool
 from backend.agent.tool.cv_suggestions_agent_tool import CVSuggestionsAgentTool
 from backend.agent.tool.get_resume_detail_tool import GetResumeDetailTool
 from backend.agent.tool.list_resumes_tool import ListResumesTool
 from backend.agent.tool.resume_data_store import ResumeDataStore
 from backend.agent.web.streaming.state_machine import AgentStateMachine
+from backend.latex_utils import xelatex_install_hint
 
 
 @pytest.fixture
@@ -405,3 +408,192 @@ def test_report_fields_pass_through_tools_and_cached_suggestions(runtime, report
     assert_paper_report(result.structured_data, "简历修改建议清单")
     assert_paper_report(result.structured_data["payload"], "简历修改建议清单")
     assert guidance.llm.ask_tool.await_count == 2
+
+
+# ---- 工具参数解析韧性：线上 DeepSeek 返回围栏/原始换行/尾随逗号 ----
+
+
+@pytest.mark.parametrize("raw", [
+    '{"a": 1}',
+    '```json\n{"a": 1}\n```',
+    'Here you go: {"a": 1} — done.',
+    '{"a": "第一行\n第二行"}',
+    '{"a": [1, 2,], "b": {"c": 1,},}',
+])
+def test_loads_tool_json_tolerates_fences_control_chars_and_trailing_commas(raw):
+    parsed = _loads_tool_json(raw)
+
+    assert isinstance(parsed, dict)
+    assert "a" in parsed
+
+
+def test_loads_tool_json_rejects_non_objects_and_garbage():
+    for raw in ("[1, 2]", "", "not json at all"):
+        with pytest.raises(ValueError):
+            _loads_tool_json(raw)
+
+
+def test_diagnosis_retries_once_when_tool_payload_is_unusable():
+    valid = json.dumps({"overall_evaluation": "有后端实践，需要补充职责依据。"}, ensure_ascii=False)
+    responses = [
+        SimpleNamespace(tool_calls=[SimpleNamespace(
+            function=SimpleNamespace(arguments='{"overall_evaluation": "被截断'),
+        )]),
+        SimpleNamespace(tool_calls=[SimpleNamespace(
+            function=SimpleNamespace(arguments=valid),
+        )]),
+    ]
+    llm = SimpleNamespace(ask_tool=AsyncMock(side_effect=responses))
+
+    payload = asyncio.run(ResumeGuidanceModule(llm=llm).assess(
+        {"basic": {"title": "后端工程师"}}, "诊断简历",
+    ))
+
+    assert llm.ask_tool.await_count == 2
+    assert payload["details"]["diagnosis_source"] == "llm"
+
+
+def test_diagnosis_does_not_retry_when_provider_is_down():
+    llm = SimpleNamespace(ask_tool=AsyncMock(side_effect=RuntimeError("upstream unavailable")))
+
+    payload = asyncio.run(ResumeGuidanceModule(llm=llm).assess(
+        {"basic": {"title": "后端工程师"}}, "诊断简历",
+    ))
+
+    assert llm.ask_tool.await_count == 1
+    assert payload["details"]["diagnosis_source"] == "heuristic_fallback"
+
+
+def test_suggestions_retry_once_when_tool_payload_is_unusable():
+    assessment = asyncio.run(ResumeGuidanceModule(
+        llm=SimpleNamespace(ask_tool=AsyncMock(side_effect=RuntimeError("offline")))
+    ).assess({"basic": {"title": "后端工程师"}}, "诊断"))
+    suggestion = {
+        "title": "补全教育经历", "section": "education", "severity": "critical",
+        "original": "教育经历为空", "recommendation": "补充真实院校与学历。",
+        "evidence": "无可核验教育背景。", "requires_facts": ["院校"],
+    }
+    responses = [
+        SimpleNamespace(tool_calls=[SimpleNamespace(
+            function=SimpleNamespace(arguments='{"suggestions": ['),
+        )]),
+        SimpleNamespace(tool_calls=[SimpleNamespace(
+            function=SimpleNamespace(
+                arguments=json.dumps({"suggestions": [suggestion]}, ensure_ascii=False)
+            ),
+        )]),
+    ]
+    llm = SimpleNamespace(ask_tool=AsyncMock(side_effect=responses))
+
+    envelope = asyncio.run(ResumeGuidanceModule(llm=llm).suggest(
+        {"basic": {"title": "后端工程师"}}, assessment,
+    ))
+
+    assert llm.ask_tool.await_count == 2
+    assert envelope["payload"]["suggestions"][0]["title"] == "补全教育经历"
+
+
+# ---- 诊断误报：GPA 写在描述里、实习岗没有工作经历 ----
+
+
+def _intern_resume(target: str):
+    return {
+        "resume_id": "intern-target",
+        "basic": {"title": target},
+        "education": [{
+            "school": "示例大学", "major": "计算机科学与技术", "degree": "本科",
+            "startDate": "2022.09", "endDate": "2026.06",
+            "description": "GPA 3.8/4.0，专业排名前 5%",
+        }],
+        "experience": [],
+        "projects": [{
+            "name": "订单服务重构", "role": "核心开发", "date": "2025.03 - 2025.07",
+            "description": (
+                "使用 Go 与 Redis 重构后端订单接口，接口耗时降低 35%，"
+                "核心接口 QPS 提升 2 倍，并补充了压测与回滚方案。"
+            ),
+        }],
+        "skillContent": "Go、Redis、MySQL",
+    }
+
+
+def test_gpa_written_inside_education_description_is_not_flagged_as_missing():
+    payload = build_resume_diagnosis(_intern_resume("后端开发工程师"))
+
+    issues = payload["details"]["issues"]
+    assert not any("未提供 GPA 或专业排名" in issue for issue in issues["optional"])
+    assert not any("未提供 GPA 或专业排名" in issue for issue in issues["should_fix"])
+
+
+def test_intern_target_with_projects_is_not_told_work_experience_is_empty():
+    payload = build_resume_diagnosis(_intern_resume("后端开发实习生"))
+
+    issues = payload["details"]["issues"]
+    assert not any("工作或实习经历为空" in issue for issue in issues["must_fix"])
+    assert any("暂无工作或实习经历" in issue for issue in issues["optional"])
+
+
+def test_intern_target_with_projects_gets_partial_credit():
+    intern = build_resume_diagnosis(_intern_resume("后端开发实习生"))["summary"]
+    social = build_resume_diagnosis(_intern_resume("后端开发工程师"))["summary"]
+
+    assert intern["content_score"] - social["content_score"] == 8
+    assert intern["interview_score"] - social["interview_score"] == 6
+    assert intern["matching_score"] - social["matching_score"] == 4
+
+
+def test_social_target_without_work_experience_still_gets_must_fix():
+    payload = build_resume_diagnosis(_intern_resume("后端开发工程师"))
+
+    assert any(
+        "工作或实习经历为空" in issue
+        for issue in payload["details"]["issues"]["must_fix"]
+    )
+
+
+# ---- patch 卡标题人话化 ----
+
+
+@pytest.mark.parametrize("path, expected", [
+    ("basic.summary", "个人总结"),
+    ("summary", "个人总结"),
+    ("selfEvaluation", "个人总结"),
+    ("basic.city", "所在城市"),
+    ("basic.location", "所在城市"),
+    ("basic.title", "求职意向"),
+    ("objective", "求职意向"),
+    ("basic.email", "联系邮箱"),
+    ("basic.phone", "联系电话"),
+    ("basic.name", "姓名"),
+    ("skillContent", "专业技能"),
+    ("skills", "专业技能"),
+    ("workExperience", "工作经历"),
+    ("openSource", "开源经历"),
+    ("open_source", "开源经历"),
+    ("awards", "荣誉奖项"),
+])
+def test_humanize_path_never_leaks_raw_field_paths(path, expected):
+    assert CVEditorAgentTool()._humanize_path(path) == expected
+
+
+# ---- XeLaTeX 安装提示按真实平台分支 ----
+
+
+def test_xelatex_install_hint_is_macos_specific(monkeypatch):
+    monkeypatch.setattr("sys.platform", "darwin")
+
+    hint = xelatex_install_hint()
+
+    assert "brew install --cask basictex" in hint
+    assert "winget install" not in hint
+
+
+def test_xelatex_install_hint_is_linux_specific(monkeypatch):
+    monkeypatch.setattr("sys.platform", "linux")
+    monkeypatch.setattr("os.name", "posix")
+
+    hint = xelatex_install_hint()
+
+    assert "texlive-xetex" in hint
+    assert "brew install" not in hint
+

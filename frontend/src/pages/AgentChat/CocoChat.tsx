@@ -1633,10 +1633,23 @@ function CocoChatContent() {
         const patch = current ?? payload as unknown as PendingPatch;
         addReviewPatch(current?.message_id ?? source.turnId, id, patch);
       } else if (source.kind === "resume_generated" && payload.resume && typeof payload.resume === "object") {
-        artifacts.set(id, {
-          id, kind: "resume", title: String(payload.summary || "生成的简历"),
-          payload: toCanonicalResumeData(payload.resume as Record<string, any>, id, "生成的简历"),
-        });
+        // loadedResumes 已经注册了同一份简历（通常是 resume-live），再插一条会让产物列表
+        // 出现「产物 2」并在同一份简历上多出一条「← 返回简历」。能对上就只做别名。
+        const generated = payload.resume as Record<string, any>;
+        const existingResumes = [...artifacts.values()].filter((artifact) => artifact.kind === "resume");
+        const duplicate = existingResumes.find((artifact) => {
+          const data = artifact.payload as { id?: string; basic?: { name?: string } } | null | undefined;
+          return (typeof generated.id === "string" && data?.id === generated.id)
+            || (typeof generated.basic?.name === "string" && data?.basic?.name === generated.basic.name);
+        }) ?? existingResumes.find((artifact) => artifact.id === "resume-live") ?? existingResumes[0];
+        if (duplicate) {
+          artifactAliases.set(id, duplicate.id);
+        } else {
+          artifacts.set(id, {
+            id, kind: "resume", title: String(payload.summary || "生成的简历"),
+            payload: toCanonicalResumeData(generated, id, "生成的简历"),
+          });
+        }
       }
     }
     for (const patch of pendingPatches) {

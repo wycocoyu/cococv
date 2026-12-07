@@ -455,4 +455,22 @@ describe("AgentPdfPreviewPanel · live resume and on-demand readers", () => {
     expect(button("撤销修改")).toBeUndefined();
     expect(panel("diff").textContent?.match(/已撤销/g)).toHaveLength(2);
   });
+
+  it("localizes the workspace chrome and balances the desktop split", () => {
+    localStorage.setItem("app-language", "en");
+    act(() => root.render(<AgentPdfPreviewPanel {...BASE_PROPS} artifacts={ARTIFACTS} resumeData={RESUME} activeArtifactId="turn 2 diagnosis" />));
+    expect(container.querySelector("h2")?.textContent).toBe("Resume Workspace");
+    expect(container.querySelector("aside")!.className).toContain("lg:w-[48%] xl:w-[50%]");
+    expect(button("← Back to resume")).toBeDefined();
+    expect(button("Copy")).toBeDefined();
+    expect(button("Download .md")).toBeDefined();
+    act(() => Array.from(container.querySelectorAll<HTMLButtonElement>("button")).find((item) => /^Artifacts \d+$/.test(item.textContent || ""))!.click());
+    expect(container.querySelector('nav[aria-label="Artifact list"]')).not.toBeNull();
+
+    act(() => root.render(<AgentPdfPreviewPanel {...BASE_PROPS} resumeData={RESUME} error="编译失败" />));
+    expect(container.querySelector('[role="status"]')?.textContent).toContain("PDF preview unavailable, resume content preserved");
+    act(() => root.render(<AgentPdfPreviewPanel {...BASE_PROPS} resumeData={RESUME} />));
+    expect(container.querySelector('[role="status"]')?.textContent).toContain("PDF not rendered yet, structured content shown below");
+    expect(button("Render PDF")).toBeDefined();
+  });
 });

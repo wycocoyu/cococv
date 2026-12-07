@@ -159,11 +159,20 @@ describe("ConversationArtifactStack · artifact workspace", () => {
     expect(onAction).toHaveBeenCalledWith({ type: "send_message", message: "按建议第1条修改：量化实习成果", action: { type: "apply_suggestion", index: 1 } });
   });
 
-  it("dismisses only the selected generated artifact across rerenders", () => {
-    const render = (items: ConversationRunState["artifacts"]) => root.render(<ConversationArtifactStack artifacts={items} onAction={vi.fn()} preferWorkspaceArtifacts />);
-    act(() => render(artifacts));
+  it("keeps generated resume cards in workspace history but still dismisses legacy inline cards", () => {
+    const withGenerated = [...artifacts, { ...artifacts[2], artifactId: "generated-2", payload: { resume, summary: "新的简历" } }];
+    act(() => root.render(<ConversationArtifactStack artifacts={artifacts} onAction={vi.fn()} preferWorkspaceArtifacts />));
+    expect(container.querySelector('[aria-label="关闭产物卡片"]')).toBeNull();
+    act(() => root.render(<ConversationArtifactStack artifacts={withGenerated} onAction={vi.fn()} preferWorkspaceArtifacts />));
+    expect(container.textContent).toContain("简历已生成");
+    expect(container.textContent).toContain("新的简历");
+
+    act(() => root.render(
+      <ResumeProvider>
+        <ConversationArtifactStack artifacts={withGenerated} onAction={vi.fn()} />
+      </ResumeProvider>,
+    ));
     act(() => container.querySelector<HTMLButtonElement>('[aria-label="关闭产物卡片"]')!.click());
-    act(() => render([...artifacts, { ...artifacts[2], artifactId: "generated-2", payload: { resume, summary: "新的简历" } }]));
     expect(container.textContent).not.toContain("简历已生成");
     expect(container.textContent).toContain("新的简历");
   });
