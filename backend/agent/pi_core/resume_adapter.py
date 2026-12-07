@@ -157,6 +157,8 @@ async def stream_resume_model(
 def build_resume_hooks(agent: Any) -> AgentHooks:
     """Create the four lifecycle hooks for the resume runtime."""
 
+    guidance_calls: set[str] = set()
+
     async def prepare_request(messages: list[Any]) -> list[Any]:
         """Apply provider safety defaults immediately before each model call.
 
@@ -188,6 +190,13 @@ def build_resume_hooks(agent: Any) -> AgentHooks:
         reason = policy(name) if callable(policy) else None
         if reason:
             return ToolDecision(block=True, reason=reason)
+        if name in {"cv_analyzer_agent", "cv_suggestions_agent"}:
+            if name in guidance_calls:
+                return ToolDecision(
+                    block=True,
+                    reason="本轮已调用该工具，请根据已有结果简短总结，不要重复调用。",
+                )
+            guidance_calls.add(name)
         return ToolDecision()
 
     async def after_tool_call(
@@ -200,22 +209,10 @@ def build_resume_hooks(agent: Any) -> AgentHooks:
             if isinstance(result.structured_content, dict)
             else None
         )
-        terminate_for_turn = False
-        policy = getattr(agent, "get_turn_policy", None)
-        snapshot = policy() if callable(policy) else None
-        if snapshot is not None:
-            terminate_for_turn = bool(
-                getattr(snapshot, "diagnosis_only", False)
-                and call.name == "cv_analyzer_agent"
-            ) or bool(
-                getattr(snapshot, "view_suggestions", False)
-                and call.name == "cv_suggestions_agent"
-            )
         return ToolDecision(
-            terminate=(
+            terminate=not result.error and (
                 call.name in {"ask_user_question", "show_resume"}
                 or structured_type == "approval_request"
-                or terminate_for_turn
             )
         )
 

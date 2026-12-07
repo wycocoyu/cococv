@@ -285,15 +285,18 @@ def test_make_suggestions_event_empty_is_noop():
     assert stream._make_suggestions_event([{"text": "a", "msg": "b"}]) is not None
 
 
-def test_diagnosis_completion_copy_does_not_pretend_llm_fallback_succeeded():
-    assert AgentStream._diagnosis_completion_text(
-        {"details": {"diagnosis_source": "llm"}}
-    ) == "诊断已经整理好，本轮没有改动简历。想看逐条修改建议，点评分卡上的「查看修改建议」。"
-    fallback = AgentStream._diagnosis_completion_text(
-        {"details": {"diagnosis_source": "heuristic_fallback"}}
-    )
-    assert "深度诊断暂时没跑完" in fallback
-    assert "基础检查" in fallback
+def test_diagnosis_artifact_does_not_inject_an_assistant_answer():
+    from backend.agent.pi_core.types import AgentEvent
+
+    stream = make_stream()
+    for source in ("llm", "heuristic_fallback"):
+        event = AgentEvent("tool_execution_end", {
+            "structured_content": {
+                "type": "resume_diagnosis",
+                "details": {"diagnosis_source": source},
+            },
+        })
+        assert list(stream._structured_events(event)) == []
 
 
 def test_user_facing_error_hides_internal_retry_repr():

@@ -53,8 +53,8 @@ Returns the resume content in a structured, readable format."""
                 "type": "string",
                 "description": "The specific section to read. Default is 'all' for full resume.",
                 "enum": [
-                    "all", "basic", "education", "experience",
-                    "projects", "skills", "awards", "opensource"
+                    "all", "basic", "education", "experience", "workExperience",
+                    "projects", "skills", "selfEvaluation", "awards", "opensource"
                 ],
                 "default": "all"
             }
@@ -241,6 +241,7 @@ Returns the resume content in a structured, readable format."""
             "workExperience": ("Full-time Experience", self._format_work_experience),
             "projects": ("Projects", self._format_projects),
             "skills": ("Skills", self._format_skills),
+            "selfEvaluation": ("Self Evaluation", self._format_self_evaluation),
             "awards": ("Awards", self._format_awards),
             "opensource": ("Open Source", self._format_opensource),
         }
@@ -347,6 +348,9 @@ Returns the resume content in a structured, readable format."""
 
     def _format_skills(self, resume: dict) -> str:
         return strip_html(resume.get("skillContent", "")) or "No skills data."
+
+    def _format_self_evaluation(self, resume: dict) -> str:
+        return strip_html(resume.get("selfEvaluation", "")) or "No self evaluation data."
 
     def _format_awards(self, resume: dict) -> str:
         awards = resume.get("awards", [])

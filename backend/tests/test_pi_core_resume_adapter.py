@@ -3,6 +3,8 @@ from __future__ import annotations
 import asyncio
 from types import SimpleNamespace
 
+import pytest
+
 from backend.agent.pi_core import (
     AgentMessage,
     ToolCall,
@@ -79,6 +81,28 @@ def test_resume_hooks_block_read_only_editor_and_stop_question_tool():
         )
     )
     assert after.terminate is True
+
+
+@pytest.mark.parametrize("tool_name", ["cv_analyzer_agent", "cv_suggestions_agent"])
+def test_resume_hooks_allow_summary_but_block_repeated_guidance(tool_name):
+    agent = SimpleNamespace(state="IDLE")
+    hooks = build_resume_hooks(agent)
+    call = ToolCall("guidance", tool_name, {})
+    assert not asyncio.run(hooks.before_tool_call(call, [])).block
+    after = asyncio.run(hooks.after_tool_call(call, ToolResult(output="具体结论"), []))
+    assert not after.terminate
+    assert asyncio.run(hooks.before_tool_call(call, [])).block
+    next_turn_hooks = build_resume_hooks(agent)
+    assert not asyncio.run(next_turn_hooks.before_tool_call(call, [])).block
+
+
+@pytest.mark.parametrize("tool_name", ["ask_user_question", "show_resume"])
+def test_resume_hooks_do_not_terminate_on_blocked_or_failed_tool(tool_name):
+    hooks = build_resume_hooks(SimpleNamespace(state="IDLE"))
+    after = asyncio.run(hooks.after_tool_call(
+        ToolCall("blocked", tool_name, {}), ToolResult(error="本轮不允许调用"), [],
+    ))
+    assert not after.terminate
 
 
 def test_turn_policy_matches_legacy_guard_matrix():
