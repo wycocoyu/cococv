@@ -12,7 +12,8 @@ vi.mock("@/pages/Workspace/v2/constants/schoolLogos", () => ({
   getSchoolLogoUrl: () => undefined,
 }));
 
-import AgentPdfPreviewPanel from "./AgentPdfPreviewPanel";
+import AgentPdfPreviewPanel, { type WorkspaceArtifact, type WorkspaceSearchPayload } from "./AgentPdfPreviewPanel";
+import type { PendingPatch } from "@/contexts/ResumeContext";
 import type { ResumeData } from "@/pages/Workspace/v2/types";
 import type { ResumeDiagnosisStructuredData, ResumeSuggestion } from "@/types/resumeDiagnosis";
 
@@ -68,6 +69,14 @@ const DIAGNOSIS: ResumeDiagnosisStructuredData = {
     analysis_steps: [], actions: [], top_actions: [], next_steps: [],
   },
 };
+
+const DIAGNOSIS_ARTIFACTS: WorkspaceArtifact[] = [
+  { id: "turn:1/diagnosis", kind: "diagnosis", title: "首次诊断", payload: DIAGNOSIS },
+  {
+    id: "turn 2 diagnosis", kind: "diagnosis", title: "岗位诊断", badge: "78",
+    payload: { ...DIAGNOSIS, details: { ...DIAGNOSIS.details, overall_evaluation: "第二轮岗位匹配结果" } },
+  },
+];
 
 const observe = vi.fn();
 const disconnect = vi.fn();
@@ -170,7 +179,7 @@ describe("AgentPdfPreviewPanel · Artifact Workspace", () => {
 
   it("respects controlled selection and falls back when the selected artifact disappears", () => {
     const onTabChange = vi.fn();
-    const props = { ...BASE_PROPS, diagnosisArtifact: DIAGNOSIS, suggestionsArtifact: { suggestions: SUGGESTIONS }, onTabChange };
+    const props = { ...BASE_PROPS, resumeData: RESUME, diagnosisArtifact: DIAGNOSIS, suggestionsArtifact: { suggestions: SUGGESTIONS }, onTabChange };
     act(() => root.render(<AgentPdfPreviewPanel {...props} activeTab="resume" />));
     act(() => tab("诊断报告").click());
     expect(onTabChange).toHaveBeenLastCalledWith("diagnosis");
@@ -187,13 +196,15 @@ describe("AgentPdfPreviewPanel · Artifact Workspace", () => {
     expect(document.activeElement).toBe(tab("简历产物"));
     expect(tab("简历产物").getAttribute("aria-selected")).toBe("true");
     expect(panel("简历产物").hidden).toBe(false);
-    expect(panel("简历产物").textContent).toContain("暂无简历产物");
+    expect(panel("简历产物").textContent).toContain("张三");
   });
 
-  it.each(["diagnosis", "suggestions"] as const)("omits unavailable optional tabs and falls back from %s", (activeTab) => {
+  it.each(["diagnosis", "suggestions"] as const)("does not fabricate absent tabs for legacy selection %s", (activeTab) => {
     act(() => root.render(<AgentPdfPreviewPanel {...BASE_PROPS} activeTab={activeTab} />));
-    expect(container.querySelectorAll('[role="tab"]')).toHaveLength(1);
-    expect(tab("简历产物").getAttribute("aria-selected")).toBe("true");
+    expect(container.querySelectorAll('[role="tab"]')).toHaveLength(0);
+    expect(container.querySelector('[role="tablist"]')).toBeNull();
+    expect(container.querySelector('[role="tabpanel"]')).toBeNull();
+    expect(container.textContent).toContain("暂无产物");
     expect(container.textContent).toContain("简历 PDF 预览");
     expect(container.querySelector('button[title="保存简历"]')).toBeNull();
   });
@@ -232,7 +243,9 @@ describe("AgentPdfPreviewPanel · Artifact Workspace", () => {
     act(() => root.render(
       <AgentPdfPreviewPanel {...BASE_PROPS} suggestionsArtifact={suggestionsArtifact} onArtifactAction={onArtifactAction} />,
     ));
-    expect(panel("简历产物").textContent).toContain("暂无简历产物");
+    expect(tab("简历产物")).toBeUndefined();
+    expect(container.querySelectorAll('[role="tab"]')).toHaveLength(1);
+    expect(tab("修改建议").getAttribute("aria-selected")).toBe("true");
     act(() => tab("修改建议").click());
     expect(panel("修改建议").textContent).toContain("突出项目成果");
     act(() => button("全部按建议修改").click());
@@ -256,6 +269,165 @@ describe("AgentPdfPreviewPanel · Artifact Workspace", () => {
     for (const title of ["保存简历", "下载 PDF", "刷新预览", "放大"]) {
       expect(container.querySelector(`button[title="${title}"]`)).toBeNull();
     }
+  });
+
+  it("renders only supplied artifacts and selects same-kind items by exact id with keyboard and ARIA", () => {
+    const onSelectArtifact = vi.fn();
+    const onTabChange = vi.fn();
+    act(() => root.render(
+      <AgentPdfPreviewPanel {...BASE_PROPS} artifacts={DIAGNOSIS_ARTIFACTS} resumeData={RESUME} activeTab="resume" onSelectArtifact={onSelectArtifact} onTabChange={onTabChange} />,
+    ));
+    expect(container.querySelectorAll('[role="tab"]')).toHaveLength(2);
+    expect(tab("简历产物")).toBeUndefined();
+    expect(tab("首次诊断").getAttribute("aria-selected")).toBe("true");
+    expect(panel("首次诊断").textContent).toContain("经历完整，建议补充量化成果");
+    expect(panel("岗位诊断78").textContent).toContain("第二轮岗位匹配结果");
+    expect(panel("岗位诊断78").textContent).not.toContain("经历完整，建议补充量化成果");
+
+    act(() => tab("岗位诊断78").click());
+    expect(onSelectArtifact).toHaveBeenLastCalledWith("turn 2 diagnosis");
+    expect(panel("岗位诊断78").hidden).toBe(false);
+    expect(panel("首次诊断").hidden).toBe(true);
+    expect(panel("岗位诊断78").getAttribute("aria-labelledby")).toBe(tab("岗位诊断78").id);
+    expect(tab("岗位诊断78").id).not.toMatch(/\s/);
+
+    for (const [key, label, id] of [
+      ["ArrowRight", "首次诊断", "turn:1/diagnosis"],
+      ["ArrowLeft", "岗位诊断78", "turn 2 diagnosis"],
+      ["Home", "首次诊断", "turn:1/diagnosis"],
+      ["End", "岗位诊断78", "turn 2 diagnosis"],
+    ]) {
+      act(() => document.activeElement!.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true })));
+      expect(document.activeElement).toBe(tab(label));
+      expect(tab(label).getAttribute("aria-selected")).toBe("true");
+      expect(panel(label).hidden).toBe(false);
+      expect(onSelectArtifact).toHaveBeenLastCalledWith(id);
+      expect(container.querySelectorAll('[role="tab"][tabindex="0"]')).toHaveLength(1);
+    }
+    expect(onTabChange).not.toHaveBeenCalled();
+  });
+
+  it("respects controlled artifact ids, preserves selection on reorder, and falls back on removal or invalid ids", () => {
+    const onSelectArtifact = vi.fn();
+    const props = { ...BASE_PROPS, artifacts: DIAGNOSIS_ARTIFACTS, onSelectArtifact };
+    act(() => root.render(<AgentPdfPreviewPanel {...props} activeArtifactId="turn:1/diagnosis" />));
+    act(() => tab("岗位诊断78").click());
+    expect(onSelectArtifact).toHaveBeenLastCalledWith("turn 2 diagnosis");
+    expect(panel("首次诊断").hidden).toBe(false);
+    expect(panel("岗位诊断78").hidden).toBe(true);
+
+    act(() => root.render(<AgentPdfPreviewPanel {...props} activeArtifactId="turn 2 diagnosis" />));
+    expect(panel("岗位诊断78").hidden).toBe(false);
+    act(() => root.render(<AgentPdfPreviewPanel {...props} artifacts={[...DIAGNOSIS_ARTIFACTS].reverse()} activeArtifactId="turn 2 diagnosis" />));
+    expect(panel("岗位诊断78").hidden).toBe(false);
+    expect(document.activeElement).toBe(tab("岗位诊断78"));
+
+    act(() => root.render(<AgentPdfPreviewPanel {...props} artifacts={DIAGNOSIS_ARTIFACTS.slice(0, 1)} activeArtifactId="turn 2 diagnosis" />));
+    expect(tab("岗位诊断78")).toBeUndefined();
+    expect(panel("首次诊断").hidden).toBe(false);
+    expect(document.activeElement).toBe(tab("首次诊断"));
+
+    act(() => root.render(<AgentPdfPreviewPanel {...props} artifacts={[...DIAGNOSIS_ARTIFACTS].reverse()} activeArtifactId="diagnosis" />));
+    expect(panel("岗位诊断78").hidden).toBe(false);
+    expect(tab("岗位诊断78").getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("falls back after uncontrolled removal and leaves no fake tabs for an empty dynamic workspace", () => {
+    const props = { ...BASE_PROPS, resumeData: RESUME, diagnosisArtifact: DIAGNOSIS, suggestionsArtifact: { suggestions: SUGGESTIONS }, pdfBlob: new Blob(["pdf"]) };
+    act(() => root.render(<AgentPdfPreviewPanel {...props} artifacts={DIAGNOSIS_ARTIFACTS} />));
+    act(() => tab("岗位诊断78").click());
+    act(() => root.render(<AgentPdfPreviewPanel {...props} artifacts={DIAGNOSIS_ARTIFACTS.slice(0, 1)} />));
+    expect(panel("首次诊断").hidden).toBe(false);
+    expect(document.activeElement).toBe(tab("首次诊断"));
+
+    act(() => root.render(<AgentPdfPreviewPanel {...props} artifacts={[]} activeArtifactId="resume" />));
+    expect(container.querySelector('[role="tablist"]')).toBeNull();
+    expect(container.querySelector('[role="tabpanel"]')).toBeNull();
+    expect(container.querySelector('[data-testid="pdf-viewer"]')).toBeNull();
+    expect(container.querySelector('button[title="下载 PDF"]')).toBeNull();
+    expect(container.textContent).toContain("暂无产物");
+  });
+
+  it("uses real diff and search viewers for their payloads without resume controls", () => {
+    const patch: PendingPatch = {
+      patch_id: "patch-123", message_id: "message-1", paths: ["basic.title"],
+      before: { "basic.title": "软件开发" }, after: { "basic.title": "高级前端工程师" },
+      summary: "明确求职方向", status: "pending",
+    };
+    const search: WorkspaceSearchPayload = {
+      query: "前端职位", searchTime: "10:30",
+      results: [{ title: "前端工程师招聘", url: "https://example.com/jobs", source: "示例公司" }],
+    };
+    const onSelectArtifact = vi.fn();
+    act(() => root.render(
+      <AgentPdfPreviewPanel {...BASE_PROPS} onSave={vi.fn()} onSelectArtifact={onSelectArtifact} artifacts={[
+        { id: "patch-123", kind: "diff", title: "职位修改", payload: patch },
+        { id: "search-987", kind: "search", title: "岗位搜索", payload: search },
+      ]} />,
+    ));
+    expect(panel("职位修改").hidden).toBe(false);
+    for (const text of ["明确求职方向", "软件开发", "高级前端工程师", "应用", "拒绝"]) {
+      expect(panel("职位修改").textContent).toContain(text);
+    }
+    act(() => tab("岗位搜索").click());
+    expect(onSelectArtifact).toHaveBeenLastCalledWith("search-987");
+    expect(panel("岗位搜索").hidden).toBe(false);
+    for (const text of ["搜索摘要", "前端工程师招聘", "示例公司", "10:30"]) {
+      expect(panel("岗位搜索").textContent).toContain(text);
+    }
+    for (const title of ["保存简历", "下载 PDF", "刷新预览", "放大"]) {
+      expect(container.querySelector(`button[title="${title}"]`)).toBeNull();
+    }
+  });
+
+  it.each(["direct", "event"])("forwards actions from a dynamic %s suggestions payload", (shape) => {
+    const onArtifactAction = vi.fn();
+    const payload = shape === "event"
+      ? { type: "resume_suggestions", payload: { suggestions: SUGGESTIONS } }
+      : { suggestions: SUGGESTIONS };
+    act(() => root.render(
+      <AgentPdfPreviewPanel {...BASE_PROPS} artifacts={[{ id: "turn-4/suggestions", kind: "suggestions", title: "本轮建议", payload }]} onArtifactAction={onArtifactAction} />,
+    ));
+    expect(panel("本轮建议").textContent).toContain("突出项目成果");
+    act(() => button("全部按建议修改").click());
+    expect(onArtifactAction).toHaveBeenLastCalledWith("按照诊断建议帮我修改简历", { type: "apply_all" });
+  });
+
+  it("renders distinct resume payloads, uses the legacy fallback, and never shows the current PDF for another resume", () => {
+    const otherResume = { ...RESUME, id: "resume-2", basic: { ...RESUME.basic, name: "王五" } };
+    const artifacts: WorkspaceArtifact[] = [
+      { id: "current", kind: "resume", title: "当前简历", payload: null },
+      { id: "other", kind: "resume", title: "另一份简历", payload: otherResume },
+    ];
+    const props = { ...BASE_PROPS, resumeData: RESUME, artifacts };
+    act(() => root.render(<AgentPdfPreviewPanel {...props} />));
+    expect(panel("当前简历").textContent).toContain("张三");
+    expect(panel("另一份简历").textContent).toContain("王五");
+    expect(panel("另一份简历").textContent).not.toContain("张三");
+
+    act(() => root.render(<AgentPdfPreviewPanel {...props} pdfBlob={new Blob(["pdf"])} />));
+    const viewer = panel("当前简历").querySelector('[data-testid="pdf-viewer"]');
+    expect(viewer).not.toBeNull();
+    act(() => tab("另一份简历").click());
+    expect(panel("另一份简历").hidden).toBe(false);
+    expect(panel("另一份简历").querySelector('[data-testid="pdf-viewer"]')).toBeNull();
+    expect(container.querySelector<HTMLButtonElement>('button[title="下载 PDF"]')?.disabled).toBe(true);
+    expect(container.querySelector('button[title="放大"]')).toBeNull();
+    act(() => tab("当前简历").click());
+    expect(panel("当前简历").querySelector('[data-testid="pdf-viewer"]')).toBe(viewer);
+  });
+
+  it("keeps standalone legacy PDF loading and retry states without inventing tabs", () => {
+    act(() => root.render(<AgentPdfPreviewPanel {...BASE_PROPS} loading progress="正在排版" />));
+    expect(container.querySelector('[role="tab"]')).toBeNull();
+    expect(container.textContent).toContain("正在排版");
+    act(() => root.render(<AgentPdfPreviewPanel {...BASE_PROPS} error="编译失败" />));
+    expect(container.textContent).toContain("编译失败");
+    act(() => button("点击重试").click());
+    expect(BASE_PROPS.onRerender).toHaveBeenCalledTimes(1);
+    act(() => root.render(<AgentPdfPreviewPanel {...BASE_PROPS} pdfBlob={new Blob(["pdf"])} />));
+    expect(tab("简历产物").getAttribute("aria-selected")).toBe("true");
+    expect(container.querySelector('[data-testid="pdf-viewer"]')).not.toBeNull();
   });
 
   it("uses the PDF viewer when ready, preserving its mount and zoom across tabs and conceal", () => {

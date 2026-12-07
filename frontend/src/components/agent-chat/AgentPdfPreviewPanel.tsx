@@ -11,10 +11,25 @@ import type { ResumeDiagnosisStructuredData } from "@/types/resumeDiagnosis";
 import type { AgentCardAction } from "@/services/agentStream";
 import DiagnosisToolCards from "./DiagnosisToolCards";
 import { ResumeSuggestionsStructuredCard } from "./StructuredCardRegistry";
+import { ResumeDiffCard } from "./ResumeDiffCard";
+import SearchSummary from "@/components/chat/SearchSummary";
+import type { PendingPatch } from "@/contexts/ResumeContext";
 
 export type ArtifactTab = "resume" | "diagnosis" | "suggestions";
+export type WorkspaceArtifactKind = ArtifactTab | "diff" | "search";
+export interface WorkspaceArtifact {
+  id: string;
+  kind: WorkspaceArtifactKind;
+  title: string;
+  badge?: string;
+  payload: unknown;
+}
+export type WorkspaceSearchPayload = React.ComponentProps<typeof SearchSummary>;
 
 interface AgentPdfPreviewPanelProps {
+  artifacts?: WorkspaceArtifact[];
+  activeArtifactId?: string;
+  onSelectArtifact?: (id: string) => void;
   resumeName?: string;
   resumeData?: ResumeData | null;
   diagnosisArtifact?: ResumeDiagnosisStructuredData | null;
@@ -50,6 +65,9 @@ const STRUCTURED_PREVIEW_SETTINGS = {
 };
 
 export default function AgentPdfPreviewPanel({
+  artifacts,
+  activeArtifactId,
+  onSelectArtifact,
   resumeName,
   resumeData,
   diagnosisArtifact,
@@ -69,36 +87,42 @@ export default function AgentPdfPreviewPanel({
   onToggleConceal,
 }: AgentPdfPreviewPanelProps) {
   const { t } = useLocale();
-  const [localTab, setLocalTab] = useState<ArtifactTab>("resume");
-  const requestedTab = activeTab ?? localTab;
-  const selectedTab =
-    (requestedTab === "diagnosis" && !diagnosisArtifact) ||
-    (requestedTab === "suggestions" && !suggestionsArtifact)
-      ? "resume"
-      : requestedTab;
-  const tabs: { id: ArtifactTab; label: string }[] = [
-    { id: "resume", label: "简历产物" },
-    ...(diagnosisArtifact ? [{ id: "diagnosis" as const, label: "诊断报告" }] : []),
-    ...(suggestionsArtifact ? [{ id: "suggestions" as const, label: "修改建议" }] : []),
-  ];
+  const dynamicMode = artifacts !== undefined;
+  const [localArtifactId, setLocalArtifactId] = useState<string>();
+  const tabs = useMemo<WorkspaceArtifact[]>(() => artifacts ?? [
+    ...(resumeData || pdfBlob ? [{ id: "resume", kind: "resume" as const, title: "简历产物", payload: resumeData }] : []),
+    ...(diagnosisArtifact ? [{ id: "diagnosis", kind: "diagnosis" as const, title: "诊断报告", payload: diagnosisArtifact }] : []),
+    ...(suggestionsArtifact ? [{ id: "suggestions", kind: "suggestions" as const, title: "修改建议", payload: suggestionsArtifact }] : []),
+  ], [artifacts, resumeData, pdfBlob, diagnosisArtifact, suggestionsArtifact]);
+  const requestedId = (dynamicMode ? activeArtifactId : activeTab) ?? localArtifactId;
+  const selectedArtifact = tabs.find((artifact) => artifact.id === requestedId) ?? tabs[0];
+  const selectedId = selectedArtifact?.id;
+  const isResume = selectedArtifact?.kind === "resume";
   const workspaceId = useId();
   const tabListHasFocus = useRef(false);
-  const tabRefs = useRef<Partial<Record<ArtifactTab, HTMLButtonElement | null>>>({});
-  const isWorkspace = resumeData !== undefined || diagnosisArtifact !== undefined || suggestionsArtifact !== undefined;
-  const standaloneArtifact = !resumeData && (diagnosisArtifact || suggestionsArtifact);
-  const structuredResume = useMemo(() => {
-    if (!resumeData || pdfBlob) return null;
-    return toBuilderResumeData({
-      ...resumeData,
-      // Builder's fallback section metadata omits full-time work experience.
-      menuSections: resumeData.menuSections.length ? resumeData.menuSections : DEFAULT_MENU_SECTIONS,
-    });
-  }, [resumeData, pdfBlob]);
+  const tabRefs = useRef(new Map<string, HTMLButtonElement>());
+  const isWorkspace = dynamicMode || resumeData !== undefined || diagnosisArtifact !== undefined || suggestionsArtifact !== undefined;
+  const resumePreviews = useMemo(() => {
+    const resumes = tabs.filter((artifact) => artifact.kind === "resume");
+    return new Map(resumes.map((artifact) => {
+      const data = (artifact.payload as ResumeData | null | undefined) ?? resumeData;
+      // The legacy PDF belongs to the current resume, not other resume artifacts.
+      const blob = (resumeData ? data?.id === resumeData.id : resumes.length === 1) ? pdfBlob : null;
+      const structured = data && !blob ? toBuilderResumeData({
+        ...data,
+        // Builder's fallback section metadata omits full-time work experience.
+        menuSections: data.menuSections.length ? data.menuSections : DEFAULT_MENU_SECTIONS,
+      }) : null;
+      return [artifact.id, { data, blob, structured }] as const;
+    }));
+  }, [tabs, resumeData, pdfBlob]);
+  const selectedPdfBlob = selectedId === undefined ? null : resumePreviews.get(selectedId)?.blob;
 
-  const selectTab = (tab: ArtifactTab) => {
-    setLocalTab(tab);
-    onTabChange?.(tab);
-    tabRefs.current[tab]?.focus();
+  const selectTab = (artifact: WorkspaceArtifact) => {
+    setLocalArtifactId(artifact.id);
+    if (dynamicMode) onSelectArtifact?.(artifact.id);
+    else onTabChange?.(artifact.kind as ArtifactTab);
+    tabRefs.current.get(artifact.id)?.focus();
   };
 
   const handleTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
@@ -111,14 +135,14 @@ export default function AgentPdfPreviewPanel({
       default: return;
     }
     event.preventDefault();
-    selectTab(tabs[nextIndex].id);
+    selectTab(tabs[nextIndex]);
   };
 
   useEffect(() => {
-    if (tabListHasFocus.current) {
-      tabRefs.current[selectedTab]?.focus();
+    if (tabListHasFocus.current && selectedId !== undefined) {
+      tabRefs.current.get(selectedId)?.focus();
     }
-  }, [selectedTab]);
+  }, [selectedId]);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const [autoScale, setAutoScale] = useState(1);
@@ -131,7 +155,7 @@ export default function AgentPdfPreviewPanel({
   const displayPercent = Math.round(effectiveScale * 100);
 
   useEffect(() => {
-    if (!containerRef.current || !pdfBlob || selectedTab !== "resume" || concealed) return;
+    if (!containerRef.current || !selectedPdfBlob || concealed) return;
 
     const updateScale = () => {
       const container = containerRef.current;
@@ -155,7 +179,7 @@ export default function AgentPdfPreviewPanel({
       observer.disconnect();
       window.removeEventListener("resize", updateScale);
     };
-  }, [pdfBlob, selectedTab, concealed]);
+  }, [selectedPdfBlob, selectedId, concealed]);
 
   const applyPercentInput = (raw: string) => {
     const value = parseFloat(raw.replace(/[^\d.]/g, ""));
@@ -200,8 +224,8 @@ export default function AgentPdfPreviewPanel({
   };
 
   const handleDownload = () => {
-    if (!pdfBlob) return;
-    const url = URL.createObjectURL(pdfBlob);
+    if (!selectedPdfBlob) return;
+    const url = URL.createObjectURL(selectedPdfBlob);
     const link = document.createElement("a");
     link.href = url;
     link.download = `${resumeName || "resume"}.pdf`;
@@ -231,7 +255,7 @@ export default function AgentPdfPreviewPanel({
             )}
           </div>
           <div className="inline-flex shrink-0 flex-wrap items-center gap-0.5 rounded-xl border border-slate-200/90 bg-white/95 p-1 shadow-sm dark:border-slate-700/80 dark:bg-slate-900/95">
-            {selectedTab === "resume" && onSave && (
+            {isResume && onSave && (
               <button
                 type="button"
                 onClick={handleSave}
@@ -261,12 +285,12 @@ export default function AgentPdfPreviewPanel({
                       : t("chat.preview.save")}
               </button>
             )}
-            {selectedTab === "resume" && (
+            {isResume && (
               <>
                 <button
                   type="button"
                   onClick={handleDownload}
-                  disabled={!pdfBlob}
+                  disabled={!selectedPdfBlob}
                   title={t("chat.preview.downloadTitle")}
                   className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white/95 px-2.5 py-1.5 text-xs font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-200 dark:hover:bg-slate-800"
                 >
@@ -287,7 +311,7 @@ export default function AgentPdfPreviewPanel({
                 <EyeOff className="size-3.5" strokeWidth={2.25} />
               </button>
             )}
-            {selectedTab === "resume" && (
+            {isResume && (
               <button
                 type="button"
                 onClick={onRerender}
@@ -308,148 +332,130 @@ export default function AgentPdfPreviewPanel({
             </button>
           </div>
         </div>
-        <div
-          role="tablist"
-          aria-label="简历产物工作台"
-          onFocus={() => { tabListHasFocus.current = true; }}
-          onBlur={(event) => { tabListHasFocus.current = event.currentTarget.contains(event.relatedTarget); }}
-          className="mt-3 flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-900"
-        >
-          {tabs.map((tab, index) => (
-            <button
-              key={tab.id}
-              ref={(node) => { tabRefs.current[tab.id] = node; }}
-              id={`${workspaceId}-tab-${tab.id}`}
-              role="tab"
-              type="button"
-              aria-selected={selectedTab === tab.id}
-              aria-controls={`${workspaceId}-panel-${tab.id}`}
-              tabIndex={selectedTab === tab.id ? 0 : -1}
-              onClick={() => selectTab(tab.id)}
-              onKeyDown={(event) => handleTabKeyDown(event, index)}
-              className={`flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
-                selectedTab === tab.id
-                  ? "bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-slate-100"
-                  : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+        {tabs.length > 0 && (
+          <div
+            role="tablist"
+            aria-label="简历产物工作台"
+            onFocus={() => { tabListHasFocus.current = true; }}
+            onBlur={(event) => { tabListHasFocus.current = event.currentTarget.contains(event.relatedTarget); }}
+            className="mt-3 flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-900"
+          >
+            {tabs.map((tab, index) => (
+              <button
+                key={tab.id}
+                ref={(node) => {
+                  if (node) tabRefs.current.set(tab.id, node);
+                  else tabRefs.current.delete(tab.id);
+                }}
+                id={`${workspaceId}-tab-${encodeURIComponent(tab.id)}`}
+                role="tab"
+                type="button"
+                aria-selected={selectedId === tab.id}
+                aria-controls={`${workspaceId}-panel-${encodeURIComponent(tab.id)}`}
+                tabIndex={selectedId === tab.id ? 0 : -1}
+                onClick={() => selectTab(tab)}
+                onKeyDown={(event) => handleTabKeyDown(event, index)}
+                className={`flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                  selectedId === tab.id
+                    ? "bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-slate-100"
+                    : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                }`}
+              >
+                {tab.title}
+                {tab.badge && <span className="ml-1.5 rounded-full bg-slate-200/70 px-1.5 py-0.5 text-[10px] dark:bg-slate-700">{tab.badge}</span>}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
-      <div
-        ref={containerRef}
-        id={`${workspaceId}-panel-resume`}
-        role="tabpanel"
-        aria-labelledby={`${workspaceId}-tab-resume`}
-        tabIndex={0}
-        hidden={selectedTab !== "resume"}
-        className="relative min-h-0 flex-1 overflow-auto bg-chat-canvas dark:bg-slate-950"
-        style={{ scrollbarGutter: "stable" }}
-      >
-        {structuredResume && (
-          <div className="space-y-3 p-4">
-            <div role="status" className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white/95 px-3 py-2 text-xs text-slate-500 shadow-sm dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-400">
-              {loading && <Loader2 className="size-3.5 shrink-0 animate-spin" />}
-              <span className="min-w-0 flex-1 break-words" title={error || undefined}>
-                {loading
-                  ? progress || t("chat.preview.renderingMsg")
-                  : error
-                    ? "PDF 暂不可用，简历内容已保留"
-                    : "PDF 尚未生成，可先查看简历内容"}
-              </span>
-              {!loading && (
-                <button
-                  type="button"
-                  onClick={onRerender}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 font-medium text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-slate-800"
-                >
-                  <RefreshCw className="size-3.5" />
-                  {error ? t("chat.preview.retry") : "生成 PDF"}
-                </button>
-              )}
-            </div>
-            <article aria-label="简历结构化预览" className="overflow-hidden break-words rounded-2xl border border-slate-200 bg-white/95 shadow-sm dark:border-slate-700 dark:bg-slate-900/95">
-              <ResumeRenderer resumeData={structuredResume} settings={STRUCTURED_PREVIEW_SETTINGS} themeAware />
-            </article>
+      {tabs.map((artifact) => {
+        const preview = resumePreviews.get(artifact.id);
+        const suggestions = artifact.kind === "suggestions" ? artifact.payload as Record<string, unknown> : null;
+        return (
+          <div
+            key={artifact.id}
+            ref={artifact.id === selectedId && artifact.kind === "resume" ? containerRef : undefined}
+            id={`${workspaceId}-panel-${encodeURIComponent(artifact.id)}`}
+            role="tabpanel"
+            aria-labelledby={`${workspaceId}-tab-${encodeURIComponent(artifact.id)}`}
+            tabIndex={0}
+            hidden={selectedId !== artifact.id}
+            className={`relative min-h-0 flex-1 overflow-auto bg-chat-canvas dark:bg-slate-950 ${artifact.kind === "resume" ? "" : "p-4"}`}
+            style={{ scrollbarGutter: "stable" }}
+          >
+            {preview?.structured && (
+              <div className="space-y-3 p-4">
+                <div role="status" className="flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white/95 px-3 py-2 text-xs text-slate-500 shadow-sm dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-400">
+                  {loading && <Loader2 className="size-3.5 shrink-0 animate-spin" />}
+                  <span className="min-w-0 flex-1 break-words" title={error || undefined}>
+                    {loading
+                      ? progress || t("chat.preview.renderingMsg")
+                      : error
+                        ? "PDF 暂不可用，简历内容已保留"
+                        : "PDF 尚未生成，可先查看简历内容"}
+                  </span>
+                  {!loading && (
+                    <button
+                      type="button"
+                      onClick={onRerender}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 font-medium text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-slate-800"
+                    >
+                      <RefreshCw className="size-3.5" />
+                      {error ? t("chat.preview.retry") : "生成 PDF"}
+                    </button>
+                  )}
+                </div>
+                <article aria-label="简历结构化预览" className="overflow-hidden break-words rounded-2xl border border-slate-200 bg-white/95 shadow-sm dark:border-slate-700 dark:bg-slate-900/95">
+                  <ResumeRenderer resumeData={preview.structured} settings={STRUCTURED_PREVIEW_SETTINGS} themeAware />
+                </article>
+              </div>
+            )}
+            {preview?.blob && (
+              <div className="flex min-h-full justify-center px-4 py-6 pb-20">
+                <div className="h-fit overflow-hidden rounded-xl border border-slate-200 bg-white/95 shadow-sm dark:border-slate-700 dark:bg-slate-900/95">
+                  <PDFViewerSelector pdfBlob={preview.blob} scale={effectiveScale} />
+                </div>
+              </div>
+            )}
+            {artifact.kind === "diagnosis" && (
+              <DiagnosisToolCards items={[artifact.payload as ResumeDiagnosisStructuredData]} onActionClick={onArtifactAction} />
+            )}
+            {suggestions && (
+              <ResumeSuggestionsStructuredCard
+                data={{
+                  ...suggestions,
+                  type: "resume_suggestions",
+                  payload: (suggestions.payload ?? suggestions) as Record<string, unknown>,
+                }}
+                onAction={onArtifactAction}
+              />
+            )}
+            {artifact.kind === "diff" && <ResumeDiffCard patch={artifact.payload as PendingPatch} />}
+            {artifact.kind === "search" && <SearchSummary {...artifact.payload as WorkspaceSearchPayload} />}
           </div>
-        )}
+        );
+      })}
 
-        {!pdfBlob && !resumeData && (standaloneArtifact || (isWorkspace && !loading && !error)) && (
-          <div className="p-5 text-sm leading-6 text-slate-500 dark:text-slate-400">
-            暂无简历产物，请先在对话中选择或创建简历。已有的诊断报告和修改建议可在上方标签中查看。
-          </div>
-        )}
-
-        {!pdfBlob && !resumeData && !standaloneArtifact && loading && (
-          <div className="flex h-full min-h-[320px] items-center justify-center">
-            <div className="text-center">
+      {(!selectedArtifact || (isResume && !resumePreviews.get(selectedArtifact.id)?.data && !selectedPdfBlob)) && (
+        <div role="status" className="flex min-h-[320px] flex-1 items-center justify-center px-6 text-center text-sm text-chat-ink-muted">
+          {!dynamicMode && loading ? (
+            <div>
               <div className="mx-auto mb-3 size-8 animate-spin rounded-full border-2 border-blue-500 border-t-transparent" />
-              <p className="text-sm text-chat-ink-muted">{progress || t("chat.preview.renderingMsg")}</p>
+              {progress || t("chat.preview.renderingMsg")}
             </div>
-          </div>
-        )}
-
-        {!pdfBlob && !resumeData && !standaloneArtifact && !loading && error && (
-          <div className="flex h-full min-h-[320px] items-center justify-center px-6">
-            <div className="max-w-sm text-center">
-              <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
-              <button
-                type="button"
-                onClick={onRerender}
-                className="mt-4 inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white/95 px-3 py-1.5 text-xs font-medium text-blue-600 shadow-sm transition-colors hover:bg-blue-50 dark:border-slate-700 dark:bg-slate-900/95 dark:text-blue-400 dark:hover:bg-slate-800"
-              >
-                <RefreshCw className="size-3.5" /> {t("chat.preview.retry")}
+          ) : !dynamicMode && error ? (
+            <div>
+              <p className="text-red-600 dark:text-red-400">{error}</p>
+              <button type="button" onClick={onRerender} className="mt-4 rounded-xl px-3 py-1.5 text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-slate-800">
+                {t("chat.preview.retry")}
               </button>
             </div>
-          </div>
-        )}
-
-        {pdfBlob && (
-          <div className="flex min-h-full justify-center px-4 py-6 pb-20">
-            <div className="h-fit overflow-hidden rounded-xl border border-slate-200 bg-white/95 shadow-sm dark:border-slate-700 dark:bg-slate-900/95">
-              <PDFViewerSelector pdfBlob={pdfBlob} scale={effectiveScale} />
-            </div>
-          </div>
-        )}
-      </div>
-
-      {diagnosisArtifact && (
-        <div
-          id={`${workspaceId}-panel-diagnosis`}
-          role="tabpanel"
-          aria-labelledby={`${workspaceId}-tab-diagnosis`}
-          tabIndex={0}
-          hidden={selectedTab !== "diagnosis"}
-          className="min-h-0 flex-1 overflow-auto p-4"
-        >
-          <DiagnosisToolCards items={[diagnosisArtifact]} onActionClick={onArtifactAction} />
+          ) : "暂无产物，请先在对话中选择或创建简历。"}
         </div>
       )}
 
-      {suggestionsArtifact && (
-        <div
-          id={`${workspaceId}-panel-suggestions`}
-          role="tabpanel"
-          aria-labelledby={`${workspaceId}-tab-suggestions`}
-          tabIndex={0}
-          hidden={selectedTab !== "suggestions"}
-          className="min-h-0 flex-1 overflow-auto p-4"
-        >
-          <ResumeSuggestionsStructuredCard
-            data={{
-              ...suggestionsArtifact,
-              type: "resume_suggestions",
-              payload: (suggestionsArtifact.payload ?? suggestionsArtifact) as Record<string, unknown>,
-            }}
-            onAction={onArtifactAction}
-          />
-        </div>
-      )}
-
-      {selectedTab === "resume" && pdfBlob && (
+      {isResume && selectedPdfBlob && (
         <div className="pointer-events-none absolute inset-x-0 bottom-5 z-20 flex justify-center">
           <div className="pointer-events-auto flex items-center gap-2 rounded-xl border border-slate-200 bg-white/95 px-3 py-1.5 shadow-sm dark:border-slate-700 dark:bg-slate-900/95">
             <button

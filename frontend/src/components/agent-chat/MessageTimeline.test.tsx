@@ -5,6 +5,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Message } from "@/types/chat";
+import type { PendingPatch } from "@/contexts/ResumeContext";
+import type { ResumeDiagnosisStructuredData } from "@/types/resumeDiagnosis";
 import MessageTimeline from "./MessageTimeline";
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean })
@@ -24,7 +26,22 @@ const BASE_PROPS = {
   onOpenResumeSelector: vi.fn(),
 };
 
-describe("MessageTimeline · 用户气泡长文折叠", () => {
+const dimension = { score: 70, description: "说明", action_label: "查看建议", action_message: "查看建议" };
+const diagnosis: ResumeDiagnosisStructuredData = {
+  type: "resume_diagnosis", status: "success", tool: "cv_analyzer_agent",
+  resume: { id: "resume-1", name: "测试简历", updated_at: "", language: "中文" },
+  summary: {
+    overall_score: 70, screening_score: 70, content_score: 70, quality_score: 70,
+    interview_score: 70, competitiveness_score: 70, matching_score: 70,
+  },
+  details: {
+    overall_evaluation: "测试诊断", strengths: [], issues: { must_fix: [], should_fix: [], optional: [] },
+    dimensions: { content: dimension, interview: dimension, matching: dimension },
+    analysis_steps: [], actions: [], top_actions: [], next_steps: [],
+  },
+};
+
+describe("MessageTimeline", () => {
   let container: HTMLDivElement;
   let root: Root;
 
@@ -61,7 +78,7 @@ describe("MessageTimeline · 用户气泡长文折叠", () => {
     expect(container.textContent).not.toContain(jdBody.slice(0, 40));
   });
 
-  it.each(["legacy", "snapshot"])("opens workspace suggestions from %s history", (source) => {
+  it.each(["legacy", "snapshot"])("forwards exact diagnosis and suggestion IDs from %s history", (source) => {
     const data = {
       type: "resume_suggestions",
       payload: { suggestions: [{
@@ -75,7 +92,11 @@ describe("MessageTimeline · 用户气泡长文折叠", () => {
       message.turnSnapshot = {
         version: 1, runId: "run1", messageId: "a1", role: "assistant", process: [],
         response: message.content, completedAt: "t1", suggestions: [],
-        artifacts: [{ artifactId: "suggestions1", kind: data.type, payload: data }],
+        artifacts: [
+          { artifactId: "diagnosis1", kind: diagnosis.type, payload: { ...diagnosis } },
+          { artifactId: "suggestions1", kind: data.type, payload: data },
+          { artifactId: "suggestions2", kind: data.type, payload: data },
+        ],
       };
     }
     const onOpenArtifact = vi.fn();
@@ -83,17 +104,69 @@ describe("MessageTimeline · 用户气泡长文折叠", () => {
       <MessageTimeline
         {...BASE_PROPS}
         messages={[message]}
-        structuredEvents={source === "legacy" ? [{ messageId: "a1", data }] : []}
+        diagnosisToolEvents={source === "legacy" ? [{ messageId: "a1", data: diagnosis }] : []}
+        structuredEvents={source === "legacy" ? [{ messageId: "a1", data }, { messageId: "a1", data }] : []}
         preferWorkspaceArtifacts
         onOpenArtifact={onOpenArtifact}
       />,
     ));
     expect(container.textContent).toContain("修改建议清单");
     expect(container.textContent).not.toContain("补充项目效果");
-    const open = [...container.querySelectorAll("button")].find((item) => item.textContent?.includes("查看产物"));
-    expect(open).toBeTruthy();
-    act(() => open!.click());
-    expect(onOpenArtifact).toHaveBeenCalledWith("suggestions");
+    const opens = [...container.querySelectorAll("button")].filter((item) => item.textContent?.includes("查看产物"));
+    expect(opens).toHaveLength(3);
+    act(() => opens.forEach((item) => item.click()));
+    expect(onOpenArtifact.mock.calls).toEqual(source === "snapshot" ? [
+      ["diagnosis", "diagnosis1"], ["suggestions", "suggestions1"], ["suggestions", "suggestions2"],
+    ] : [
+      ["diagnosis", "a1-resume_diagnosis-0"], ["suggestions", "a1-resume_suggestions-1"], ["suggestions", "a1-resume_suggestions-2"],
+    ]);
+  });
+
+  it.each(["legacy", "snapshot"])("routes compact patch/search entries from %s without duplicate UI", (source) => {
+    const patches: PendingPatch[] = [1, 2].map((index) => ({
+      patch_id: `p${index}`, message_id: `a${index}`, status: "applied", operation: "set",
+      paths: ["basic.title"], before: { "basic.title": "工程师" }, after: { "basic.title": "前端工程师" },
+      summary: `修改 ${index}`,
+    }));
+    const searches = patches.map((patch) => ({
+      messageId: patch.message_id,
+      data: { query: `搜索 ${patch.patch_id}`, results: [{ title: "招聘结果" }], total_results: 1 },
+    }));
+    const messages: Message[] = patches.map((patch, index) => ({
+      id: patch.message_id, role: "assistant", content: "产物已就绪", timestamp: "t1",
+      ...(source === "snapshot" ? { turnSnapshot: {
+        version: 1 as const, runId: `run-${index}`, messageId: patch.message_id, role: "assistant" as const,
+        process: [], response: "产物已就绪", completedAt: "t1", suggestions: [],
+        artifacts: [
+          { artifactId: `source-${patch.patch_id}`, kind: "resume_patch", payload: { ...patch } },
+          { artifactId: `source-search-${index}`, kind: "search_result", payload: searches[index].data },
+        ],
+      } } : {}),
+    }));
+    const onOpenArtifact = vi.fn();
+    const onOpenSearchPanel = vi.fn();
+    act(() => root.render(<MessageTimeline
+      {...BASE_PROPS} messages={messages} pendingPatches={patches} searchResults={searches}
+      resumeEditDiffs={patches.map((patch) => ({ messageId: patch.message_id, data: { before: "旧内容", after: "重复 diff" } }))}
+      structuredEvents={patches.map((patch) => ({ messageId: patch.message_id, data: { type: "resume_patch", ...patch } }))}
+      preferWorkspaceArtifacts onOpenArtifact={onOpenArtifact} onOpenSearchPanel={onOpenSearchPanel}
+    />));
+    expect(container.querySelectorAll('section[aria-label="简历修改对比"]')).toHaveLength(2);
+    expect(container.querySelectorAll('section[aria-label="搜索结果"]')).toHaveLength(2);
+    expect(container.textContent).not.toContain("招聘结果");
+    expect(container.textContent).not.toContain("重复 diff");
+    expect(container.textContent).not.toContain("点击查看完整结果列表");
+    const opens = [...container.querySelectorAll("button")].filter((item) => item.textContent?.includes("查看产物"));
+    expect(opens).toHaveLength(4);
+    act(() => opens.forEach((item) => item.click()));
+    expect(onOpenArtifact.mock.calls).toEqual(source === "snapshot" ? [
+      ["search", "source-search-0"], ["diff", "source-p1"],
+      ["search", "source-search-1"], ["diff", "source-p2"],
+    ] : [
+      ["search", "a1-search"], ["diff", "patch:p1"],
+      ["search", "a2-search"], ["diff", "patch:p2"],
+    ]);
+    expect(onOpenSearchPanel).not.toHaveBeenCalled();
   });
 
   it("keeps ordinary user messages verbatim", () => {
