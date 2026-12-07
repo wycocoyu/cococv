@@ -14,14 +14,14 @@ import { convertToBackendFormat } from '../utils/convertToBackend'
 import { useAuth } from '@/contexts/AuthContext'
 
 /** 服务端编译引擎缺失或 LaTeX 语法报错：普通渲染兜底只会再撞一次 HTTP 500 */
-const SERVER_COMPILER_ERROR = /xelatex|LaTeX编译错误|texlive|miktex|未找到/i
-const MISSING_COMPILER = /xelatex|texlive|miktex|未检测到 XeLaTeX/i
+const SERVER_COMPILER_ERROR = /xelatex|LaTeX编译错误|texlive|miktex|basictex|path_helper|未找到/i
+const MISSING_COMPILER = /xelatex|texlive|miktex|basictex|path_helper|未检测到 XeLaTeX/i
 
 function formatRenderError(message: string): string {
   if (!MISSING_COMPILER.test(message)) return `渲染失败：${message}`
   return getLocale() === 'en'
     ? 'PDF compiler unavailable on this server. Switch to HTML Live above for instant preview and export.'
-    : '当前环境未安装 PDF 编译引擎（XeLaTeX），可点击上方「HTML Live」切换实时预览与导出。'
+    : '当前环境未安装 PDF 编译引擎（XeLaTeX），可点击上方「HTML 实时」切换实时预览与导出。'
 }
 
 interface UsePDFOperationsProps {
