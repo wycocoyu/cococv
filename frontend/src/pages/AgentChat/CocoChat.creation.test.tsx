@@ -395,6 +395,58 @@ describe('CocoChat conversation creation', () => {
     expect(container.textContent).not.toContain('[系统内部提示')
   })
 
+  it('quotes report selections into the existing composer draft and focuses it without sending', async () => {
+    await render('/agent/new?mode=create')
+    await emitPreviewDraft()
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: false })))
+    vi.mocked(stream.sendMessage).mockClear()
+    const textarea = container.querySelector('textarea')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(textarea, '保留草稿')
+      textarea.dispatchEvent(new Event('input', { bubbles: true }))
+      textarea.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await act(async () => {
+      previewProps.onQuoteToChat!('第一行\n\n第二行')
+      await vi.advanceTimersByTimeAsync(20)
+    })
+    expect(textarea.value).toBe('保留草稿\n\n> 第一行\n> 第二行\n\n')
+    expect(document.activeElement).toBe(textarea)
+    expect(textarea.selectionStart).toBe(textarea.value.length)
+    expect(stream.sendMessage).not.toHaveBeenCalled()
+  })
+
+  it('groups live patch source IDs into one review and keeps older turns separate', async () => {
+    await render('/agent/new?mode=create')
+    await emitPreviewDraft()
+    const patches = [1, 2].map((index) => ({
+      patch_id: `turn-p${index}`, message_id: 'current', paths: ['basic.title'],
+      before: { _raw: '旧职位' }, after: { _raw: `新职位${index}` }, summary: `修改${index}`, status: 'applied',
+    }))
+    await act(async () => patches.forEach((patch) => cltpOptions.onSSEEvent!({
+      id: patch.patch_id, type: 'resume_patch', timestamp: '', data: patch,
+    })))
+    stream.currentRunState = {
+      ...stream.currentRunState,
+      artifacts: patches.map((patch) => ({ artifactId: `source-${patch.patch_id}`, kind: 'resume_patch', payload: patch })),
+    }
+    await render('/agent/new?mode=create')
+    const review = previewProps.artifacts!.filter((item) => item.kind === 'diff')
+    expect(review).toHaveLength(1)
+    expect(review[0].payload).toMatchObject(patches.map((patch) => ({ patch_id: patch.patch_id })))
+    await act(async () => timelineProps.onOpenArtifact?.('diff', 'source-turn-p2'))
+    expect(previewProps.activeArtifactId).toBe('source-turn-p1')
+    await act(async () => previewProps.onSelectArtifact!('resume-live'))
+    expect(previewProps.activeArtifactId).toBe('resume-live')
+    await act(async () => {
+      resumeContext.rebindCurrentPatches('historical-turn')
+      resumeContext.receiveAppliedPatch({ ...patches[0], patch_id: 'next-turn', message_id: 'current' })
+    })
+    expect(previewProps.artifacts!.filter((item) => item.kind === 'diff')).toHaveLength(2)
+    await act(async () => timelineProps.onOpenArtifact?.('diff', 'patch:next-turn'))
+    expect(previewProps.activeArtifactId).toBe('patch:next-turn')
+  })
+
   it('does not swallow show_resume during a creation request', async () => {
     await render('/agent/new?mode=create')
     stream.isProcessing = true

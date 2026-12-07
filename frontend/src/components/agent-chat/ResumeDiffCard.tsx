@@ -51,7 +51,9 @@ function ResolvedPatchCard({
   icon,
   label,
   onUndo,
+  defaultExpanded = false,
 }: {
+  defaultExpanded?: boolean
   patch: PendingPatch
   variant: keyof typeof resolvedVariantStyles
   icon: React.ReactNode
@@ -60,7 +62,7 @@ function ResolvedPatchCard({
 }) {
   const { t, locale } = useLocale()
   const undoLabel = t('chat.diff.undo')
-  const [detailsExpanded, setDetailsExpanded] = useState(false)
+  const [detailsExpanded, setDetailsExpanded] = useState(defaultExpanded)
   const [contentExpanded, setContentExpanded] = useState(false)
   const styles = resolvedVariantStyles[variant]
 
@@ -200,9 +202,10 @@ export function ApplyAllPatchesBar({ patches }: { patches: PendingPatch[] }) {
   )
 }
 
-export function ResumeDiffCard({ patch, defaultCollapsed = false, onUndo }: {
+export function ResumeDiffCard({ patch, defaultCollapsed = false, defaultExpanded = false, onUndo }: {
   patch: PendingPatch
   defaultCollapsed?: boolean
+  defaultExpanded?: boolean
   onUndo?: () => void
 }) {
   const { t, locale } = useLocale()
@@ -218,6 +221,7 @@ export function ResumeDiffCard({ patch, defaultCollapsed = false, onUndo }: {
     return (
       <ResolvedPatchCard
         patch={patch}
+        defaultExpanded={defaultExpanded}
         variant="success"
         icon={<Check className="h-4 w-4" />}
         label={t('chat.diff.applied')}
@@ -230,6 +234,7 @@ export function ResumeDiffCard({ patch, defaultCollapsed = false, onUndo }: {
     return (
       <ResolvedPatchCard
         patch={patch}
+        defaultExpanded={defaultExpanded}
         variant="muted"
         icon={<Undo2 className="h-4 w-4" />}
         label={undoneLabel === 'chat.diff.undone' ? (locale === 'en' ? 'Undone' : '已撤销') : undoneLabel}
@@ -240,6 +245,7 @@ export function ResumeDiffCard({ patch, defaultCollapsed = false, onUndo }: {
     return (
       <ResolvedPatchCard
         patch={patch}
+        defaultExpanded={defaultExpanded}
         variant="default"
         icon={<X className="h-4 w-4" />}
         label={t('chat.diff.rejected')}
@@ -250,6 +256,7 @@ export function ResumeDiffCard({ patch, defaultCollapsed = false, onUndo }: {
     return (
       <ResolvedPatchCard
         patch={patch}
+        defaultExpanded={defaultExpanded}
         variant="muted"
         icon={<SkipForward className="h-4 w-4" />}
         label={t('chat.diff.skipped')}

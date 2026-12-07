@@ -492,7 +492,7 @@ export function sanitizeAssistantMessageContent(
 /**
  * 将实习/经历条目格式化为 diff 卡片可读文案（非 JSON）。
  */
-export function formatExperienceEntryForDiff(entry: Record<string, unknown>): string {
+export function formatExperienceEntryForDiff(entry: Record<string, unknown>, maxLength = 900): string {
   const company = String(entry.company ?? entry.title ?? entry.organization ?? '').trim()
   const position = String(entry.position ?? entry.subtitle ?? entry.role ?? '').trim()
   const date = String(entry.date ?? entry.period ?? entry.duration ?? '').trim()
@@ -514,7 +514,7 @@ export function formatExperienceEntryForDiff(entry: Record<string, unknown>): st
   if (details) {
     let readable = looksLikeHtml(details)
       ? htmlToReadableText(details)
-      : formatResumeDiffPreview(details)
+      : formatResumeDiffPreview(details, maxLength)
     const liCount = looksLikeHtml(details) ? (details.match(/<li/gi) || []).length : 0
     if (liCount <= 1 && readable.includes('；')) {
       const parts = readable
@@ -553,17 +553,18 @@ function tryParseJsonObject(raw: string): Record<string, unknown> | null {
 export function formatPatchDiffSide(
   paths: string[] | undefined,
   payload: Record<string, unknown> | undefined,
+  maxLength = 900,
 ): string {
-  if (!payload || typeof payload !== 'object') return ''
+  if (!payload || typeof payload !== 'object' || Object.keys(payload).length === 0) return ''
 
   if ('_raw' in payload) {
     const raw = String((payload as { _raw?: unknown })._raw ?? '').trim()
     if (!raw) return ''
     const parsed = tryParseJsonObject(raw)
     if (parsed && (parsed.company || parsed.title || parsed.details || parsed.highlights)) {
-      return formatExperienceEntryForDiff(parsed)
+      return formatExperienceEntryForDiff(parsed, maxLength)
     }
-    return formatResumeDiffPreview(raw)
+    return formatResumeDiffPreview(raw, maxLength)
   }
 
   const path = paths?.[0] || ''
@@ -575,7 +576,7 @@ export function formatPatchDiffSide(
     }
     if (item && typeof item === 'object' && !Array.isArray(item)) {
       const normalized = normalizeExperiencePatchItem(item) as Record<string, unknown>
-      return formatExperienceEntryForDiff(normalized)
+      return formatExperienceEntryForDiff(normalized, maxLength)
     }
   }
 
@@ -583,7 +584,7 @@ export function formatPatchDiffSide(
   if (vals.length === 1 && vals[0] && typeof vals[0] === 'object' && !Array.isArray(vals[0])) {
     const only = vals[0] as Record<string, unknown>
     if (only.company || only.title || only.details || only.highlights) {
-      return formatExperienceEntryForDiff(only)
+      return formatExperienceEntryForDiff(only, maxLength)
     }
   }
 
@@ -592,7 +593,7 @@ export function formatPatchDiffSide(
   if (itemByPath && typeof itemByPath === 'object' && !Array.isArray(itemByPath)) {
     const desc = (itemByPath as Record<string, unknown>).description
     if (typeof desc === 'string' && desc.trim()) {
-      return formatResumeDiffPreview(desc)
+      return formatResumeDiffPreview(desc, maxLength)
     }
   }
 
@@ -600,9 +601,9 @@ export function formatPatchDiffSide(
   const readable = renderResumeValueForDiff(
     itemByPath !== undefined ? itemByPath : payload,
   )
-  if (readable.trim()) return formatResumeDiffPreview(readable)
+  if (readable.trim()) return formatResumeDiffPreview(readable, maxLength)
 
-  return formatResumeDiffPreview(JSON.stringify(payload, null, 2))
+  return formatResumeDiffPreview(JSON.stringify(payload, null, 2), maxLength)
 }
 
 /** 把简历 entry 对象渲染成"标题 · 副标题 · 日期 + 内容"的可读文本，忽略 id/visible 等技术字段。 */
@@ -706,7 +707,7 @@ function compactProgressiveLines(raw: string): string {
   return compacted.join('\n')
 }
 
-export function formatResumeDiffPreview(value?: string): string {
+export function formatResumeDiffPreview(value?: string, maxLength = 900): string {
   const raw = String(value || '').trim()
   if (!raw) return ''
   const normalized = looksLikeHtml(raw)
@@ -715,9 +716,8 @@ export function formatResumeDiffPreview(value?: string): string {
         .replace(/[ \t]{2,}/g, ' ')
         .trim()
   const compacted = compactProgressiveLines(normalized)
-  const MAX_LEN = 900
-  if (compacted.length <= MAX_LEN) return compacted
-  return `${compacted.slice(0, MAX_LEN)}\n...（内容较长，已截断展示）`
+  if (compacted.length <= maxLength) return compacted
+  return `${compacted.slice(0, maxLength)}\n...（内容较长，已截断展示）`
 }
 
 export type DiffDisplayMode = 'html' | 'text'

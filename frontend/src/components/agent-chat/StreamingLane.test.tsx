@@ -54,9 +54,12 @@ describe("StreamingLane artifact routing", () => {
       stripResumeEditMarkdown={(content) => content} onResponseTypewriterComplete={vi.fn()}
     />));
     act(() => vi.advanceTimersByTime(960));
-    const opens = [...container.querySelectorAll("button")].filter((item) => item.textContent?.includes("查看产物"));
-    expect(opens).toHaveLength(4);
+    const opens = [...container.querySelectorAll("button")].filter((item) => item.textContent?.includes("查看产物") || item.textContent === "审阅");
+    expect(opens).toHaveLength(3);
+    expect(container.querySelectorAll("[data-turn-resume-changes-card]")).toHaveLength(1);
+    expect(container.textContent).toContain("已编辑 2 个模块");
     act(() => opens.forEach((item) => item.click()));
+    act(() => container.querySelectorAll<HTMLButtonElement>('[data-turn-resume-changes-card] button span[title]')[1].closest("button")!.click());
     expect(onOpenArtifact.mock.calls).toEqual([
       ["search", "source-search-1"], ["search", "source-search-2"],
       ["diff", "source-patch-1"], ["diff", "source-patch-2"],

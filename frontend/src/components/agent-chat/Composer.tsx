@@ -16,6 +16,7 @@ interface ComposerProps {
   isResumePreviewActive: boolean;
   pendingAttachments: File[];
   fileInputRef: React.RefObject<HTMLInputElement | null>;
+  textareaRef?: React.RefObject<HTMLTextAreaElement>;
   onSubmit: (e: React.FormEvent) => void;
   onInputChange: (value: string) => void;
   onKeyDown: (event: React.KeyboardEvent<HTMLTextAreaElement>) => void;
@@ -39,6 +40,7 @@ export default function Composer({
   isResumePreviewActive,
   pendingAttachments,
   fileInputRef,
+  textareaRef,
   onSubmit,
   onInputChange,
   onKeyDown,
@@ -132,6 +134,7 @@ export default function Composer({
         )}
 
         <textarea
+          ref={textareaRef}
           value={input}
           onChange={(e) => onInputChange(e.target.value)}
           onKeyDown={onKeyDown}

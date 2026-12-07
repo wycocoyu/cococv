@@ -30,6 +30,8 @@ interface ResumeContextValue {
   applyPatches:   (patch_ids: string[]) => void
   undoPatch:      (patch_id: string) => void
   canUndoPatch:   (patch_id: string) => boolean
+  undoPatches:    (patch_ids: string[]) => void
+  canUndoPatches: (patch_ids: string[]) => boolean
   rejectPatch:    (patch_id: string) => void
   /** 把所有当前 pending 的 patch 标记为 superseded（新一轮消息开始时调用）。 */
   supersedePendingPatches: () => void
@@ -113,9 +115,13 @@ export function ResumeProvider({ children }: { children: React.ReactNode }) {
     return current
   }, [])
 
-  const canUndoPatch = useCallback((patch_id: string) => {
-    return getUndoResume([patch_id]) !== null
+  const canUndoPatches = useCallback((patch_ids: string[]) => {
+    return getUndoResume(patch_ids) !== null
   }, [getUndoResume])
+
+  const canUndoPatch = useCallback((patch_id: string) => {
+    return canUndoPatches([patch_id])
+  }, [canUndoPatches])
 
   const undoPatches = useCallback((patch_ids: string[]) => {
     const snapshot = getUndoResume(patch_ids)
@@ -182,7 +188,7 @@ export function ResumeProvider({ children }: { children: React.ReactNode }) {
   return (
     <ResumeContext.Provider value={{
       resume, pendingPatches, patchAppliedAt,
-      setResume, pushPatch, receiveAppliedPatch, applyPatch, applyPatches, undoPatch, canUndoPatch, rejectPatch,
+      setResume, pushPatch, receiveAppliedPatch, applyPatch, applyPatches, undoPatch, canUndoPatch, undoPatches, canUndoPatches, rejectPatch,
       supersedePendingPatches, clearAllPatches, restorePatches, rebindCurrentPatches,
     }}>
       {children}

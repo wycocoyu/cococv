@@ -112,7 +112,7 @@ describe("MessageTimeline", () => {
     ));
     expect(container.textContent).toContain("修改建议清单");
     expect(container.textContent).not.toContain("补充项目效果");
-    const opens = [...container.querySelectorAll("button")].filter((item) => item.textContent?.includes("查看产物"));
+    const opens = [...container.querySelectorAll<HTMLElement>("[data-report-artifact-card]")];
     expect(opens).toHaveLength(3);
     act(() => opens.forEach((item) => item.click()));
     expect(onOpenArtifact.mock.calls).toEqual(source === "snapshot" ? [
@@ -151,12 +151,12 @@ describe("MessageTimeline", () => {
       structuredEvents={patches.map((patch) => ({ messageId: patch.message_id, data: { type: "resume_patch", ...patch } }))}
       preferWorkspaceArtifacts onOpenArtifact={onOpenArtifact} onOpenSearchPanel={onOpenSearchPanel}
     />));
-    expect(container.querySelectorAll('section[aria-label="简历修改对比"]')).toHaveLength(2);
+    expect(container.querySelectorAll('[data-turn-resume-changes-card]')).toHaveLength(2);
     expect(container.querySelectorAll('section[aria-label="搜索结果"]')).toHaveLength(2);
     expect(container.textContent).not.toContain("招聘结果");
     expect(container.textContent).not.toContain("重复 diff");
     expect(container.textContent).not.toContain("点击查看完整结果列表");
-    const opens = [...container.querySelectorAll("button")].filter((item) => item.textContent?.includes("查看产物"));
+    const opens = [...container.querySelectorAll("button")].filter((item) => item.textContent?.includes("查看产物") || item.textContent === "审阅");
     expect(opens).toHaveLength(4);
     act(() => opens.forEach((item) => item.click()));
     expect(onOpenArtifact.mock.calls).toEqual(source === "snapshot" ? [
