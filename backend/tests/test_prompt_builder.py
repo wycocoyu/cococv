@@ -130,17 +130,59 @@ def test_required_resume_skill_missing_fails_fast(tmp_path: Path):
         agent._prompt_builder.read_skill(tmp_path / "missing" / "SKILL.md")
 
 
-def test_broad_optimize_does_not_resume_an_existing_write_progress():
-    session_id = "broad-diagnosis-does-not-resume-write-progress"
-    ResumeDataStore.clear_data(session_id)
-    agent = ResumeDomainRuntime(session_id=session_id)
-    ResumeDataStore.set_data(dict(RESUME), session_id=session_id)
-    ResumeDataStore.init_progress(session_id, RESUME)
+@pytest.mark.parametrize(
+    "query",
+    [
+        "帮我把简历处理成 pdf 文档",
+        "我上传了 Word(.docx) 和 Excel(.xlsx) 表格，帮我看看项目经历",
+        "制作一份求职 PPT 演示文稿",
+    ],
+)
+def test_office_keywords_never_inject_office_files_skills(query):
+    agent = ResumeDomainRuntime(session_id="no-office-skill-pollution")
 
+    guidance = agent._prompt_builder.build_skill_addendum(query)
     system_prompt, _ = asyncio.run(
-        agent._generate_dynamic_prompts("我要优化简历", Intent.UNKNOWN)
+        agent._generate_dynamic_prompts(query, Intent.UNKNOWN)
     )
 
-    assert "## 整份优化进度" not in system_prompt
-    assert "## Work Experience" in system_prompt
+    assert guidance == ""
+    for forbidden in ("[Skill: office-files]", "[Sub-Skill: pdf]", "[Sub-Skill: docx]", "pypdf", "pandoc"):
+        assert forbidden not in system_prompt
+
+
+def test_diagnosis_and_optimize_mask_pii_without_progress_slicing():
+    session_id = "pii-mask-no-slicing"
+    ResumeDataStore.clear_data(session_id)
+    agent = ResumeDomainRuntime(session_id=session_id)
+    ResumeDataStore.set_data(
+        {
+            "basic": {
+                "name": "张三",
+                "email": "secret@example.com",
+                "phone": "13912345678",
+                "location": "上海市徐汇区",
+            },
+            "experience": RESUME["experience"],
+            "projects": [{"name": "分布式网关", "description": "高可用转发"}],
+        },
+        session_id=session_id,
+    )
+
+    for query in ("我要优化简历", "帮我诊断一下简历", "按照诊断建议帮我修改简历"):
+        system_prompt, _ = asyncio.run(
+            agent._generate_dynamic_prompts(query, Intent.UNKNOWN)
+        )
+        assert "secret@example.com" not in system_prompt
+        assert "13912345678" not in system_prompt
+        assert "上海市徐汇区" not in system_prompt
+        assert "## 整份优化进度" not in system_prompt
+        assert "延后发送" not in system_prompt
+        assert "## Work Experience" in system_prompt
+        assert "## Projects" in system_prompt
+
+    readonly_prompt, _ = asyncio.run(
+        agent._generate_dynamic_prompts("查看我的简历内容", Intent.UNKNOWN)
+    )
+    assert "secret@example.com" in readonly_prompt
     ResumeDataStore.clear_data(session_id)

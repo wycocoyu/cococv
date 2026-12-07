@@ -84,5 +84,9 @@ def test_runtime_tool_boundary_returns_native_output(monkeypatch):
 
 def test_runtime_policy_boundary_is_public():
     runtime = ResumeAgentRuntime(session_id="policy-boundary")
-    asyncio.run(runtime.prepare_turn("帮我诊断一下简历"))
+    asyncio.run(runtime.prepare_turn("只诊断一下简历，不要修改"))
     assert runtime.tool_block_reason("cv_editor_agent")
+
+    free_runtime = ResumeAgentRuntime(session_id="policy-boundary-free")
+    asyncio.run(free_runtime.prepare_turn("帮我看看这份简历怎么优化"))
+    assert free_runtime.tool_block_reason("cv_editor_agent") is None

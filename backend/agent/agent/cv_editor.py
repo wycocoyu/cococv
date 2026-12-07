@@ -7,8 +7,11 @@ CVEditor Agent - 简历编辑 Agent
 from typing import Any, Dict, Optional
 
 from backend.agent.utils.json_path import parse_path, get_by_path, set_by_path, delete_by_path, exists_path
+from backend.agent.utils.resume_richtext import normalize_section_richtext
 
 PATH_ALIASES = {
+    "workexperience": "workExperience",
+    "work_experience": "workExperience",
     "opensource": "openSource",
     "open_source": "openSource",
     "skillcontent": "skillContent",
@@ -87,6 +90,7 @@ You can edit this resume using update, add, or delete operations.
             }
 
         path = normalize_path(path)
+        value = normalize_section_richtext(path, action, value)
 
         try:
             if action == "update":

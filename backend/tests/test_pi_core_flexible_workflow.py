@@ -91,13 +91,13 @@ def runtime(monkeypatch, request):
     return runtime
 
 
-@pytest.mark.parametrize("query,tool_class,artifact_type", [
-    ("帮我诊断简历", CVAnalyzerAgentTool, "resume_diagnosis"),
-    ("查看修改建议", CVSuggestionsAgentTool, "resume_suggestions"),
+@pytest.mark.parametrize("query,action,tool_class,artifact_type", [
+    ("只诊断简历，不要修改", None, CVAnalyzerAgentTool, "resume_diagnosis"),
+    ("查看修改建议", {"type": "view_suggestions"}, CVSuggestionsAgentTool, "resume_suggestions"),
 ])
 @pytest.mark.parametrize("attempt_blocked_tools", [False, True])
 def test_read_only_artifact_allows_model_summary_without_mutation(
-    runtime, monkeypatch, query, tool_class, artifact_type, attempt_blocked_tools,
+    runtime, monkeypatch, query, action, tool_class, artifact_type, attempt_blocked_tools,
 ):
     tool_name = tool_class().name
     original = deepcopy(ResumeDataStore.get_data(runtime.domain_agent.session_id))
@@ -139,7 +139,7 @@ def test_read_only_artifact_allows_model_summary_without_mutation(
 
     async def collect():
         stream = PiCoreAgentStream(runtime, session_id, AgentStateMachine(session_id))
-        return [event async for event in stream.execute(query)]
+        return [event async for event in stream.execute(query, action=action)]
 
     events = asyncio.run(collect())
     assert len(model_calls) == (3 if attempt_blocked_tools else 2)
@@ -294,11 +294,9 @@ def test_suggestions_without_loaded_resume_do_not_assess(runtime, monkeypatch):
     suggest.assert_not_awaited()
 
 
-@pytest.mark.parametrize("action", [None, {"type": "view_suggestions"}])
-def test_view_suggestions_policy_without_prior_diagnosis(runtime, action):
-    query = "查看这次诊断的修改建议" if action is None else "执行选定操作"
-    runtime.memory.add_message(Message.user_message(query))
-    asyncio.run(runtime.prepare_turn(query, action=action))
+def test_view_suggestions_policy_for_structured_action_vs_free_text(runtime):
+    runtime.memory.add_message(Message.user_message("执行选定操作"))
+    asyncio.run(runtime.prepare_turn("执行选定操作", action={"type": "view_suggestions"}))
     policy = runtime.get_turn_policy()
     assert policy.view_suggestions
     assert not policy.diagnosis_only
@@ -307,28 +305,106 @@ def test_view_suggestions_policy_without_prior_diagnosis(runtime, action):
     for name in ("cv_editor_agent", "cv_analyzer_agent", "ask_user_question"):
         assert runtime.tool_block_reason(name)
 
+    # Free-text natural language (action=None) is not locked into single-step block
+    runtime.memory.add_message(Message.user_message("查看这次诊断的修改建议"))
+    asyncio.run(runtime.prepare_turn("查看这次诊断的修改建议", action=None))
+    free_policy = runtime.get_turn_policy()
+    assert not free_policy.view_suggestions
+    assert not free_policy.diagnosis_only
+    assert not free_policy.read_only
+    for name in ("cv_suggestions_agent", "cv_editor_agent", "cv_analyzer_agent", "ask_user_question"):
+        assert runtime.tool_block_reason(name) is None
 
-@pytest.mark.parametrize("query,diagnosis_only", [
-    ("直接帮我修改简历里的明显问题", False),
-    ("诊断并直接改写工作经历", False),
-    ("诊断并直接修改简历", False),
-    ("直接帮我改简历", False),
-    ("直接优化并改写简历", False),
-    ("帮我改写工作经历", False),
-    ("帮我全面诊断一下简历", True),
-    ("帮我诊断", True),
-    ("打个分", True),
-    ("评估一下", True),
-    ("帮我优化简历", True),
-    ("帮我诊断简历，不要直接帮我修改", True),
-    ("按照诊断建议帮我修改简历", True),
+
+@pytest.mark.parametrize("query,expected_read_only,expected_diagnosis_only", [
+    ("直接帮我修改简历里的明显问题", False, False),
+    ("诊断并直接改写工作经历", False, False),
+    ("先诊断再把语病改了", False, False),
+    ("帮我看看这份简历怎么优化", False, False),
+    ("帮我看看项目经历顺便改一下", False, False),
+    ("别改基本信息，帮我看看项目经历顺便改一下", False, False),
+    ("帮我优化简历", False, False),
+    ("帮我诊断一下简历", False, False),
+    ("帮我诊断简历，不要直接帮我修改", False, True),
+    ("只诊断一下简历", False, True),
+    ("仅做简历评估", False, True),
+    ("看看我的简历第一段经历", True, False),
+    ("只看项目经历", True, False),
+    ("别改简历，先展示一下", True, False),
+    ("先不要修改简历", True, False),
 ])
-def test_explicit_edit_authorization_preserves_diagnosis_safety(runtime, query, diagnosis_only):
+def test_free_text_only_blocks_explicit_read_or_negated_edit(
+    runtime, query, expected_read_only, expected_diagnosis_only
+):
     runtime.memory.add_message(Message.user_message(query))
     asyncio.run(runtime.prepare_turn(query))
-    assert runtime.get_turn_policy().diagnosis_only is diagnosis_only
-    assert bool(runtime.tool_block_reason("cv_editor_agent")) is diagnosis_only
-    if diagnosis_only:
+    policy = runtime.get_turn_policy()
+    assert policy.read_only is expected_read_only
+    assert policy.diagnosis_only is expected_diagnosis_only
+    should_block_editor = expected_read_only or expected_diagnosis_only
+    assert bool(runtime.tool_block_reason("cv_editor_agent")) is should_block_editor
+    if expected_diagnosis_only:
         for name in ("cv_suggestions_agent", "ask_user_question", "ask_human"):
             assert runtime.tool_block_reason(name)
         assert runtime.tool_block_reason("cv_analyzer_agent") is None
+    elif not expected_read_only:
+        for name in ("cv_analyzer_agent", "cv_suggestions_agent", "ask_user_question", "cv_editor_agent"):
+            assert runtime.tool_block_reason(name) is None
+
+
+def test_compound_diagnose_then_edit_executes_both_tools_in_one_turn(runtime, monkeypatch):
+    session_id = runtime.domain_agent.session_id
+    executed = []
+
+    async def fake_analyze(_self, **_kwargs):
+        executed.append("cv_analyzer_agent")
+        return ToolResult(output="发现项目描述有语病", structured_data={"type": "resume_diagnosis", "details": {}})
+
+    monkeypatch.setattr(CVAnalyzerAgentTool, "execute", fake_analyze)
+    calls_seen = 0
+
+    async def model(_self, _messages, **_kwargs):
+        nonlocal calls_seen
+        calls_seen += 1
+        if calls_seen == 1:
+            yield AssistantChunk(
+                kind="done",
+                turn=ModelTurn(
+                    tool_calls=(ToolCall(id="c1", name="cv_analyzer_agent", arguments={"question": "先诊断"}),),
+                    stop_reason="tool_calls",
+                ),
+            )
+        elif calls_seen == 2:
+            yield AssistantChunk(
+                kind="done",
+                turn=ModelTurn(
+                    tool_calls=(
+                        ToolCall(
+                            id="c2",
+                            name="cv_editor_agent",
+                            arguments={
+                                "path": "workExperience[0].details",
+                                "action": "update",
+                                "value": "- 修复语病并统一表述",
+                            },
+                        ),
+                    ),
+                    stop_reason="tool_calls",
+                ),
+            )
+        else:
+            yield AssistantChunk(kind="text_delta", content="已完成诊断并修复语病。")
+            yield AssistantChunk(kind="done", turn=ModelTurn(content="已完成诊断并修复语病。", stop_reason="stop"))
+
+    monkeypatch.setattr(type(runtime), "stream_model_response", model)
+
+    async def collect():
+        stream = PiCoreAgentStream(runtime, session_id, AgentStateMachine(session_id))
+        return [event async for event in stream.execute("先诊断再把语病改了")]
+
+    events = asyncio.run(collect())
+    assert executed == ["cv_analyzer_agent"]
+    assert not [e for e in events if e.event_type.value == "tool_error"]
+    updated = ResumeDataStore.get_data(session_id)["workExperience"][0]["details"]
+    assert '<ul class="custom-list">' in updated
+    assert "修复语病并统一表述" in updated

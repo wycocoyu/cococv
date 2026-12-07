@@ -162,6 +162,48 @@ def normalize_opensource_add_entry(value: Any, *, index_hint: int = 0) -> Dict[s
     }
 
 
+def normalize_project_add_entry(value: Any, *, index_hint: int = 0) -> Dict[str, Any]:
+    """规范化为前端 ResumeData.projects 条目：id, name, role, date, description(HTML), link, visible。"""
+    entry = coerce_tool_value(value)
+    if isinstance(entry, str):
+        entry = {"description": entry}
+    if not isinstance(entry, dict):
+        raise ValueError("add 操作的 value 必须是 JSON 对象")
+
+    name = str(entry.get("name") or entry.get("title") or "").strip()
+    role = str(
+        entry.get("role") or entry.get("subtitle") or entry.get("position") or ""
+    ).strip()
+    date = str(
+        entry.get("date") or entry.get("period") or entry.get("duration") or ""
+    ).strip()
+    link = str(entry.get("link") or entry.get("url") or "").strip()
+
+    desc_raw = entry.get("description") or entry.get("details") or ""
+    if isinstance(desc_raw, list):
+        desc_raw = "\n".join(str(x) for x in desc_raw)
+    description = str(desc_raw).strip()
+    if description and not (
+        _looks_like_html(description) and "custom-list" in description
+    ):
+        description = normalize_editor_value(
+            description, f"projects[{index_hint}].description"
+        )
+
+    entry_id = str(entry.get("id") or "").strip() or f"proj_{uuid.uuid4().hex[:8]}"
+    normalized: Dict[str, Any] = {
+        "id": entry_id,
+        "name": name,
+        "role": role,
+        "date": date,
+        "description": description,
+        "visible": entry.get("visible", True),
+    }
+    if link:
+        normalized["link"] = link
+    return normalized
+
+
 def normalize_education_add_entry(value: Any, *, index_hint: int = 0) -> Dict[str, Any]:
     """规范化为前端 ResumeData.education 条目：id, school, major, degree,
     startDate, endDate, gpa, description(HTML), visible。

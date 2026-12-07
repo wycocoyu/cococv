@@ -323,10 +323,14 @@ def test_broad_alias_reaches_diagnosis_tool_result_event(monkeypatch):
     ResumeDataStore.clear_data(session_id)
 
 
-def test_explicit_diagnosis_is_also_a_diagnosis_only_turn():
-    agent = ResumeDomainRuntime(session_id="request-route-explicit-diagnosis")
+def test_explicit_only_diagnosis_locks_turn_while_plain_diagnosis_stays_free():
+    locked = ResumeDomainRuntime(session_id="request-route-explicit-diagnosis")
+    locked.memory.add_message(Message.user_message("只诊断一下简历"))
+    locked._sync_turn_read_only_flag("只诊断一下简历")
+    assert locked._turn.diagnosis_only is True
 
-    agent.memory.add_message(Message.user_message("帮我诊断一下简历"))
-    agent._sync_turn_read_only_flag("帮我诊断一下简历")
-
-    assert agent._turn.diagnosis_only is True
+    free = ResumeDomainRuntime(session_id="request-route-free-diagnosis")
+    free.memory.add_message(Message.user_message("帮我诊断一下简历"))
+    free._sync_turn_read_only_flag("帮我诊断一下简历")
+    assert free._turn.diagnosis_only is False
+    assert free._turn.read_only is False

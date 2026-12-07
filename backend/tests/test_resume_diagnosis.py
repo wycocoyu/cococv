@@ -142,7 +142,7 @@ def test_asking_tool_is_disabled_by_default_and_can_be_reenabled(monkeypatch):
 
 
 def test_diagnosis_apply_turn_is_single_shot():
-    """apply v2：诊断后显式 apply 走单轮出齐，不再初始化逐模块优化任务。"""
+    """结构化 apply_all 动作：诊断后走单轮出齐，不初始化逐模块进度机。"""
     assert is_full_optimize_query("针对诊断结果逐项修改")
     assert is_diagnosis_apply_query("针对诊断结果逐项修改")
     session_id = "diagnosis-primary-action"
@@ -153,20 +153,16 @@ def test_diagnosis_apply_turn_is_single_shot():
         "resume_diagnosis_completed_for", RICH_RESUME["resume_id"]
     )
 
-    agent._maybe_init_optimize_progress("针对诊断结果逐项修改")
-
-    # 不启动逐模块任务（无 pending 清单、无 auto_continue 续跑）
-    assert ResumeDataStore.get_progress(session_id) is None
-
     agent.memory.add_message(Message.user_message("针对诊断结果逐项修改"))
-    agent._sync_turn_read_only_flag("针对诊断结果逐项修改")
+    agent._sync_turn_read_only_flag("针对诊断结果逐项修改", action={"type": "apply_all"})
+    assert ResumeDataStore.get_progress(session_id) is None
     assert agent._turn.diagnosis_apply is True
     assert agent._turn.diagnosis_only is False
     ResumeDataStore.clear_data(session_id)
 
 
 def test_diagnosis_apply_turn_blocks_ask_tools():
-    """apply 轮拦截 ask_human/ask_user_question：缺信息跳过，不向用户提问。"""
+    """结构化 apply_all 轮拦截 ask_human/ask_user_question：缺信息跳过，不向用户提问。"""
     session_id = "diagnosis-apply-blocks-ask"
     ResumeDataStore.clear_data(session_id)
     agent = ResumeDomainRuntime(session_id=session_id)
@@ -175,7 +171,7 @@ def test_diagnosis_apply_turn_blocks_ask_tools():
         "resume_diagnosis_completed_for", RICH_RESUME["resume_id"]
     )
     agent.memory.add_message(Message.user_message("按照诊断建议帮我修改简历"))
-    agent._sync_turn_read_only_flag("按照诊断建议帮我修改简历")
+    agent._sync_turn_read_only_flag("按照诊断建议帮我修改简历", action={"type": "apply_all"})
     assert agent._turn.diagnosis_apply is True
 
     command = ToolCall(
@@ -188,23 +184,22 @@ def test_diagnosis_apply_turn_blocks_ask_tools():
     ResumeDataStore.clear_data(session_id)
 
 
-def test_diagnosis_apply_phrase_without_diagnosis_stays_read_only():
-    """未诊断就说 apply 话术：闸门不放行，既不初始化任务也不解除只读。"""
+def test_diagnosis_apply_action_without_diagnosis_stays_read_only():
+    """未诊断时触发结构化 apply_all 按钮：闸门不放行，保持只读保护。"""
     session_id = "diagnosis-apply-without-diagnosis"
     ResumeDataStore.clear_data(session_id)
     agent = ResumeDomainRuntime(session_id=session_id)
     ResumeDataStore.set_data(dict(RICH_RESUME), session_id=session_id)
 
-    agent._maybe_init_optimize_progress("按照诊断建议帮我修改简历")
+    agent.memory.add_message(Message.user_message("按照诊断建议帮我修改简历"))
+    agent._sync_turn_read_only_flag("按照诊断建议帮我修改简历", action={"type": "apply_all"})
     assert ResumeDataStore.get_progress(session_id) is None
-
-    agent._sync_turn_read_only_flag("按照诊断建议帮我修改简历")
     assert agent._turn.diagnosis_only is True
     ResumeDataStore.clear_data(session_id)
 
 
 def test_diagnosis_apply_turn_unlocks_editor_after_diagnosis():
-    """诊断已完成 + 显式 apply → diagnosis_only 解除，编辑工具放行。"""
+    """诊断已完成 + 结构化 apply_all → diagnosis_only 解除，编辑工具放行。"""
     session_id = "diagnosis-apply-unlocks-editor"
     ResumeDataStore.clear_data(session_id)
     agent = ResumeDomainRuntime(session_id=session_id)
@@ -214,8 +209,9 @@ def test_diagnosis_apply_turn_unlocks_editor_after_diagnosis():
     )
 
     agent.memory.add_message(Message.user_message("按照诊断建议帮我修改简历"))
-    agent._sync_turn_read_only_flag("按照诊断建议帮我修改简历")
+    agent._sync_turn_read_only_flag("按照诊断建议帮我修改简历", action={"type": "apply_all"})
 
+    assert agent._turn.diagnosis_apply is True
     assert agent._turn.diagnosis_only is False
     ResumeDataStore.clear_data(session_id)
 
@@ -243,25 +239,10 @@ def test_diagnosis_apply_query_matches_real_chip_phrasings():
         assert not is_diagnosis_apply_query(phrase), phrase
 
 
-def test_repeating_broad_optimize_after_diagnosis_stays_read_only():
-    session_id = "diagnosis-repeat-broad-read-only"
-    ResumeDataStore.clear_data(session_id)
-    agent = ResumeDomainRuntime(session_id=session_id)
-    ResumeDataStore.set_data(dict(RICH_RESUME), session_id=session_id)
-    agent._shared_state.set(
-        "resume_diagnosis_completed_for", RICH_RESUME["resume_id"]
-    )
-
-    agent._maybe_init_optimize_progress("我要优化简历")
-
-    assert ResumeDataStore.get_progress(session_id) is None
-    ResumeDataStore.clear_data(session_id)
-
-
-def test_broad_optimize_turn_blocks_editor_even_if_model_selects_it():
+def test_explicit_diagnosis_only_blocks_editor_while_free_optimize_stays_unlocked():
     agent = ResumeDomainRuntime(session_id="diagnosis-only-editor-guard")
-    agent.memory.add_message(Message.user_message("我要优化简历"))
-    agent._sync_turn_read_only_flag("我要优化简历")
+    agent.memory.add_message(Message.user_message("只诊断简历，不要修改"))
+    agent._sync_turn_read_only_flag("只诊断简历，不要修改")
     command = ToolCall(
         id="call-editor-must-be-blocked",
         function={
@@ -271,8 +252,13 @@ def test_broad_optimize_turn_blocks_editor_even_if_model_selects_it():
     )
 
     result = asyncio.run(agent.execute_tool(command))
-
     assert "本轮只做简历诊断" in result
+
+    free_agent = ResumeDomainRuntime(session_id="free-optimize-unlocked")
+    free_agent.memory.add_message(Message.user_message("我要优化简历"))
+    free_agent._sync_turn_read_only_flag("我要优化简历")
+    assert free_agent._turn.diagnosis_only is False
+    assert free_agent._turn.read_only is False
 
 
 def test_analyzer_tool_returns_structured_card_and_marks_completion(monkeypatch):
@@ -433,8 +419,8 @@ def test_view_suggestions_query_matches_view_not_apply():
         assert is_diagnosis_apply_query(text), text
 
 
-def test_view_suggestions_turn_blocks_editor_and_reanalysis():
-    """查看建议轮：只读展示建议，拦编辑与重新诊断（引导 cv_suggestions_agent）。"""
+def test_view_suggestions_action_blocks_editor_and_reanalysis():
+    """结构化 view_suggestions 按钮轮：只展示建议，拦编辑与重新诊断。"""
     session_id = "view-suggestions-guard"
     ResumeDataStore.clear_data(session_id)
     agent = ResumeDomainRuntime(session_id=session_id)
@@ -443,7 +429,9 @@ def test_view_suggestions_turn_blocks_editor_and_reanalysis():
         "resume_diagnosis_completed_for", RICH_RESUME["resume_id"]
     )
     agent.memory.add_message(Message.user_message("查看这次诊断的修改建议"))
-    agent._sync_turn_read_only_flag("查看这次诊断的修改建议")
+    agent._sync_turn_read_only_flag(
+        "查看这次诊断的修改建议", action={"type": "view_suggestions"}
+    )
 
     assert agent._turn.view_suggestions is True
     assert agent._turn.diagnosis_only is False
@@ -459,14 +447,16 @@ def test_view_suggestions_turn_blocks_editor_and_reanalysis():
     ResumeDataStore.clear_data(session_id)
 
 
-def test_view_suggestions_without_diagnosis_allows_suggestions():
-    """未诊断也可查看建议，工具内部按需补评估。"""
+def test_view_suggestions_action_without_diagnosis_allows_suggestions():
+    """未诊断点击查看建议按钮，工具内部按需补评估。"""
     session_id = "view-suggestions-no-diagnosis"
     ResumeDataStore.clear_data(session_id)
     agent = ResumeDomainRuntime(session_id=session_id)
     ResumeDataStore.set_data(dict(RICH_RESUME), session_id=session_id)
     agent.memory.add_message(Message.user_message("查看修改建议"))
-    agent._sync_turn_read_only_flag("查看修改建议")
+    agent._sync_turn_read_only_flag(
+        "查看修改建议", action={"type": "view_suggestions"}
+    )
 
     assert agent._turn.view_suggestions is True
     ResumeDataStore.clear_data(session_id)
