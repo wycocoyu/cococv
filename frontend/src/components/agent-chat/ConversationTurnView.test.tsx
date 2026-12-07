@@ -75,6 +75,29 @@ describe("ConversationTurnView", () => {
     );
   });
 
+  it("omits blank thoughts from a historical snapshot without hiding the response", () => {
+    const snapshot: ConversationTurnSnapshot = {
+      version: 1, runId: "run-blank", messageId: "message-blank", role: "assistant",
+      process: [
+        { id: "empty", kind: "thought", stepId: 1, content: "", complete: true },
+        { id: "whitespace", kind: "thought", stepId: 2, content: " \n\t ", complete: true },
+      ],
+      response: "诊断已完成。", artifacts: [], suggestions: [], completedAt: "2026-12-06T12:00:00.000Z",
+    };
+    act(() => root.render(
+      <ConversationTurnView
+        model={createHistoryConversationPresentation(snapshot)}
+        mode="history"
+        onAction={vi.fn()}
+        onPresentationSignal={vi.fn()}
+      />,
+    ));
+
+    expect(container.textContent).toContain("诊断已完成。");
+    expect(container.textContent).not.toContain("思考过程");
+    expect(container.querySelector("button[aria-controls]")).toBeNull();
+  });
+
   it("shows a failed run immediately instead of leaving the opening loader visible", () => {
     act(() => {
       root.render(

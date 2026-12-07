@@ -187,7 +187,7 @@ describe("agent thought temporal presentation", () => {
     expect(container.textContent).toContain("执行中");
   });
 
-  it("updates the running diagnosis card as each evidence stage arrives", () => {
+  it("shows only a compact status and summary even with legacy stage progress", () => {
     const diagnosisTool: AgentProcessNode = {
       id: "tool:call-diagnosis",
       kind: "tool",
@@ -215,10 +215,61 @@ describe("agent thought temporal presentation", () => {
       <AgentProcessTimeline nodes={[diagnosisTool]} isProcessing />,
     );
 
-    expect(container.textContent).toContain("诊断中 3/5");
-    expect(container.textContent).toContain("当前：面试风险");
-    expect(container.textContent).toContain("腾讯段有量化证据");
-    expect(container.querySelector('[role="progressbar"]')).not.toBeNull();
+    const tool = container.querySelector('[data-tool-call-id="call-diagnosis"]');
+    expect(tool?.textContent).toContain("简历诊断");
+    expect(tool?.textContent).toContain("执行中");
+    expect(tool?.textContent).toContain("腾讯段有量化证据");
+    expect(tool?.querySelector("p")?.classList.contains("truncate")).toBe(true);
+    expect(tool?.querySelector(".lucide-loader-circle.animate-spin")).not.toBeNull();
+    expect(container.querySelector('[role="progressbar"]')).toBeNull();
+    expect(container.textContent).not.toMatch(/诊断中|3\/5|当前：|正在逐项核对|Checking item by item/);
+    for (const stage of diagnosisTool.progress!.stages!) {
+      expect(container.textContent).not.toContain(stage);
+    }
+  });
+
+  it("updates numberless progress in place and falls back to a label", () => {
+    const tool: AgentProcessNode = {
+      id: "tool:call-diagnosis", kind: "tool", stepId: 1,
+      toolCallId: "call-diagnosis", toolName: "cv_analyzer_agent",
+      label: "简历诊断", status: "running",
+      progress: { label: "正在分析简历", summary: "正在结合简历正文做深度诊断…", stages: [] },
+    };
+    render(<AgentProcessTimeline nodes={[tool]} isProcessing />);
+    const row = container.querySelector('[data-tool-call-id="call-diagnosis"]');
+    expect(row?.textContent).toContain("正在结合简历正文做深度诊断…");
+    expect(row?.textContent).not.toMatch(/undefined|NaN|\d\/\d/);
+    expect(container.querySelector('[role="progressbar"]')).toBeNull();
+
+    render(<AgentProcessTimeline nodes={[{
+      ...tool, progress: { label: "正在分析简历", summary: "正在核对成果证据。" },
+    }]} isProcessing />);
+    expect(container.querySelector('[data-tool-call-id="call-diagnosis"]')).toBe(row);
+    expect(row?.textContent).toContain("正在核对成果证据。");
+    expect(row?.textContent).not.toContain("正在结合简历正文做深度诊断…");
+
+    render(<AgentProcessTimeline nodes={[{
+      ...tool, progress: { label: "正在分析简历" },
+    }]} isProcessing />);
+    expect(row?.textContent).toContain("正在分析简历");
+  });
+
+  it.each([
+    ["success", "执行成功", ".lucide-circle-check.text-emerald-600"],
+    ["error", "执行失败", ".lucide-circle-x.text-rose-500"],
+  ] as const)("shows the %s result without stale progress", (status, text, icon) => {
+    render(<AgentProcessTimeline nodes={[{
+      id: "tool:call-result", kind: "tool", stepId: 1,
+      toolCallId: "call-result", toolName: "cv_analyzer_agent", label: "简历诊断",
+      status, summary: "工具返回的结果。",
+      progress: { summary: "过时的运行摘要" },
+    }]} />);
+
+    expect(container.textContent).toContain(text);
+    expect(container.textContent).toContain("工具返回的结果。");
+    expect(container.textContent).not.toContain("过时的运行摘要");
+    expect(container.querySelector(icon)).not.toBeNull();
+    expect(container.querySelector(".animate-spin")).toBeNull();
   });
 
   it("keeps the diagnosis card mounted while newer progress thoughts arrive", () => {
@@ -272,6 +323,39 @@ describe("agent thought temporal presentation", () => {
     expect(
       container.querySelector('[data-tool-call-id="call-diagnosis"]'),
     ).toBe(initialCard);
-    expect(container.textContent).toContain("诊断中 2/5");
+    expect(initialCard?.textContent).toContain("第 2 阶段诊断结论。");
+    expect(initialCard?.textContent).not.toContain("第 1 阶段诊断结论。");
+    expect(container.textContent).not.toContain("诊断中 2/5");
+  });
+
+  it.each(["", " \n\t "])("renders nothing for a blank thought (%j)", (content) => {
+    render(
+      <AgentProcessTimeline
+        nodes={[{ id: "blank", kind: "thought", stepId: 1, content }]}
+        isProcessing
+      />,
+    );
+
+    expect(container.innerHTML).toBe("");
+  });
+
+  it("keeps a genuine thought active when followed by a blank thought", () => {
+    mockReducedMotion(true);
+    const onLatestThoughtPresented = vi.fn();
+    render(
+      <AgentProcessTimeline
+        nodes={[
+          { id: "real", kind: "thought", stepId: 1, content: "先核对简历中的成果证据。" },
+          { id: "blank", kind: "thought", stepId: 2, content: " \n " },
+        ]}
+        isProcessing
+        onLatestThoughtPresented={onLatestThoughtPresented}
+      />,
+    );
+
+    expect(container.querySelectorAll("button[aria-controls]")).toHaveLength(1);
+    expect(container.textContent).toContain("思考过程");
+    expect(thoughtBody(container).textContent).toBe("先核对简历中的成果证据。");
+    expect(onLatestThoughtPresented).toHaveBeenCalledOnce();
   });
 });

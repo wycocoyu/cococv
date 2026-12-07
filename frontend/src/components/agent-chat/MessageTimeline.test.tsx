@@ -169,6 +169,37 @@ describe("MessageTimeline", () => {
     expect(onOpenSearchPanel).not.toHaveBeenCalled();
   });
 
+  it.each(["", " \n\t "])("omits blank historical thoughts (%j)", (thought) => {
+    act(() => root.render(
+      <MessageTimeline
+        {...BASE_PROPS}
+        messages={[{ id: "history", role: "assistant", content: "诊断已完成。", thought }]}
+      />,
+    ));
+
+    expect(container.textContent).toContain("诊断已完成。");
+    expect(container.textContent).not.toContain("思考过程");
+    expect(container.querySelector("button[aria-controls]")).toBeNull();
+  });
+
+  it("keeps genuine historical thoughts expandable", () => {
+    act(() => root.render(
+      <MessageTimeline
+        {...BASE_PROPS}
+        messages={[{
+          id: "history", role: "assistant", content: "诊断已完成。",
+          thought: "先核对简历中的成果证据。",
+        }]}
+      />,
+    ));
+
+    const toggle = container.querySelector<HTMLButtonElement>("button[aria-controls]");
+    expect(toggle?.textContent).toContain("思考过程");
+    expect(toggle?.getAttribute("aria-expanded")).toBe("false");
+    act(() => toggle!.click());
+    expect(container.textContent).toContain("先核对简历中的成果证据。");
+  });
+
   it("keeps ordinary user messages verbatim", () => {
     const messages: Message[] = [
       { id: "u-1", role: "user", content: "帮我优化实习经历", timestamp: "t1" },

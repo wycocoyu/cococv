@@ -388,7 +388,7 @@ export default function MessageTimeline({
                 isProcessing={false}
                 className="mb-3"
               />
-            ) : cleanedThought && (
+            ) : cleanedThought.trim().length > 0 && (
               <ThoughtProcess
                 content={cleanedThought}
                 isStreaming={false}

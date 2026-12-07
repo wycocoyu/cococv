@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { createAgentEventAdapter } from "./AgentEventAdapter";
 import {
   createConversationRunState,
   reduceConversationRun,
@@ -119,6 +120,76 @@ describe("LegacyPresentationAdapter", () => {
       label: "成果证据",
       summary: "正在核对量化结果。",
       stages: ["结构完整度", "成果证据", "面试风险", "岗位匹配", "汇总建议"],
+    });
+  });
+
+  it.each([
+    {
+      name: "null",
+      counters: { current: null, total: null },
+      completion: "tool_result",
+      status: "success",
+    },
+    { name: "absent", counters: {}, completion: "tool_error", status: "error" },
+  ])("projects and updates numberless progress with $name counters only while running", ({ counters, completion, status }) => {
+    const adapter = createAgentEventAdapter();
+    let state = createConversationRunState("run-legacy-view");
+    let seq = 0;
+    function dispatch(type: string, data: Record<string, unknown>) {
+      seq += 1;
+      state = adapter.normalize({
+        id: `evt-${seq}`,
+        runId: state.runId,
+        seq,
+        type,
+        data,
+        timestamp: "2026-07-14T12:00:03.000Z",
+      }).reduce(reduceConversationRun, state);
+      return projectLegacyStreamState(state).processNodes;
+    }
+
+    const toolData = {
+      tool: "cv_analyzer_agent",
+      tool_call_id: "call-diagnosis",
+      step_id: 2,
+    };
+    dispatch("tool_call", { ...toolData, args: {} });
+
+    for (const text of [
+      { label: "成果证据" },
+      { summary: "正在核对量化结果。" },
+      { summary: "正在核对项目经历。" },
+    ]) {
+      const nodes = dispatch("tool_progress", {
+        tool_call_id: toolData.tool_call_id,
+        stage_id: "evidence-scan",
+        ...counters,
+        ...text,
+      });
+      expect(nodes).toHaveLength(1);
+      const tool = nodes[0];
+      expect(tool).toMatchObject({
+        id: "tool:call-diagnosis",
+        kind: "tool",
+        toolCallId: toolData.tool_call_id,
+        status: "running",
+      });
+      expect(tool.kind === "tool" ? tool.progress : undefined).toStrictEqual({
+        current: undefined,
+        total: undefined,
+        label: undefined,
+        summary: undefined,
+        stages: undefined,
+        ...text,
+      });
+    }
+
+    const completed = dispatch(completion, { ...toolData, result: "done" });
+    expect(completed).toHaveLength(1);
+    expect(completed[0]).toMatchObject({
+      id: "tool:call-diagnosis",
+      status,
+      progress: undefined,
     });
   });
 

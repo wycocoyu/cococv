@@ -170,6 +170,39 @@ describe("AgentEventAdapter", () => {
     ]);
   });
 
+  it.each([
+    { name: "null", counters: { current: null, total: null } },
+    { name: "absent", counters: {} },
+  ])("preserves progress text with $name counters", ({ counters }) => {
+    const adapter = createAgentEventAdapter();
+
+    const events = adapter.normalize(serverEvent("run-progress", 1, {
+      id: "evt-numberless-progress",
+      type: "tool_progress",
+      data: {
+        tool_call_id: "call-progress",
+        stage_id: "evidence-scan",
+        ...counters,
+        label: "成果证据",
+        summary: "正在核对量化结果。",
+      },
+      timestamp: "2026-07-14T12:00:03.000Z",
+    }));
+
+    expect(events).toEqual([
+      expect.objectContaining({
+        type: "tool.progressed",
+        toolCallId: "call-progress",
+        stageId: "evidence-scan",
+        current: undefined,
+        total: undefined,
+        label: "成果证据",
+        summary: "正在核对量化结果。",
+        stages: undefined,
+      }),
+    ]);
+  });
+
   it("uses server event identity and sequence from the canonical envelope", () => {
     const adapter = createAgentEventAdapter();
 

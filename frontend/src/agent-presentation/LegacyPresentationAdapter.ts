@@ -63,20 +63,15 @@ function projectProcessNode(node: ConversationProcessNode): AgentProcessNode {
     };
   }
   const progress = node.progress;
-  const legacyProgress =
-    progress?.current != null &&
-    progress.total != null &&
-    progress.label &&
-    progress.summary != null &&
-    progress.stages
-      ? {
-          current: progress.current,
-          total: progress.total,
-          label: progress.label,
-          summary: progress.summary,
-          stages: progress.stages,
-        }
-      : undefined;
+  const legacyProgress = progress
+    ? {
+        current: progress.current,
+        total: progress.total,
+        label: progress.label,
+        summary: progress.summary,
+        stages: progress.stages,
+      }
+    : undefined;
   return {
     id: node.id,
     kind: "tool",
