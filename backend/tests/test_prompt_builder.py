@@ -97,6 +97,21 @@ def test_broad_optimize_loads_full_resume_guidance_skills():
     assert "缺少真实事实时不得生成示例值" in guidance
 
 
+def test_guidance_prompts_request_grounded_natural_summaries():
+    from backend.agent.prompt.manus import SYSTEM_PROMPT, VIEW_SUGGESTIONS_PROMPT
+
+    for prompt in (SYSTEM_PROMPT, VIEW_SUGGESTIONS_PROMPT):
+        assert "2-3 句自然中文" in prompt
+        assert "实际建议" in prompt
+        assert "不重复卡片全文" in prompt
+        assert "不声称已修改" in prompt
+        assert "没有建议时如实说明，不编造要点" in prompt
+    assert "基于工具实际返回的证据" in SYSTEM_PROMPT
+    assert "同一轮不重复调用诊断工具" in SYSTEM_PROMPT
+    assert "heuristic_fallback" in SYSTEM_PROMPT
+    assert "不冒充完整深度诊断" in SYSTEM_PROMPT
+
+
 def test_specific_field_edit_does_not_load_diagnosis_skills():
     agent = ResumeDomainRuntime(session_id="resume-guidance-skills-specific-edit")
 

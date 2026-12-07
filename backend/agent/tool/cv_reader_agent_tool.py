@@ -35,7 +35,6 @@ Returns: Raw resume data (no analysis). After getting data, use cv_analyzer_agen
 Parameters:
 - section: "all" (default), "basic", "experience", "education", etc.
 - output_mode: "content" (default) or "structure"
-- file_path: (optional) Path to resume markdown file to load
 """
 
     parameters: dict = {
@@ -44,7 +43,7 @@ Parameters:
             "section": {
                 "type": "string",
                 "description": "The specific section to read. Use 'all' to read the full resume.",
-                "enum": ["all", "basic", "education", "experience", "projects", "skills", "awards", "opensource"],
+                "enum": ["all", "basic", "education", "experience", "workExperience", "projects", "skills", "selfEvaluation", "awards", "opensource"],
                 "default": "all"
             },
             "output_mode": {
@@ -52,10 +51,6 @@ Parameters:
                 "description": "Output mode: 'content' returns formatted resume, 'structure' returns field paths.",
                 "enum": ["content", "structure"],
                 "default": "content"
-            },
-            "file_path": {
-                "type": "string",
-                "description": "Optional path to a resume markdown file to load and parse."
             }
         },
         "required": []

@@ -8,10 +8,18 @@ import pytest
 
 from backend.agent.application.resume_diagnosis_engine import ResumeGuidanceModule
 from backend.agent.llm import LLM
+from backend.agent.pi_core import AssistantChunk, ModelTurn, ToolCall
 from backend.agent.pi_core.resume_agent import ResumeAgentRuntime
+from backend.agent.pi_core.stream import PiCoreAgentStream
+from backend.agent.tool.base import ToolResult
+from backend.agent.web.streaming.state_machine import AgentStateMachine
 from backend.agent.prompt.manus import SYSTEM_PROMPT
 from backend.agent.schema import Message
+from backend.agent.tool.cv_analyzer_agent_tool import CVAnalyzerAgentTool
+from backend.agent.tool.cv_reader_agent_tool import CVReaderAgentTool
+from backend.agent.tool.cv_reader_tool import ReadCVContext
 from backend.agent.tool.cv_suggestions_agent_tool import CVSuggestionsAgentTool
+from backend.agent.tool.show_resume_tool import ShowResumeTool
 from backend.agent.tool.get_resume_detail_tool import GetResumeDetailTool
 from backend.agent.tool.list_resumes_tool import ListResumesTool
 from backend.agent.tool.resume_data_store import ResumeDataStore
@@ -51,7 +59,9 @@ def test_anonymous_resume_tools_guide_local_selection_without_side_effects(
 
 def test_web_prompt_allows_anonymous_local_selection_without_requesting_paths():
     assert "禁止向用户索要文件路径" in SYSTEM_PROMPT
-    assert "`cv_reader_agent` 仅用于用户指定文件的加载（`file_path`）" in SYSTEM_PROMPT
+    assert "file_path" not in SYSTEM_PROMPT
+    assert "`cv_reader_agent`" in SYSTEM_PROMPT
+    assert "`output_mode=structure`" in SYSTEM_PROMPT
     read_flow = SYSTEM_PROMPT.split("### 尚未加载简历：唯一读取流程", 1)[1].split("###", 1)[0]
     assert "不代表用户没有本地简历" in read_flow
     assert "`anonymous=true`" in read_flow
@@ -79,6 +89,126 @@ def runtime(monkeypatch, request):
         "workExperience": [{"company": "示例科技", "details": "负责订单接口。"}],
     }, runtime.domain_agent.session_id)
     return runtime
+
+
+@pytest.mark.parametrize("query,tool_class,artifact_type", [
+    ("帮我诊断简历", CVAnalyzerAgentTool, "resume_diagnosis"),
+    ("查看修改建议", CVSuggestionsAgentTool, "resume_suggestions"),
+])
+@pytest.mark.parametrize("attempt_blocked_tools", [False, True])
+def test_read_only_artifact_allows_model_summary_without_mutation(
+    runtime, monkeypatch, query, tool_class, artifact_type, attempt_blocked_tools,
+):
+    tool_name = tool_class().name
+    original = deepcopy(ResumeDataStore.get_data(runtime.domain_agent.session_id))
+    summary = "订单接口经历体现了后端实践，但个人负责范围还不清晰。先厘清职责边界，再突出已有技术取舍。"
+    artifact = {"type": artifact_type, "details": {"diagnosis_source": "llm"}}
+    executed = []
+
+    async def execute(_self, **_kwargs):
+        executed.append(tool_name)
+        return ToolResult(output=summary, structured_data=artifact)
+
+    monkeypatch.setattr(tool_class, "execute", execute)
+    model_calls = []
+    forbidden = ("cv_editor_agent", "cv_analyzer_agent", "cv_suggestions_agent", "ask_user_question")
+
+    async def model(_self, messages, **_kwargs):
+        model_calls.append(messages)
+        if len(model_calls) == 1:
+            calls = (ToolCall(id="artifact", name=tool_name, arguments={"question": query}),)
+            if attempt_blocked_tools:
+                calls += tuple(
+                    ToolCall(id=f"same-batch-{name}", name=name, arguments={})
+                    for name in forbidden
+                )
+            yield AssistantChunk(kind="done", turn=ModelTurn(tool_calls=calls, stop_reason="tool_calls"))
+            return
+        if attempt_blocked_tools and len(model_calls) == 2:
+            yield AssistantChunk(kind="done", turn=ModelTurn(
+                tool_calls=tuple(ToolCall(id=name, name=name, arguments={}) for name in forbidden),
+                stop_reason="tool_calls",
+            ))
+            return
+        assert any(summary in m["content"] for m in messages if m["role"] == "tool")
+        yield AssistantChunk(kind="text_delta", content=summary)
+        yield AssistantChunk(kind="done", turn=ModelTurn(content=summary, stop_reason="stop"))
+
+    monkeypatch.setattr(type(runtime), "stream_model_response", model)
+    session_id = runtime.domain_agent.session_id
+
+    async def collect():
+        stream = PiCoreAgentStream(runtime, session_id, AgentStateMachine(session_id))
+        return [event async for event in stream.execute(query)]
+
+    events = asyncio.run(collect())
+    assert len(model_calls) == (3 if attempt_blocked_tools else 2)
+    assert executed == [tool_name]
+    assert [
+        event.data["tool"] for event in events if event.event_type.value == "tool_call"
+    ] == [tool_name]
+    assert events[-1].event_type.value == "agent_end"
+    assert events[-1].data["success"]
+    answers = [event.data for event in events if event.event_type.value == "answer"]
+    assert [event["content"] for event in answers if event["is_complete"]] == [summary]
+    results = [event.data for event in events if event.event_type.value == "tool_result"]
+    assert sum(event["structured_data"] == artifact for event in results) == 1
+    if attempt_blocked_tools:
+        blocked = [event for event in events if event.event_type.value == "tool_error"]
+        assert len(blocked) == 2 * len(forbidden)
+    assert ResumeDataStore.get_data(session_id) == original
+    assert runtime.memory.messages[-1].content == summary
+
+
+@pytest.mark.parametrize("tool_class", [ShowResumeTool, CVReaderAgentTool])
+def test_browser_reader_schemas_exclude_file_paths(tool_class):
+    tool = tool_class()
+    schema = tool.to_param()["function"]
+    assert "file_path" not in schema["description"]
+    for parameters in (tool.parameters, schema["parameters"]):
+        assert "file_path" not in parameters["properties"]
+        assert {"workExperience", "selfEvaluation"} <= set(
+            parameters["properties"]["section"]["enum"]
+        )
+
+
+@pytest.mark.parametrize("section", ["workExperience", "selfEvaluation", "all"])
+def test_reader_formats_work_and_self_evaluation(runtime, section):
+    resume = ResumeDataStore.get_data(runtime.domain_agent.session_id)
+    resume["selfEvaluation"] = "<p>善于梳理复杂业务，重视代码可维护性。</p>"
+    reader = ReadCVContext()
+    reader.set_resume_data(resume)
+    assert {"workExperience", "selfEvaluation"} <= set(
+        reader.parameters["properties"]["section"]["enum"]
+    )
+    formatted = asyncio.run(reader.execute(section))
+    assert "Unknown section" not in formatted
+    if section in {"workExperience", "all"}:
+        assert "示例科技" in formatted
+        assert "负责订单接口。" in formatted
+    if section in {"selfEvaluation", "all"}:
+        assert "Self Evaluation" in formatted
+        assert "善于梳理复杂业务，重视代码可维护性。" in formatted
+    assert "<p>" not in formatted
+    for tool_class in (ShowResumeTool, CVReaderAgentTool):
+        result = asyncio.run(tool_class(session_id=runtime.domain_agent.session_id).execute(section))
+        assert result.error is None
+        assert result.output == formatted
+
+
+@pytest.mark.parametrize("tool_class", [ShowResumeTool, CVReaderAgentTool])
+def test_reader_keeps_internal_file_loading(runtime, monkeypatch, tool_class):
+    from backend.agent.utils import resume_parser
+
+    parse = Mock(return_value={"selfEvaluation": "<p>内部导入的真实评价</p>"})
+    monkeypatch.setattr(resume_parser, "parse_markdown_resume", parse)
+    result = asyncio.run(tool_class(session_id=runtime.domain_agent.session_id).execute(
+        section="selfEvaluation", file_path="internal-resume.md",
+    ))
+    parse.assert_called_once_with("internal-resume.md")
+    assert result.error is None
+    assert "内部导入的真实评价" in result.output
+    assert "<p>" not in result.output
 
 
 @pytest.mark.parametrize("prior", ["missing", "none", "stale", "no_shared_state"])
@@ -198,3 +328,7 @@ def test_explicit_edit_authorization_preserves_diagnosis_safety(runtime, query, 
     asyncio.run(runtime.prepare_turn(query))
     assert runtime.get_turn_policy().diagnosis_only is diagnosis_only
     assert bool(runtime.tool_block_reason("cv_editor_agent")) is diagnosis_only
+    if diagnosis_only:
+        for name in ("cv_suggestions_agent", "ask_user_question", "ask_human"):
+            assert runtime.tool_block_reason(name)
+        assert runtime.tool_block_reason("cv_analyzer_agent") is None

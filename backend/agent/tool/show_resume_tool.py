@@ -32,7 +32,7 @@ class ShowResumeTool(BaseTool):
             "section": {
                 "type": "string",
                 "description": "The section to display. Use 'all' for full resume.",
-                "enum": ["all", "basic", "education", "experience", "projects", "skills", "awards", "opensource"],
+                "enum": ["all", "basic", "education", "experience", "workExperience", "projects", "skills", "selfEvaluation", "awards", "opensource"],
                 "default": "all",
             },
             "output_mode": {
@@ -40,10 +40,6 @@ class ShowResumeTool(BaseTool):
                 "description": "Output mode. 'content' returns formatted text, 'structure' returns field paths.",
                 "enum": ["content", "structure"],
                 "default": "content",
-            },
-            "file_path": {
-                "type": "string",
-                "description": "Optional resume markdown file path to load before display.",
             },
         },
         "required": [],

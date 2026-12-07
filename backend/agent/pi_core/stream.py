@@ -108,15 +108,6 @@ class PiCoreAgentStream:
         self._suggestions_emitted = True
         return SuggestionsEvent(items=items, session_id=self._session_id)
 
-    @staticmethod
-    def _diagnosis_completion_text(structured: dict[str, Any] | None) -> str:
-        source = ((structured or {}).get("details") or {}).get(
-            "diagnosis_source"
-        )
-        if source == "heuristic_fallback":
-            return "深度诊断暂时没跑完，先给你一份基础检查结果；稍后可重试获取完整建议。"
-        return "诊断已经整理好，本轮没有改动简历。想看逐条修改建议，点评分卡上的「查看修改建议」。"
-
     async def execute(
         self, user_message: str, action: Optional[dict[str, Any]] = None
     ) -> AsyncIterator[StreamEvent]:
@@ -317,12 +308,6 @@ class PiCoreAgentStream:
             yield ResumeGeneratedEvent(
                 resume=structured.get("resume", {}),
                 summary=structured.get("summary", ""),
-                session_id=self._session_id,
-            )
-        elif structured.get("type") == "resume_diagnosis":
-            yield AnswerEvent(
-                content=self._diagnosis_completion_text(structured),
-                **self._completion_kwargs(),
                 session_id=self._session_id,
             )
 

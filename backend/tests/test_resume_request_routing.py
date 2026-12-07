@@ -155,10 +155,20 @@ def test_broad_alias_reaches_diagnosis_tool_result_event(monkeypatch):
     llm_calls = 0
     analyzer_released = asyncio.Event()
     analyzer_finished = asyncio.Event()
+    summary = "教育经历和求职方向还没有写明，当前材料不足以判断岗位匹配。可以优先梳理真实教育背景及相关经历，本轮没有修改简历。"
 
     async def fake_ask_tool_stream(**kwargs):
         nonlocal llm_calls
         llm_calls += 1
+        if llm_calls == 2:
+            assert analyzer_finished.is_set()
+            assert any(
+                message.get("name") == "cv_analyzer_agent"
+                for message in kwargs["messages"]
+            )
+            await kwargs["on_content_delta"](summary)
+            return SimpleNamespace(content=summary, tool_calls=[])
+        assert llm_calls == 1
         narration = (
             "正文已经在了，我先换上招聘者的视角，从结构、成果证据、"
             "面试风险和岗位匹配四个方向找出最值得优先动的地方。"
@@ -253,7 +263,7 @@ def test_broad_alias_reaches_diagnosis_tool_result_event(monkeypatch):
         return events
 
     events = asyncio.run(asyncio.wait_for(collect_events(), timeout=1))
-    assert llm_calls == 1
+    assert llm_calls == 2
     event_types = [event["type"] for event in events]
     tool_call_index = next(
         index
@@ -311,7 +321,9 @@ def test_broad_alias_reaches_diagnosis_tool_result_event(monkeypatch):
     )
     assert "resume_patch" not in event_types
     assert "auto_continue" not in event_types
-    assert complete_answer == "诊断已经整理好，本轮没有改动简历。想看逐条修改建议，点评分卡上的「查看修改建议」。"
+    assert complete_answer == summary
+    assert "agent_error" not in event_types
+    assert event_types[-1] == "agent_end"
     assert ResumeDataStore.get_progress(session_id)["task_id"] == progress_task_id
 
     ResumeDataStore.clear_data(session_id)

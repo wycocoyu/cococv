@@ -56,8 +56,14 @@ def blocked_tool_reason(turn: Any, tool_name: str) -> Optional[str]:
         ),
         (
             "diagnosis_only",
-            {"cv_editor_agent", "str_replace_editor", "ask_user_question"},
-            "错误：本轮只做简历诊断，不修改简历。",
+            {
+                "cv_editor_agent",
+                "str_replace_editor",
+                "cv_suggestions_agent",
+                "ask_human",
+                "ask_user_question",
+            },
+            "错误：本轮只做简历诊断，不生成修改建议、不修改简历、不提问。",
         ),
         (
             "diagnosis_apply",
