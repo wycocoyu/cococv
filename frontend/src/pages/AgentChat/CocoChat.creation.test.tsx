@@ -5,7 +5,7 @@ import { createRoot, type Root } from 'react-dom/client'
 import { MemoryRouter, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import CocoChat from './CocoChat'
-import { ResumeProvider } from '@/contexts/ResumeContext'
+import { ResumeProvider, useResumeContext } from '@/contexts/ResumeContext'
 import { createConversationRunState } from '@/agent-presentation/ConversationRunReducer'
 import { useCLTP, type UseCLTPOptions, type UseCLTPResult } from '@/hooks/useCLTP'
 import { resetRuntimeFeaturesForTest, setRuntimeFeaturesForTest } from '@/lib/runtimeEnv'
@@ -75,6 +75,11 @@ vi.mock('@/components/chat/ResumeSelector', () => ({
 }))
 let timelineProps: ComponentProps<typeof MessageTimeline>
 let previewProps: ComponentProps<typeof AgentPdfPreviewPanel>
+let resumeContext: ReturnType<typeof useResumeContext>
+function ResumeProbe() {
+  resumeContext = useResumeContext()
+  return null
+}
 vi.mock('@/components/agent-chat/MessageTimeline', () => ({
   default: (props: ComponentProps<typeof MessageTimeline>) => {
     timelineProps = props
@@ -170,7 +175,7 @@ describe('CocoChat conversation creation', () => {
       root.render(
         <StrictMode>
           <MemoryRouter initialEntries={[path]}>
-            <ResumeProvider><CocoChat /><CreateModeLink /></ResumeProvider>
+            <ResumeProvider><CocoChat /><CreateModeLink /><ResumeProbe /></ResumeProvider>
           </MemoryRouter>
         </StrictMode>,
       )
@@ -213,12 +218,12 @@ describe('CocoChat conversation creation', () => {
     expect(container.querySelector('[data-testid="preview"]')).not.toBeNull()
     expect(loadedResumes()).toEqual([])
     expect(timelineProps.preferWorkspaceArtifacts).toBe(true)
-    expect(previewProps.suggestionsArtifact).toEqual(first)
+    expect(previewProps.artifacts).toEqual([{ id: 'suggestions-first', kind: 'suggestions', title: '修改建议', payload: first }])
 
     await act(async () => previewProps.onClose())
     expect(previewProps.concealed).toBe(true)
     await act(async () => timelineProps.onOpenArtifact?.('suggestions'))
-    expect(previewProps).toMatchObject({ concealed: false, activeTab: 'suggestions' })
+    expect(previewProps).toMatchObject({ concealed: false, activeArtifactId: 'suggestions-first' })
 
     const latest = { ...first, payload: { assessment_id: 'latest', suggestions: [] } }
     stream.currentRunState = {
@@ -226,7 +231,11 @@ describe('CocoChat conversation creation', () => {
       artifacts: [...stream.currentRunState.artifacts, { artifactId: 'suggestions-latest', kind: 'resume_suggestions', payload: latest }],
     }
     await render('/agent/new?mode=create')
-    expect(previewProps.suggestionsArtifact).toEqual(latest)
+    expect(previewProps.artifacts?.map((item) => item.payload)).toEqual([first, latest])
+    await act(async () => timelineProps.onOpenArtifact?.('suggestions', 'suggestions-latest'))
+    expect(previewProps.activeArtifactId).toBe('suggestions-latest')
+    await act(async () => timelineProps.onOpenArtifact?.('suggestions', 'suggestions-first'))
+    expect(previewProps.activeArtifactId).toBe('suggestions-first')
     const action = { type: 'apply_suggestion', index: 2 } as const
     await act(async () => previewProps.onArtifactAction?.('按建议第2条修改', action))
     expect(stream.sendMessage).toHaveBeenLastCalledWith('按建议第2条修改', null, action)
@@ -255,26 +264,23 @@ describe('CocoChat conversation creation', () => {
     expect(listLocalAgentSessions()).toHaveLength(1)
   })
 
-  it('welcomes create mode once and persists once through StrictMode and rerender', async () => {
+  it('requests creation once without a canned assistant turn through StrictMode and rerender', async () => {
     await render('/agent/new?mode=create')
     expect(container.querySelector('[data-testid="empty-state"]')).toBeNull()
     expect(messageNodes()).toHaveLength(1)
-    const welcome = messageNodes()[0].textContent!
-    expect(messageNodes()[0].getAttribute('data-role')).toBe('assistant')
-    for (const topic of ['岗位', '工作经历', '实习', '项目', '教育背景']) {
-      expect(welcome).toContain(topic)
-    }
-    expect(welcome.length).toBeLessThan(200)
-    expect(stream.sendMessage).not.toHaveBeenCalled()
+    expect(messageNodes()[0].getAttribute('data-role')).toBe('user')
+    expect(stream.sendMessage).toHaveBeenCalledTimes(1)
+    expect(stream.sendMessage).toHaveBeenCalledWith('我想从零做一份简历', null, undefined)
     const sessions = listLocalAgentSessions()
     expect(sessions).toHaveLength(1)
     expect(getLocalAgentSession(sessions[0].session_id)?.messages).toEqual([
-      { role: 'assistant', content: welcome },
+      { role: 'user', content: '我想从零做一份简历' },
     ])
     expect(historyWrites()).toHaveLength(1)
 
     await render('/agent/new?mode=create')
-    expect(messageNodes().map((node) => node.textContent)).toEqual([welcome])
+    expect(messageNodes().map((node) => node.textContent)).toEqual(['我想从零做一份简历'])
+    expect(stream.sendMessage).toHaveBeenCalledTimes(1)
     expect(listLocalAgentSessions()).toEqual(sessions)
     expect(historyWrites()).toHaveLength(1)
   })
@@ -352,6 +358,57 @@ describe('CocoChat conversation creation', () => {
       })
     })
   }
+
+  it('syncs backend patches immediately, preserves exact artifacts and undoes without ghost turns', async () => {
+    await render('/agent/new?mode=create')
+    await emitPreviewDraft()
+    const before = structuredClone(loadedResumes()[0].resumeData)
+    const messagesBefore = messageNodes().map((node) => node.textContent)
+    vi.mocked(stream.sendMessage).mockClear()
+    vi.mocked(saveResume).mockClear()
+    await act(async () => {
+      cltpOptions.onSSEEvent!({
+        id: 'patch-title', type: 'resume_patch', timestamp: new Date().toISOString(),
+        data: { patch_id: 'patch-title', paths: ['basic.title'], before: { _raw: '后端工程师' }, after: { _raw: '高级后端工程师' }, operation: 'update', summary: '修改职位' },
+      })
+    })
+    expect(resumeContext.pendingPatches[0].status).toBe('applied')
+    expect(resumeContext.canUndoPatch('patch-title')).toBe(true)
+    expect(loadedResumes()[0].resumeData.basic.title).toBe('高级后端工程师')
+    expect(cltpOptions.resumeData?.basic.title).toBe('高级后端工程师')
+    expect(previewProps.resumeData?.basic.title).toBe('高级后端工程师')
+    expect(previewProps.artifacts?.map((item) => item.kind)).toEqual(['resume', 'diff'])
+    await act(async () => timelineProps.onOpenArtifact?.('diff', 'patch:patch-title'))
+    expect(previewProps.activeArtifactId).toBe('patch:patch-title')
+    expect(saveResume).not.toHaveBeenCalled()
+    await act(async () => resumeContext.undoPatch('patch-title'))
+    expect(loadedResumes()[0].resumeData).toEqual(before)
+    expect(previewProps.resumeData).toEqual(before)
+    expect(resumeContext.pendingPatches[0].status).toBe('undone')
+    expect(saveResume).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      cltpOptions.onSSEEvent!({ id: 'legacy-continue', type: 'auto_continue', timestamp: new Date().toISOString(), data: { next_user_input: 'hidden follow-up' } })
+      await vi.advanceTimersByTimeAsync(2000)
+    })
+    expect(messageNodes().map((node) => node.textContent)).toEqual(messagesBefore)
+    expect(stream.sendMessage).not.toHaveBeenCalled()
+    expect(container.textContent).not.toContain('[系统内部提示')
+  })
+
+  it('does not swallow show_resume during a creation request', async () => {
+    await render('/agent/new?mode=create')
+    stream.isProcessing = true
+    await render('/agent/new?mode=create')
+    await act(async () => {
+      cltpOptions.onSSEEvent!({ id: 'show', type: 'tool_result', timestamp: new Date().toISOString(), data: { tool: 'show_resume', structured_data: { type: 'resume_selector' } } })
+      cltpOptions.onSSEEvent!({ id: 'done', type: 'done', timestamp: new Date().toISOString(), data: {} })
+      await vi.advanceTimersByTimeAsync(50)
+    })
+    stream.isProcessing = false
+    await render('/agent/new?mode=create')
+    await act(async () => vi.advanceTimersByTimeAsync(300))
+    expect(Array.from(container.querySelectorAll('button')).some((button) => button.textContent === 'Create resume')).toBe(true)
+  })
 
   it('attempts a failed PDF once per version and retries only on request or content changes', async () => {
     vi.mocked(renderPDFStream).mockImplementation(() => new Promise((_, reject) => {

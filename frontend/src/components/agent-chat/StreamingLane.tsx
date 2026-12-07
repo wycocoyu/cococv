@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import type { AgentCardAction } from "@/services/agentStream";
+import type { ConversationAction } from "./ConversationTurnView";
 import StreamingOutputPanel from "@/components/chat/StreamingOutputPanel";
 import type { ConversationRunState } from "@/agent-presentation/model";
 import type { AskQuestionContextValue } from "@/components/agent-chat/AskQuestionContext";
@@ -20,7 +21,7 @@ interface SearchData {
 
 interface StreamingLaneProps {
   preferWorkspaceArtifacts?: boolean;
-  onOpenArtifact?: (tab: "resume" | "diagnosis" | "suggestions") => void;
+  onOpenArtifact?: (tab: Extract<ConversationAction, { type: "artifact.open" }>["tab"], artifactId?: string) => void;
   conversationRun: ConversationRunState;
   isProcessing: boolean;
   onSuggestionClick?: (msg: string, action?: AgentCardAction) => void;
@@ -118,7 +119,7 @@ export default function StreamingLane({
             if (action.type === "send_message") {
               onSuggestionClick?.(action.message, action.action);
             } else if (action.type === "artifact.open") {
-              onOpenArtifact?.(action.tab);
+              onOpenArtifact?.(action.tab, action.artifactId);
             } else if (action.type === "search.open") {
               onOpenSearchPanel(action.data as unknown as SearchData);
             }

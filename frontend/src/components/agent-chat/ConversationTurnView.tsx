@@ -19,7 +19,7 @@ export type ConversationAction =
   | { type: "send_message"; message: string; action?: AgentCardAction }
   | { type: "search.open"; data: Record<string, unknown> }
   | { type: "resume.open"; data: Record<string, unknown> }
-  | { type: "artifact.open"; tab: "resume" | "diagnosis" | "suggestions" }
+  | { type: "artifact.open"; tab: "resume" | "diagnosis" | "suggestions" | "diff" | "search"; artifactId?: string }
   | { type: "resume.selector.open" };
 
 interface ConversationTurnViewProps {
@@ -137,7 +137,6 @@ export default function ConversationTurnView({
               artifacts={model.artifacts}
               onAction={onAction}
               askQuestionHandler={askQuestionHandler}
-              useLivePatchState={isLive}
               preferWorkspaceArtifacts={preferWorkspaceArtifacts}
               compactArtifacts={compactArtifacts}
             />

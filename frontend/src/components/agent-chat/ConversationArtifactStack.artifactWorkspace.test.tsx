@@ -6,7 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createHistoryConversationPresentation } from "@/agent-presentation/ConversationSnapshotAdapter";
 import type { ConversationRunState } from "@/agent-presentation/model";
-import { ResumeProvider } from "@/contexts/ResumeContext";
+import { ResumeProvider, useResumeContext, type PendingPatch } from "@/contexts/ResumeContext";
+import * as DiffCards from "./ResumeDiffCard";
+import * as ResumeStorage from "@/services/resumeStorage";
 import type { ResumeData } from "@/pages/Workspace/v2/types";
 import type { DiagnosisDimension, ResumeDiagnosisStructuredData, ResumeSuggestion } from "@/types/resumeDiagnosis";
 import ConversationArtifactStack from "./ConversationArtifactStack";
@@ -70,6 +72,17 @@ const artifacts: ConversationRunState["artifacts"] = [
   },
 ];
 
+const patch: PendingPatch = {
+  patch_id: "p1", message_id: "message-1", paths: ["basic.title"],
+  before: { "basic.title": "开发工程师" }, after: { "basic.title": "前端工程师" },
+  summary: "明确求职方向", operation: "update", status: "applied",
+};
+const patchArtifact = { artifactId: "source-patch-1", kind: "resume_patch", payload: { ...patch } };
+const searchArtifact = {
+  artifactId: "source-search-1", kind: "search_result",
+  payload: { query: "前端岗位", results: [{ title: "前端招聘结果", url: "https://example.com" }], total_results: 1 },
+};
+
 function button(container: HTMLElement, text: string) {
   const found = [...container.querySelectorAll("button")].find((item) => item.textContent?.includes(text));
   expect(found, `button: ${text}`).toBeTruthy();
@@ -101,6 +114,7 @@ describe("ConversationArtifactStack · artifact workspace", () => {
   afterEach(() => {
     act(() => root.unmount());
     container.remove();
+    vi.restoreAllMocks();
   });
 
   it.each(workspaceModes)("opens all three tabs without a provider in mode %j", (mode) => {
@@ -118,11 +132,102 @@ describe("ConversationArtifactStack · artifact workspace", () => {
     expect(opens).toHaveLength(3);
     act(() => opens.forEach((item) => item.click()));
     expect(onAction.mock.calls).toEqual([
-      [{ type: "artifact.open", tab: "diagnosis" }],
-      [{ type: "artifact.open", tab: "suggestions" }],
-      [{ type: "artifact.open", tab: "resume" }],
+      [{ type: "artifact.open", tab: "diagnosis", artifactId: "diagnosis-1" }],
+      [{ type: "artifact.open", tab: "suggestions", artifactId: "suggestions-1" }],
+      [{ type: "artifact.open", tab: "resume", artifactId: "generated-1" }],
     ]);
     expect(container.textContent).toContain("简历已生成");
+  });
+
+  it.each([
+    ["diagnosis", artifacts[0]], ["suggestions", artifacts[1]], ["resume", artifacts[2]],
+    ["diff", patchArtifact], ["search", searchArtifact],
+  ] as const)("selects each exact source ID for two %s artifacts", (tab, first) => {
+    const second = {
+      ...first, artifactId: `${first.artifactId}-second`,
+      payload: { ...first.payload, ...(tab === "diff" ? { patch_id: "p2" } : {}) },
+    };
+    const onAction = vi.fn();
+    act(() => root.render(<ConversationArtifactStack artifacts={[first, second]} onAction={onAction} preferWorkspaceArtifacts />));
+    const opens = [...container.querySelectorAll("button")].filter((item) => item.textContent?.includes("查看产物"));
+    expect(opens).toHaveLength(2);
+    act(() => opens.forEach((item) => item.click()));
+    expect(onAction.mock.calls).toEqual([
+      [{ type: "artifact.open", tab, artifactId: first.artifactId }],
+      [{ type: "artifact.open", tab, artifactId: second.artifactId }],
+    ]);
+  });
+
+  it("peeks at diff and search details without duplicate legacy cards", () => {
+    act(() => root.render(<ConversationArtifactStack artifacts={[
+      patchArtifact, searchArtifact,
+      { artifactId: "old-diff", kind: "resume_edit_diff", payload: { before: "旧内容", after: "重复 diff" } },
+    ]} onAction={vi.fn()} preferWorkspaceArtifacts />));
+    const diffEntry = entry(container, "简历修改对比");
+    expect(diffEntry.textContent).toContain("已应用");
+    expect(container.textContent).not.toContain("前端招聘结果");
+    expect(container.textContent).not.toContain("重复 diff");
+    expect(container.textContent).not.toContain("search_result");
+    expect(container.textContent).not.toContain("resume_patch");
+    act(() => button(diffEntry, "展开").click());
+    expect(diffEntry.textContent?.match(/已应用/g)).toHaveLength(2);
+    act(() => button(entry(container, "搜索结果"), "展开").click());
+    expect(container.textContent?.match(/前端招聘结果/g)).toHaveLength(1);
+    expect(container.textContent).toContain("搜索摘要");
+  });
+
+  it.each(["add", "update", "delete", "set"] as const)("preserves %s operations and undone status when converting snapshot patches", (operation) => {
+    const card = vi.spyOn(DiffCards, "ResumeDiffCard").mockImplementation(() => <div>diff preview</div>);
+    act(() => root.render(<ConversationArtifactStack artifacts={[{
+      ...patchArtifact, payload: { ...patch, operation, status: "undone" },
+    }]} onAction={vi.fn()} preferWorkspaceArtifacts />));
+    expect(entry(container, "简历修改对比").textContent).toContain("已撤销");
+    act(() => button(container, "展开").click());
+    expect(card.mock.calls[card.mock.calls.length - 1]?.[0].patch).toMatchObject({ operation, status: "undone" });
+  });
+
+  it("reconciles only matching history patches with live context after undo", () => {
+    vi.spyOn(ResumeStorage, "saveResume").mockResolvedValue({
+      id: resume.id, name: resume.basic.name, data: resume, createdAt: 0, updatedAt: 0,
+    });
+    const unrelatedHistory = { ...patchArtifact, artifactId: "old-source", payload: { ...patch, patch_id: "old-patch", summary: "较早的修改" } };
+    let context: ReturnType<typeof useResumeContext>;
+    function History() {
+      context = useResumeContext();
+      return <ConversationTurnView
+        model={createHistoryConversationPresentation({
+          version: 1, runId: "run-1", messageId: "message-1", role: "assistant",
+          process: [], response: "", artifacts: [patchArtifact, unrelatedHistory], suggestions: [], completedAt: "t1",
+        })}
+        mode="history" preferWorkspaceArtifacts onAction={vi.fn()} onPresentationSignal={vi.fn()}
+      />;
+    }
+    act(() => root.render(<ResumeProvider><History /></ResumeProvider>));
+    expect(entry(container, "简历修改对比").textContent).toContain("已应用");
+    act(() => {
+      context.setResume(resume);
+      context.receiveAppliedPatch(patch);
+      context.pushPatch({ ...patch, patch_id: "unrelated", summary: "其他轮的待修改内容" });
+    });
+    const entries = container.querySelectorAll<HTMLElement>('section[aria-label="简历修改对比"]');
+    act(() => entries.forEach((item) => button(item, "展开").click()));
+    expect([...entries[1].querySelectorAll("button")].some((item) => item.textContent?.trim() === "撤销")).toBe(false);
+    act(() => button(entries[0], "撤销").click());
+    expect(entries[0].textContent).toContain("已撤销");
+    expect(entries[0].textContent).not.toContain("已应用");
+    expect(entries[1].textContent).toContain("已应用");
+    expect(container.textContent).not.toContain("其他轮的待修改内容");
+    expect([...container.querySelectorAll("button")].some((item) => item.textContent?.trim() === "应用")).toBe(false);
+  });
+
+  it("keeps inline search routing outside workspace mode", () => {
+    const onAction = vi.fn();
+    act(() => root.render(<ConversationArtifactStack artifacts={[searchArtifact]} onAction={onAction} />));
+    expect(container.textContent).toContain("前端招聘结果");
+    const open = [...container.querySelectorAll("p")].find((item) => item.textContent === "点击查看完整结果列表")!;
+    act(() => open.click());
+    expect(onAction).toHaveBeenCalledWith({ type: "search.open", data: searchArtifact.payload });
+    expect(container.textContent).not.toContain("查看产物");
   });
 
   it("peeks through the original cards and preserves structured send_message actions and state on rerender", () => {
@@ -226,7 +331,7 @@ describe("ConversationArtifactStack · artifact workspace", () => {
       />,
     ));
     act(() => button(entry(container, "修改建议清单"), "查看产物").click());
-    expect(onAction).toHaveBeenCalledWith({ type: "artifact.open", tab: "suggestions" });
+    expect(onAction).toHaveBeenCalledWith({ type: "artifact.open", tab: "suggestions", artifactId: "suggestions-1" });
     expect(container.textContent).toContain("简历已生成");
     expect(container.textContent).not.toContain("量化实习成果");
   });

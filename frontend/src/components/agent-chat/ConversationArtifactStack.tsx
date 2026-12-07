@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from "react";
-import { ListChecks, Stethoscope } from "lucide-react";
+import { FileDiff, ListChecks, Search, Stethoscope } from "lucide-react";
 
 import DiagnosisToolCards from "@/components/agent-chat/DiagnosisToolCards";
 import {
@@ -32,12 +32,14 @@ const MIGRATING_LEGACY_KINDS = new Set([
   "resume_reference",
 ]);
 
-const PATCH_STATUSES = new Set([
-  "pending",
-  "applied",
-  "rejected",
-  "superseded",
-]);
+const PATCH_STATUS_LABELS = {
+  pending: "待确认",
+  applied: "已应用",
+  rejected: "已拒绝",
+  superseded: "已跳过",
+  undone: "已撤销",
+};
+const PATCH_STATUSES = new Set(Object.keys(PATCH_STATUS_LABELS));
 
 function toPendingPatch(
   payload: Record<string, unknown>,
@@ -60,8 +62,9 @@ function toPendingPatch(
         : {},
     summary: typeof payload.summary === "string" ? payload.summary : "简历修改建议",
     operation:
-      payload.operation === "append" ||
-      payload.operation === "remove" ||
+      payload.operation === "add" ||
+      payload.operation === "update" ||
+      payload.operation === "delete" ||
       payload.operation === "set"
         ? payload.operation
         : "set",
@@ -131,7 +134,6 @@ interface ConversationArtifactStackProps {
   artifacts: ConversationRunState["artifacts"];
   onAction(action: ConversationAction): void;
   askQuestionHandler?: AskQuestionContextValue;
-  useLivePatchState?: boolean;
   preferWorkspaceArtifacts?: boolean;
   compactArtifacts?: boolean;
   className?: string;
@@ -141,7 +143,6 @@ export default function ConversationArtifactStack({
   artifacts,
   onAction,
   askQuestionHandler,
-  useLivePatchState = false,
   preferWorkspaceArtifacts = false,
   compactArtifacts = false,
   className = "",
@@ -165,7 +166,13 @@ export default function ConversationArtifactStack({
     ) {
       return [];
     }
-    return [payload];
+    return [{
+      artifactId: artifact.artifactId,
+      data: {
+        ...payload, query: payload.query, results: payload.results,
+        total_results: payload.total_results, metadata: payload.metadata,
+      },
+    }];
   });
   const editDiffItems = artifacts.flatMap((artifact) => {
     if (artifact.kind !== "resume_edit_diff") return [];
@@ -173,21 +180,17 @@ export default function ConversationArtifactStack({
     const after = formatResumeDiffPreview(artifact.payload.after);
     return before || after ? [{ before, after }] : [];
   });
+  const patchArtifacts = artifacts.flatMap((artifact) => {
+    if (artifact.kind !== "resume_patch") return [];
+    const fallback = toPendingPatch(artifact.payload);
+    if (!fallback) return [];
+    const current = resumeContext?.pendingPatches.find(
+      (patch) => patch.patch_id === fallback.patch_id,
+    );
+    return [{ artifactId: artifact.artifactId, patch: current ?? fallback }];
+  });
   const patchItems = Array.from(
-    artifacts
-      .filter((artifact) => artifact.kind === "resume_patch")
-      .reduce((items, artifact) => {
-        const fallback = toPendingPatch(artifact.payload);
-        if (!fallback) return items;
-        const current = useLivePatchState
-          ? resumeContext?.pendingPatches.find(
-              (patch) => patch.patch_id === fallback.patch_id,
-            )
-          : undefined;
-        items.set(fallback.patch_id, current ?? fallback);
-        return items;
-      }, new Map<string, PendingPatch>())
-      .values(),
+    new Map(patchArtifacts.map(({ patch }) => [patch.patch_id, patch])).values(),
   );
   const resumeReferences = artifacts.flatMap((artifact) => {
     if (artifact.kind !== "resume_reference") return [];
@@ -226,6 +229,7 @@ export default function ConversationArtifactStack({
     if (
       artifact.kind === "resume_diagnosis" ||
       artifact.kind === "resume_generated" ||
+      (useWorkspaceArtifacts && ["resume_patch", "resume_edit_diff", "search", "search_result"].includes(artifact.kind)) ||
       MIGRATING_LEGACY_KINDS.has(artifact.kind)
     ) {
       return [];
@@ -270,7 +274,7 @@ export default function ConversationArtifactStack({
           badge={`综合评分 ${item.data.summary.overall_score}/100`}
           summary={item.data.details.overall_evaluation}
           icon={<Stethoscope className="size-5" aria-hidden="true" />}
-          onOpen={() => onAction({ type: "artifact.open", tab: "diagnosis" })}
+          onOpen={() => onAction({ type: "artifact.open", tab: "diagnosis", artifactId: item.artifactId })}
         >
           <DiagnosisToolCards
             items={[item.data]}
@@ -293,7 +297,7 @@ export default function ConversationArtifactStack({
           title="修改建议清单"
           badge={`${item.count} 条建议`}
           icon={<ListChecks className="size-5" aria-hidden="true" />}
-          onOpen={() => onAction({ type: "artifact.open", tab: "suggestions" })}
+          onOpen={() => onAction({ type: "artifact.open", tab: "suggestions", artifactId: item.artifactId })}
         >
           <StructuredCards
             items={[item.data]}
@@ -303,7 +307,7 @@ export default function ConversationArtifactStack({
           />
         </CompactArtifactEntry>
       ))}
-      {searchItems.map((item, index) => {
+      {searchItems.map(({ artifactId, data: item }) => {
         const metadata =
           item.metadata && typeof item.metadata === "object"
             ? (item.metadata as Record<string, unknown>)
@@ -315,10 +319,24 @@ export default function ConversationArtifactStack({
         const searchTime =
           typeof metadata.search_time === "string" ||
           typeof metadata.search_time === "number"
-            ? metadata.search_time
+            ? String(metadata.search_time)
             : undefined;
+        if (useWorkspaceArtifacts) {
+          return (
+            <CompactArtifactEntry
+              key={artifactId}
+              title="搜索结果"
+              badge={`${totalResults} 个结果`}
+              summary={item.query}
+              icon={<Search className="size-5" aria-hidden="true" />}
+              onOpen={() => onAction({ type: "artifact.open", tab: "search", artifactId })}
+            >
+              <SearchSummary query={item.query} results={item.results} searchTime={searchTime} />
+            </CompactArtifactEntry>
+          );
+        }
         return (
-          <div key={`search-${item.query}-${index}`} className="my-4">
+          <div key={artifactId} className="my-4">
             <SearchCard
               query={item.query}
               totalResults={totalResults}
@@ -333,14 +351,26 @@ export default function ConversationArtifactStack({
           </div>
         );
       })}
-      {editDiffItems.map((item, index) => (
+      {(!useWorkspaceArtifacts || patchArtifacts.length === 0) && editDiffItems.map((item, index) => (
         <ResumeEditDiffCard
           key={`resume-edit-diff-${index}`}
           before={item.before || ""}
           after={item.after || ""}
         />
       ))}
-      {resumeContext && patchItems.length > 0 && (
+      {useWorkspaceArtifacts && patchArtifacts.map(({ artifactId, patch }) => (
+        <CompactArtifactEntry
+          key={artifactId}
+          title="简历修改对比"
+          badge={PATCH_STATUS_LABELS[patch.status]}
+          summary={patch.summary}
+          icon={<FileDiff className="size-5" aria-hidden="true" />}
+          onOpen={() => onAction({ type: "artifact.open", tab: "diff", artifactId })}
+        >
+          <div className="mt-4"><ResumeDiffCard patch={patch} /></div>
+        </CompactArtifactEntry>
+      ))}
+      {!useWorkspaceArtifacts && resumeContext && patchItems.length > 0 && (
         <div className="mb-4 space-y-2">
           <ApplyAllPatchesBar patches={patchItems} />
           {patchItems.map((patch) => (
@@ -374,7 +404,7 @@ export default function ConversationArtifactStack({
             resume={item.resume}
             summary={item.summary}
             onOpenArtifact={useWorkspaceArtifacts
-              ? () => onAction({ type: "artifact.open", tab: "resume" })
+              ? () => onAction({ type: "artifact.open", tab: "resume", artifactId: item.artifactId })
               : undefined}
             onDismiss={() =>
               setDismissedArtifactIds((previous) => {

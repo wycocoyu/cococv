@@ -1,9 +1,9 @@
 import React, { useState } from 'react'
-import { Check, ChevronDown, ChevronUp, X, SkipForward } from 'lucide-react'
+import { Check, ChevronDown, ChevronUp, X, SkipForward, Undo2 } from 'lucide-react'
 import { useOptionalResumeContext, type PendingPatch } from '../../contexts/ResumeContext'
 import { useLocale } from '@/contexts/LocaleContext'
+import { sanitizeRichText } from '@/pages/Workspace/v2/utils/generateHTML'
 import { formatPatchDiffSide, getPatchDiffDisplay } from '../../utils/resumePatch'
-import { AgentSpecialCard } from './AgentSpecialCard'
 import DiffRichContent from './DiffRichContent'
 
 function renderPatchSummary(summary: string): React.ReactNode {
@@ -24,27 +24,24 @@ function renderPatchSummary(summary: string): React.ReactNode {
 
 const COLLAPSE_THRESHOLD = 300
 
+const cardShell = 'min-w-0 overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-sm dark:border-slate-700/80 dark:bg-slate-900'
+const focusRing = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900'
+
 const resolvedVariantStyles = {
   success: {
-    shell: "border-black fresh:border-slate-200 bg-chat-surface",
-    header: "border-black fresh:border-slate-200/70 bg-blue-50/50",
-    title: "text-blue-800",
-    summary: "text-chat-ink-muted",
-    icon: "text-blue-600",
+    header: 'bg-blue-50/50 dark:bg-blue-500/10',
+    title: 'text-blue-800 dark:text-blue-300',
+    icon: 'text-blue-600 dark:text-blue-400',
   },
   default: {
-    shell: "border-black fresh:border-slate-200 bg-chat-surface",
-    header: "border-black fresh:border-slate-200/70 bg-chat-canvas/60",
-    title: "text-chat-ink",
-    summary: "text-chat-ink-muted",
-    icon: "text-chat-ink-muted",
+    header: 'bg-slate-50/60 dark:bg-slate-800/40',
+    title: 'text-slate-700 dark:text-slate-200',
+    icon: 'text-slate-500 dark:text-slate-400',
   },
   muted: {
-    shell: "border-black fresh:border-slate-200/50 bg-chat-canvas/40",
-    header: "border-black fresh:border-slate-200/30 bg-chat-canvas/30",
-    title: "text-chat-ink-muted",
-    summary: "text-chat-ink-muted/80",
-    icon: "text-chat-ink-muted",
+    header: 'bg-slate-50/40 dark:bg-slate-800/20',
+    title: 'text-slate-500 dark:text-slate-400',
+    icon: 'text-slate-400 dark:text-slate-500',
   },
 } as const
 
@@ -53,29 +50,43 @@ function ResolvedPatchCard({
   variant,
   icon,
   label,
+  onUndo,
 }: {
   patch: PendingPatch
   variant: keyof typeof resolvedVariantStyles
   icon: React.ReactNode
   label: string
+  onUndo?: () => void
 }) {
-  const { t } = useLocale()
+  const { t, locale } = useLocale()
+  const undoLabel = t('chat.diff.undo')
   const [detailsExpanded, setDetailsExpanded] = useState(false)
   const [contentExpanded, setContentExpanded] = useState(false)
   const styles = resolvedVariantStyles[variant]
 
   return (
-    <div className={`overflow-hidden rounded-none fresh:rounded-lg border-2 shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm ${styles.shell}`}>
-      <div className={`flex items-center gap-2.5 px-4 py-2.5 ${styles.header}`}>
+    <div className={cardShell}>
+      <div className={`flex flex-wrap items-center gap-2.5 px-4 py-3 ${styles.header}`}>
         <span className={`shrink-0 ${styles.icon}`}>{icon}</span>
         <span className={`shrink-0 text-sm font-semibold ${styles.title}`}>{label}</span>
-        <span className={`min-w-0 flex-1 truncate text-sm ${styles.summary}`}>
+        <span className="min-w-0 flex-1 truncate text-sm text-slate-500 dark:text-slate-400">
           {renderPatchSummary(patch.summary)}
         </span>
+        {onUndo && (
+          <button
+            type="button"
+            onClick={onUndo}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 ${focusRing}`}
+          >
+            <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
+            {undoLabel === 'chat.diff.undo' ? (locale === 'en' ? 'Undo' : '撤销') : undoLabel}
+          </button>
+        )}
         <button
           type="button"
           onClick={() => setDetailsExpanded((value) => !value)}
-          className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs text-blue-700 transition-colors hover:bg-blue-50"
+          aria-expanded={detailsExpanded}
+          className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1.5 text-xs text-blue-700 transition-colors hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-500/10 ${focusRing}`}
         >
           {detailsExpanded ? (
             <>
@@ -92,7 +103,7 @@ function ResolvedPatchCard({
       </div>
 
       {detailsExpanded && (
-        <div className="border-t border-chat-border/60 p-4">
+        <div className="border-t border-slate-200/70 p-4 dark:border-slate-700/70">
           <PatchDiffGrid
             patch={patch}
             expanded={contentExpanded}
@@ -116,6 +127,8 @@ function PatchDiffGrid({
   const { t } = useLocale()
   const beforeDisplay = getPatchDiffDisplay(patch.paths, patch.before)
   const afterDisplay = getPatchDiffDisplay(patch.paths, patch.after)
+  if (beforeDisplay.mode === 'html') beforeDisplay.content = sanitizeRichText(beforeDisplay.content)
+  if (afterDisplay.mode === 'html') afterDisplay.content = sanitizeRichText(afterDisplay.content)
   const beforeText = formatPatchDiffSide(patch.paths, patch.before)
   const afterText = formatPatchDiffSide(patch.paths, patch.after)
   const isLong = beforeText.length > COLLAPSE_THRESHOLD || afterText.length > COLLAPSE_THRESHOLD
@@ -128,7 +141,8 @@ function PatchDiffGrid({
           <button
             type="button"
             onClick={onToggleExpand}
-            className="flex items-center gap-1 text-xs text-chat-accent-deep transition-colors hover:text-chat-accent"
+            aria-expanded={expanded}
+            className={`flex items-center gap-1 rounded-lg text-xs text-blue-700 transition-colors hover:text-blue-600 dark:text-blue-400 ${focusRing}`}
           >
             {expanded ? (
               <>{t('chat.diff.collapse')} <ChevronUp className="h-3.5 w-3.5" /></>
@@ -178,7 +192,7 @@ export function ApplyAllPatchesBar({ patches }: { patches: PendingPatch[] }) {
     <button
       type="button"
       onClick={() => ctx.applyPatches(pending.map(p => p.patch_id))}
-      className="sticky top-2 z-10 mb-1 flex w-full items-center justify-center gap-1.5 rounded-none fresh:rounded-lg border-2 fresh:border border-black fresh:border-slate-200 fresh:border-slate-200 bg-blue-600 py-2.5 text-sm font-semibold text-white shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm transition-all hover:bg-blue-700 hover:shadow-none hover:translate-x-[1px] hover:translate-y-[1px]"
+      className={`sticky top-2 z-10 mb-1 flex w-full items-center justify-center gap-1.5 rounded-xl bg-blue-600 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 ${focusRing}`}
     >
       <Check className="h-4 w-4" />
       {t('chat.diff.applyAll', { n: pending.length })}
@@ -186,10 +200,13 @@ export function ApplyAllPatchesBar({ patches }: { patches: PendingPatch[] }) {
   )
 }
 
-export function ResumeDiffCard({ patch, defaultCollapsed = false }: { patch: PendingPatch; defaultCollapsed?: boolean }) {
-  const { t } = useLocale()
-  // 可选 context：缺失时卡片仍渲染（可读 diff），应用/拒绝按钮 no-op，
-  // 不抛错崩溃（对齐 ConversationArtifactStack 的 useOptionalResumeContext）。
+export function ResumeDiffCard({ patch, defaultCollapsed = false, onUndo }: {
+  patch: PendingPatch
+  defaultCollapsed?: boolean
+  onUndo?: () => void
+}) {
+  const { t, locale } = useLocale()
+  // Provider 外保留可读 diff，禁用无法执行的应用/拒绝操作。
   const ctx = useOptionalResumeContext()
   const applyPatch = ctx?.applyPatch
   const rejectPatch = ctx?.rejectPatch
@@ -197,12 +214,25 @@ export function ResumeDiffCard({ patch, defaultCollapsed = false }: { patch: Pen
   const [collapsed, setCollapsed] = useState(defaultCollapsed)
 
   if (patch.status === 'applied') {
+    const undo = onUndo ?? (ctx?.canUndoPatch?.(patch.patch_id) ? () => ctx.undoPatch(patch.patch_id) : undefined)
     return (
       <ResolvedPatchCard
         patch={patch}
         variant="success"
         icon={<Check className="h-4 w-4" />}
         label={t('chat.diff.applied')}
+        onUndo={undo}
+      />
+    )
+  }
+  if (patch.status === 'undone') {
+    const undoneLabel = t('chat.diff.undone')
+    return (
+      <ResolvedPatchCard
+        patch={patch}
+        variant="muted"
+        icon={<Undo2 className="h-4 w-4" />}
+        label={undoneLabel === 'chat.diff.undone' ? (locale === 'en' ? 'Undone' : '已撤销') : undoneLabel}
       />
     )
   }
@@ -230,12 +260,13 @@ export function ResumeDiffCard({ patch, defaultCollapsed = false }: { patch: Pen
   // 折叠态：一行摘要 + 小号应用/拒绝按钮，点摘要展开看 diff（整份优化多卡时降低 review 负担）
   if (collapsed) {
     return (
-      <div className="overflow-hidden rounded-none fresh:rounded-lg border-2 fresh:border border-black fresh:border-slate-200 fresh:border-slate-200 bg-chat-surface shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm">
+      <div className={cardShell}>
         <div className="flex items-center gap-2 px-3 py-2">
           <button
             type="button"
             onClick={() => setCollapsed(false)}
-            className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+            aria-expanded={false}
+            className={`flex min-w-0 flex-1 items-center gap-1.5 rounded-lg text-left ${focusRing}`}
           >
             <span className="min-w-0 flex-1 truncate text-sm text-chat-ink">
               {renderPatchSummary(patch.summary)}
@@ -247,7 +278,8 @@ export function ResumeDiffCard({ patch, defaultCollapsed = false }: { patch: Pen
           <button
             type="button"
             onClick={() => applyPatch?.(patch.patch_id)}
-            className="inline-flex shrink-0 items-center gap-1 rounded-none fresh:rounded-lg border border-black fresh:border-slate-200 bg-blue-600 px-2.5 py-1 text-xs font-semibold text-white transition-all hover:bg-blue-700"
+            disabled={!applyPatch}
+            className={`inline-flex shrink-0 items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
           >
             <Check className="h-3.5 w-3.5" />
             {t('chat.diff.apply')}
@@ -255,7 +287,9 @@ export function ResumeDiffCard({ patch, defaultCollapsed = false }: { patch: Pen
           <button
             type="button"
             onClick={() => rejectPatch?.(patch.patch_id)}
-            className="inline-flex shrink-0 items-center rounded-none fresh:rounded-lg border border-black fresh:border-slate-200 bg-white px-2 py-1 text-xs text-chat-ink transition-all hover:bg-chat-canvas dark:bg-slate-800 dark:hover:bg-slate-700"
+            disabled={!rejectPatch}
+            className={`inline-flex shrink-0 items-center rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-xs text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 ${focusRing}`}
+            aria-label={t('chat.diff.reject')}
             title={t('chat.diff.reject')}
           >
             <X className="h-3.5 w-3.5" />
@@ -270,17 +304,19 @@ export function ResumeDiffCard({ patch, defaultCollapsed = false }: { patch: Pen
   const isLong = beforeText.length > COLLAPSE_THRESHOLD || afterText.length > COLLAPSE_THRESHOLD
 
   return (
-    <AgentSpecialCard
-      variant="accent"
-      title={renderPatchSummary(patch.summary)}
-      badge={
-        isLong || defaultCollapsed ? (
+    <div className={cardShell}>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/70 bg-blue-50/40 px-4 py-3 dark:border-slate-700/70 dark:bg-blue-500/5">
+        <div className="min-w-0 break-words text-sm font-semibold text-slate-800 dark:text-slate-100">
+          {renderPatchSummary(patch.summary)}
+        </div>
+        {(isLong || defaultCollapsed) && (
           <div className="flex items-center gap-2">
             {isLong && (
               <button
                 type="button"
                 onClick={() => setExpanded(!expanded)}
-                className="flex items-center gap-1 text-xs text-chat-accent-deep transition-colors hover:text-chat-accent"
+                aria-expanded={expanded}
+                className={`flex items-center gap-1 rounded-lg text-xs text-blue-700 transition-colors hover:text-blue-600 dark:text-blue-400 ${focusRing}`}
               >
                 {expanded ? (
                   <>{t('chat.diff.collapse')} <ChevronUp className="h-3.5 w-3.5" /></>
@@ -293,36 +329,38 @@ export function ResumeDiffCard({ patch, defaultCollapsed = false }: { patch: Pen
               <button
                 type="button"
                 onClick={() => setCollapsed(true)}
-                className="flex items-center gap-1 text-xs text-chat-ink-muted transition-colors hover:text-chat-ink"
+                aria-expanded={true}
+                className={`flex items-center gap-1 rounded-lg text-xs text-slate-500 transition-colors hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 ${focusRing}`}
               >
                 {t('chat.diff.collapseCard')} <ChevronUp className="h-3.5 w-3.5" />
               </button>
             )}
           </div>
-        ) : undefined
-      }
-      footer={
-        <div className="flex gap-3">
-          <button
-            type="button"
-            onClick={() => applyPatch?.(patch.patch_id)}
-            className="flex-1 rounded-none fresh:rounded-lg border-2 fresh:border border-black fresh:border-slate-200 fresh:border-slate-200 bg-blue-600 py-2.5 text-sm font-semibold text-white shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm transition-all hover:bg-blue-700 hover:shadow-none hover:translate-x-[1px] hover:translate-y-[1px]"
-          >
-            <Check className="-mt-0.5 mr-1 inline-block h-4 w-4" />
-            {t('chat.diff.apply')}
-          </button>
-          <button
-            type="button"
-            onClick={() => rejectPatch?.(patch.patch_id)}
-            className="flex-1 rounded-none fresh:rounded-lg border-2 fresh:border border-black fresh:border-slate-200 fresh:border-slate-200 bg-white dark:bg-slate-800 py-2.5 text-sm font-medium text-chat-ink shadow-[2px_2px_0px_0px_#000000] fresh:shadow-sm transition-all hover:bg-chat-canvas hover:shadow-none hover:translate-x-[1px] hover:translate-y-[1px] dark:hover:bg-slate-700"
-          >
-            <X className="-mt-0.5 mr-1 inline-block h-4 w-4" />
-            {t('chat.diff.reject')}
-          </button>
-        </div>
-      }
-    >
-      <PatchDiffGrid patch={patch} expanded={expanded} />
-    </AgentSpecialCard>
+        )}
+      </div>
+      <div className="p-4">
+        <PatchDiffGrid patch={patch} expanded={expanded} />
+      </div>
+      <div className="flex gap-3 border-t border-slate-200/70 bg-slate-50/40 px-4 py-3 dark:border-slate-700/70 dark:bg-slate-800/20">
+        <button
+          type="button"
+          onClick={() => applyPatch?.(patch.patch_id)}
+          disabled={!applyPatch}
+          className={`flex-1 rounded-lg bg-blue-600 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`}
+        >
+          <Check className="-mt-0.5 mr-1 inline-block h-4 w-4" />
+          {t('chat.diff.apply')}
+        </button>
+        <button
+          type="button"
+          onClick={() => rejectPatch?.(patch.patch_id)}
+          disabled={!rejectPatch}
+          className={`flex-1 rounded-lg border border-slate-200 bg-white py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 ${focusRing}`}
+        >
+          <X className="-mt-0.5 mr-1 inline-block h-4 w-4" />
+          {t('chat.diff.reject')}
+        </button>
+      </div>
+    </div>
   )
 }

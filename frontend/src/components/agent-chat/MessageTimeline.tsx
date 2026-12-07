@@ -22,7 +22,6 @@ import { ImportSuccessCard, ApplyDoneCard } from "@/components/agent-chat/Import
 import AgentProcessTimeline from "@/components/agent-chat/AgentProcessTimeline";
 import ConversationTurnView, { type ConversationAction } from "@/components/agent-chat/ConversationTurnView";
 import ConversationArtifactStack from "./ConversationArtifactStack";
-import type { ArtifactTab } from "./AgentPdfPreviewPanel";
 import { createHistoryConversationPresentation } from "@/agent-presentation/ConversationSnapshotAdapter";
 import type { PendingPatch } from "@/contexts/ResumeContext";
 import type { Message } from "@/types/chat";
@@ -75,14 +74,14 @@ interface StructuredEventEntry {
 
 interface MessageTimelineProps {
   preferWorkspaceArtifacts?: boolean;
-  onOpenArtifact?: (tab: ArtifactTab) => void;
+  onOpenArtifact?: (tab: Extract<ConversationAction, { type: "artifact.open" }>["tab"], artifactId?: string) => void;
   messages: Message[];
   loadedResumes: LoadedResumeItem[];
   searchResults: SearchResultEntry[];
   resumeEditDiffs: ResumeEditDiffEntry[];
   diagnosisToolEvents: DiagnosisToolEntry[];
   structuredEvents: StructuredEventEntry[];
-  /** 所有 patch（pending / applied / rejected / superseded）按 message_id 渲染到对应历史消息下方。 */
+  /** 所有 patch（含已撤销）按 message_id 渲染到对应历史消息下方。 */
   pendingPatches?: PendingPatch[];
   copiedId: string | null;
   stripResumeEditMarkdown: (content: string) => string;
@@ -181,7 +180,7 @@ export default function MessageTimeline({
     if (action.type === "send_message") {
       onSuggestionClick?.(action.message, action.action);
     } else if (action.type === "artifact.open") {
-      onOpenArtifact?.(action.tab);
+      onOpenArtifact?.(action.tab, action.artifactId);
     } else if (action.type === "search.open") {
       onOpenSearchPanel(action.data as unknown as SearchData);
     } else if (action.type === "resume.open") {
@@ -452,7 +451,7 @@ export default function MessageTimeline({
                     </div>
                   )}
 
-                  {searchForMessage && (
+                  {!preferWorkspaceArtifacts && searchForMessage && (
                     <div className="my-4">
                       <SearchCard
                         query={searchForMessage.data.query}
@@ -471,11 +470,25 @@ export default function MessageTimeline({
                   {preferWorkspaceArtifacts && (
                     <ConversationArtifactStack
                       preferWorkspaceArtifacts
-                      artifacts={[...diagnosisForMessage, ...structuredForMessage].map((data, index) => ({
-                        artifactId: `${msg.id}-${data.type}-${index}`,
-                        kind: data.type,
-                        payload: { ...data },
-                      }))}
+                      artifacts={[
+                        ...[...diagnosisForMessage, ...structuredForMessage].map((data, index) => ({
+                          artifactId: `${msg.id}-${data.type}-${index}`,
+                          kind: data.type,
+                          payload: { ...data },
+                        })).filter((artifact) => ![
+                          "resume_patch", "search", "search_result", "resume_edit_diff",
+                        ].includes(artifact.kind)),
+                        ...patchesForMessage.map((patch) => ({
+                          artifactId: `patch:${patch.patch_id}`,
+                          kind: "resume_patch",
+                          payload: { ...patch },
+                        })),
+                        ...(searchForMessage ? [{
+                          artifactId: `${msg.id}-search`,
+                          kind: "search_result",
+                          payload: { ...searchForMessage.data },
+                        }] : []),
+                      ]}
                       onAction={handleAction}
                       askQuestionHandler={askQuestionHandler}
                     />
@@ -505,7 +518,7 @@ export default function MessageTimeline({
                     />
                   )}
 
-                  {patchesForMessage.length > 0 && (
+                  {!preferWorkspaceArtifacts && patchesForMessage.length > 0 && (
                     <div className="mb-4 space-y-2">
                       <ApplyAllPatchesBar patches={patchesForMessage} />
                       {patchesForMessage.map((patch) => (
