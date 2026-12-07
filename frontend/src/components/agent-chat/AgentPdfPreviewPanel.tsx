@@ -9,11 +9,12 @@ import { DEFAULT_TEMPLATE_SETTINGS } from "@/pages/Builder/settings";
 import { ResumeRenderer } from "@/pages/Builder/templates/ResumeRenderer";
 import type { ResumeDiagnosisStructuredData } from "@/types/resumeDiagnosis";
 import type { AgentCardAction } from "@/services/agentStream";
-import DiagnosisToolCards from "./DiagnosisToolCards";
-import { ResumeSuggestionsStructuredCard } from "./StructuredCardRegistry";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { getReportDocument } from "@/utils/reportArtifact";
 import { ResumeDiffCard } from "./ResumeDiffCard";
 import SearchSummary from "@/components/chat/SearchSummary";
-import type { PendingPatch } from "@/contexts/ResumeContext";
+import { useOptionalResumeContext, type PendingPatch } from "@/contexts/ResumeContext";
 
 export type ArtifactTab = "resume" | "diagnosis" | "suggestions";
 export type WorkspaceArtifactKind = ArtifactTab | "diff" | "search";
@@ -28,11 +29,12 @@ export type WorkspaceSearchPayload = React.ComponentProps<typeof SearchSummary>;
 
 interface AgentPdfPreviewPanelProps {
   artifacts?: WorkspaceArtifact[];
-  activeArtifactId?: string;
+  activeArtifactId?: string | null;
   onSelectArtifact?: (id: string) => void;
+  onQuoteToChat?: (selectedText: string) => void;
   resumeName?: string;
   resumeData?: ResumeData | null;
-  diagnosisArtifact?: ResumeDiagnosisStructuredData | null;
+  diagnosisArtifact?: ResumeDiagnosisStructuredData | Record<string, unknown> | null;
   suggestionsArtifact?: Record<string, unknown> | null;
   activeTab?: ArtifactTab;
   onTabChange?: (tab: ArtifactTab) => void;
@@ -68,13 +70,13 @@ export default function AgentPdfPreviewPanel({
   artifacts,
   activeArtifactId,
   onSelectArtifact,
+  onQuoteToChat,
   resumeName,
   resumeData,
   diagnosisArtifact,
   suggestionsArtifact,
   activeTab,
   onTabChange,
-  onArtifactAction,
   pdfBlob,
   loading,
   progress,
@@ -88,26 +90,42 @@ export default function AgentPdfPreviewPanel({
 }: AgentPdfPreviewPanelProps) {
   const { t } = useLocale();
   const dynamicMode = artifacts !== undefined;
+  const resumeContext = useOptionalResumeContext();
+  const homeId = dynamicMode ? "resume-live" : "resume";
   const [localArtifactId, setLocalArtifactId] = useState<string>();
-  const tabs = useMemo<WorkspaceArtifact[]>(() => artifacts ?? [
-    ...(resumeData || pdfBlob ? [{ id: "resume", kind: "resume" as const, title: "简历产物", payload: resumeData }] : []),
-    ...(diagnosisArtifact ? [{ id: "diagnosis", kind: "diagnosis" as const, title: "诊断报告", payload: diagnosisArtifact }] : []),
-    ...(suggestionsArtifact ? [{ id: "suggestions", kind: "suggestions" as const, title: "修改建议", payload: suggestionsArtifact }] : []),
-  ], [artifacts, resumeData, pdfBlob, diagnosisArtifact, suggestionsArtifact]);
-  const requestedId = (dynamicMode ? activeArtifactId : activeTab) ?? localArtifactId;
-  const selectedArtifact = tabs.find((artifact) => artifact.id === requestedId) ?? tabs[0];
-  const selectedId = selectedArtifact?.id;
-  const isResume = selectedArtifact?.kind === "resume";
+  const [artifactListOpen, setArtifactListOpen] = useState(false);
+  const workspaceArtifacts = useMemo<WorkspaceArtifact[]>(() => {
+    const items = artifacts ?? [
+      ...(diagnosisArtifact ? [{ id: "diagnosis", kind: "diagnosis" as const, title: "诊断报告", payload: diagnosisArtifact }] : []),
+      ...(suggestionsArtifact ? [{ id: "suggestions", kind: "suggestions" as const, title: "修改建议", payload: suggestionsArtifact }] : []),
+    ];
+    return items.some((artifact) => artifact.id === homeId && artifact.kind === "resume")
+      ? items
+      : [{ id: homeId, kind: "resume", title: "当前简历", payload: resumeData }, ...items];
+  }, [artifacts, homeId, resumeData, diagnosisArtifact, suggestionsArtifact]);
+  const requestedId = activeArtifactId !== undefined ? activeArtifactId : !dynamicMode && activeTab !== undefined ? activeTab : localArtifactId;
+  const homeArtifact = workspaceArtifacts.find((artifact) => artifact.id === homeId)!;
+  const selectedArtifact = workspaceArtifacts.find((artifact) => artifact.id === requestedId) ?? homeArtifact;
+  const selectedId = selectedArtifact.id;
+  const isResume = selectedArtifact.kind === "resume";
+  const isSecondary = selectedId !== homeId;
   const workspaceId = useId();
-  const tabListHasFocus = useRef(false);
-  const tabRefs = useRef(new Map<string, HTMLButtonElement>());
   const isWorkspace = dynamicMode || resumeData !== undefined || diagnosisArtifact !== undefined || suggestionsArtifact !== undefined;
+  const report = useMemo(() => selectedArtifact.kind === "diagnosis" || selectedArtifact.kind === "suggestions"
+    ? getReportDocument(selectedArtifact.payload as Record<string, unknown>, selectedArtifact.kind)
+    : null, [selectedArtifact]);
+  const patches = selectedArtifact.kind === "diff"
+    ? (Array.isArray(selectedArtifact.payload) ? selectedArtifact.payload : [selectedArtifact.payload]) as PendingPatch[]
+    : [];
+  const currentPatches = patches.map((patch) => resumeContext?.pendingPatches.find((current) => current.patch_id === patch.patch_id) ?? patch);
+  const appliedPatchIds = currentPatches.filter((patch) => patch.status === "applied").map((patch) => patch.patch_id);
+  const canUndo = appliedPatchIds.length > 0 && resumeContext?.canUndoPatches(appliedPatchIds);
   const resumePreviews = useMemo(() => {
-    const resumes = tabs.filter((artifact) => artifact.kind === "resume");
+    const resumes = workspaceArtifacts.filter((artifact) => artifact.kind === "resume");
     return new Map(resumes.map((artifact) => {
       const data = (artifact.payload as ResumeData | null | undefined) ?? resumeData;
       // The legacy PDF belongs to the current resume, not other resume artifacts.
-      const blob = (resumeData ? data?.id === resumeData.id : resumes.length === 1) ? pdfBlob : null;
+      const blob = (resumeData ? data?.id === resumeData.id : artifact.id === homeId) ? pdfBlob : null;
       const structured = data && !blob ? toBuilderResumeData({
         ...data,
         // Builder's fallback section metadata omits full-time work experience.
@@ -115,34 +133,90 @@ export default function AgentPdfPreviewPanel({
       }) : null;
       return [artifact.id, { data, blob, structured }] as const;
     }));
-  }, [tabs, resumeData, pdfBlob]);
-  const selectedPdfBlob = selectedId === undefined ? null : resumePreviews.get(selectedId)?.blob;
+  }, [workspaceArtifacts, homeId, resumeData, pdfBlob]);
+  const selectedPdfBlob = resumePreviews.get(selectedId)?.blob;
 
-  const selectTab = (artifact: WorkspaceArtifact) => {
+  const selectArtifact = (artifact: WorkspaceArtifact) => {
     setLocalArtifactId(artifact.id);
-    if (dynamicMode) onSelectArtifact?.(artifact.id);
+    setArtifactListOpen(false);
+    if (dynamicMode || activeArtifactId !== undefined) onSelectArtifact?.(artifact.id);
     else onTabChange?.(artifact.kind as ArtifactTab);
-    tabRefs.current.get(artifact.id)?.focus();
   };
 
-  const handleTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>, index: number) => {
-    let nextIndex: number;
-    switch (event.key) {
-      case "ArrowRight": nextIndex = (index + 1) % tabs.length; break;
-      case "ArrowLeft": nextIndex = (index - 1 + tabs.length) % tabs.length; break;
-      case "Home": nextIndex = 0; break;
-      case "End": nextIndex = tabs.length - 1; break;
-      default: return;
-    }
-    event.preventDefault();
-    selectTab(tabs[nextIndex]);
-  };
+  const readerRef = useRef<HTMLElement>(null);
+  const quotingEnabled = Boolean(onQuoteToChat);
+  const [quote, setQuote] = useState<{ id: string; text: string } | null>(null);
+  const capturedQuote = useRef<typeof quote>(null);
+  const [reportFeedback, setReportFeedback] = useState<{ id: string; message: string; error?: boolean } | null>(null);
 
   useEffect(() => {
-    if (tabListHasFocus.current && selectedId !== undefined) {
-      tabRefs.current.get(selectedId)?.focus();
+    setQuote(null);
+    capturedQuote.current = null;
+    setReportFeedback(null);
+    setArtifactListOpen(false);
+    if (!report || concealed || !quotingEnabled) return;
+    const handleSelection = () => {
+      const selection = window.getSelection();
+      const reader = readerRef.current;
+      const text = selection?.toString().trim() || "";
+      const inside = reader && selection?.anchorNode && selection.focusNode
+        && reader.contains(selection.anchorNode) && reader.contains(selection.focusNode);
+      setQuote(inside && text.length >= 2 ? { id: selectedId, text } : null);
+    };
+    const reader = readerRef.current;
+    document.addEventListener("selectionchange", handleSelection);
+    return () => {
+      document.removeEventListener("selectionchange", handleSelection);
+      const selection = window.getSelection();
+      if (selection?.anchorNode && selection.focusNode && reader?.contains(selection.anchorNode) && reader.contains(selection.focusNode)) {
+        selection.removeAllRanges();
+      }
+    };
+  }, [selectedId, report?.markdown, concealed, quotingEnabled]);
+
+  const captureQuote = (event: React.MouseEvent | React.PointerEvent) => {
+    event.preventDefault();
+    capturedQuote.current = quote;
+  };
+
+  const handleQuote = () => {
+    const selected = capturedQuote.current ?? quote;
+    capturedQuote.current = null;
+    setQuote(null);
+    window.getSelection()?.removeAllRanges();
+    if (selected?.id === selectedId) onQuoteToChat?.(selected.text);
+  };
+
+  const handleReportCopy = async () => {
+    if (!report) return;
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(report.markdown);
+      setReportFeedback({ id: selectedId, message: "已复制 Markdown" });
+    } catch {
+      setReportFeedback({ id: selectedId, message: "复制失败，请选择正文手动复制。", error: true });
     }
-  }, [selectedId]);
+  };
+
+  const handleReportDownload = () => {
+    if (!report) return;
+    let url: string | undefined;
+    const link = document.createElement("a");
+    try {
+      url = URL.createObjectURL(new Blob([report.markdown], { type: "text/markdown;charset=utf-8" }));
+      const filename = report.title.replace(/\.md$/i, "").replace(/[<>:"/\\|?*\u0000-\u001f]/g, "-").replace(/^\.+|[. ]+$/g, "").trim().slice(0, 100) || "report";
+      link.href = url;
+      link.download = `${filename}.md`;
+      document.body.appendChild(link);
+      link.click();
+      setReportFeedback({ id: selectedId, message: "已发起 Markdown 下载" });
+    } catch {
+      setReportFeedback({ id: selectedId, message: "下载失败，请复制正文后另存为 .md 文件。", error: true });
+    } finally {
+      link.remove();
+      if (url) URL.revokeObjectURL(url);
+    }
+  };
 
   const containerRef = useRef<HTMLDivElement>(null);
   const [autoScale, setAutoScale] = useState(1);
@@ -255,6 +329,17 @@ export default function AgentPdfPreviewPanel({
             )}
           </div>
           <div className="inline-flex shrink-0 flex-wrap items-center gap-0.5 rounded-xl border border-slate-200/90 bg-white/95 p-1 shadow-sm dark:border-slate-700/80 dark:bg-slate-900/95">
+            {workspaceArtifacts.length > 1 && (
+              <button
+                type="button"
+                aria-expanded={artifactListOpen}
+                aria-controls={`${workspaceId}-artifacts`}
+                onClick={() => setArtifactListOpen((open) => !open)}
+                className="rounded-lg px-2.5 py-1.5 text-xs text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-slate-400 dark:hover:bg-slate-800"
+              >
+                产物 {workspaceArtifacts.length}
+              </button>
+            )}
             {isResume && onSave && (
               <button
                 type="button"
@@ -332,53 +417,55 @@ export default function AgentPdfPreviewPanel({
             </button>
           </div>
         </div>
-        {tabs.length > 0 && (
-          <div
-            role="tablist"
-            aria-label="简历产物工作台"
-            onFocus={() => { tabListHasFocus.current = true; }}
-            onBlur={(event) => { tabListHasFocus.current = event.currentTarget.contains(event.relatedTarget); }}
-            className="mt-3 flex flex-wrap gap-1 rounded-xl bg-slate-100 p-1 dark:bg-slate-900"
-          >
-            {tabs.map((tab, index) => (
+        {artifactListOpen && (
+          <nav id={`${workspaceId}-artifacts`} aria-label="产物列表" className="mt-2 max-h-60 overflow-auto rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-700 dark:bg-slate-900">
+            {workspaceArtifacts.map((artifact) => (
               <button
-                key={tab.id}
-                ref={(node) => {
-                  if (node) tabRefs.current.set(tab.id, node);
-                  else tabRefs.current.delete(tab.id);
-                }}
-                id={`${workspaceId}-tab-${encodeURIComponent(tab.id)}`}
-                role="tab"
+                key={artifact.id}
                 type="button"
-                aria-selected={selectedId === tab.id}
-                aria-controls={`${workspaceId}-panel-${encodeURIComponent(tab.id)}`}
-                tabIndex={selectedId === tab.id ? 0 : -1}
-                onClick={() => selectTab(tab)}
-                onKeyDown={(event) => handleTabKeyDown(event, index)}
-                className={`flex-1 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
-                  selectedId === tab.id
-                    ? "bg-white text-slate-900 shadow-sm dark:bg-slate-800 dark:text-slate-100"
-                    : "text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
-                }`}
+                aria-current={selectedId === artifact.id ? "true" : undefined}
+                onClick={() => selectArtifact(artifact)}
+                className="block w-full truncate rounded-lg px-3 py-2 text-left text-xs text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-slate-200 dark:hover:bg-slate-800"
               >
-                {tab.title}
-                {tab.badge && <span className="ml-1.5 rounded-full bg-slate-200/70 px-1.5 py-0.5 text-[10px] dark:bg-slate-700">{tab.badge}</span>}
+                {artifact.title}
+                {artifact.badge && <span className="ml-2 text-slate-400">{artifact.badge}</span>}
               </button>
             ))}
-          </div>
+          </nav>
         )}
       </div>
 
-      {tabs.map((artifact) => {
+      {isSecondary && (
+        <div className="flex h-11 shrink-0 items-center gap-2 border-b border-slate-200 px-3 dark:border-slate-800">
+          <button type="button" onClick={() => selectArtifact(homeArtifact)} className="shrink-0 rounded-lg px-2 py-1.5 text-xs text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-slate-400 dark:hover:bg-slate-800">
+            ← 返回简历
+          </button>
+          <h3 className="min-w-0 flex-1 truncate text-center text-[13px] font-semibold text-slate-700 dark:text-slate-200" title={report?.title || selectedArtifact.title}>{report?.title || selectedArtifact.title}</h3>
+          {report && (
+            <div className="flex shrink-0 gap-1">
+              <button type="button" onClick={handleReportCopy} className="rounded-lg px-2 py-1.5 text-xs text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-slate-300 dark:hover:bg-slate-800">复制</button>
+              <button type="button" onClick={handleReportDownload} className="rounded-lg px-2 py-1.5 text-xs text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-slate-300 dark:hover:bg-slate-800">下载 .md</button>
+            </div>
+          )}
+          {canUndo && (
+            <button type="button" onClick={() => resumeContext?.undoPatches(appliedPatchIds)} className="shrink-0 rounded-lg px-2 py-1.5 text-xs text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-slate-300 dark:hover:bg-slate-800">撤销修改</button>
+          )}
+        </div>
+      )}
+      {reportFeedback?.id === selectedId && (
+        <p role={reportFeedback.error ? "alert" : "status"} className={`shrink-0 px-5 py-2 text-xs ${reportFeedback.error ? "text-red-600 dark:text-red-400" : "text-slate-500 dark:text-slate-400"}`}>{reportFeedback.message}</p>
+      )}
+
+      {workspaceArtifacts.map((artifact) => {
         const preview = resumePreviews.get(artifact.id);
-        const suggestions = artifact.kind === "suggestions" ? artifact.payload as Record<string, unknown> : null;
         return (
           <div
             key={artifact.id}
             ref={artifact.id === selectedId && artifact.kind === "resume" ? containerRef : undefined}
             id={`${workspaceId}-panel-${encodeURIComponent(artifact.id)}`}
-            role="tabpanel"
-            aria-labelledby={`${workspaceId}-tab-${encodeURIComponent(artifact.id)}`}
+            role="region"
+            aria-label={artifact.title}
+            data-artifact-id={artifact.id}
             tabIndex={0}
             hidden={selectedId !== artifact.id}
             className={`relative min-h-0 flex-1 overflow-auto bg-chat-canvas dark:bg-slate-950 ${artifact.kind === "resume" ? "" : "p-4"}`}
@@ -418,40 +505,41 @@ export default function AgentPdfPreviewPanel({
                 </div>
               </div>
             )}
-            {artifact.kind === "diagnosis" && (
-              <DiagnosisToolCards items={[artifact.payload as ResumeDiagnosisStructuredData]} onActionClick={onArtifactAction} />
+            {artifact.id === selectedId && report && (
+              <article ref={readerRef} data-report-reader aria-label={report.title} className="prose prose-sm prose-slate max-w-none break-words p-2 prose-headings:font-semibold prose-pre:overflow-x-auto dark:prose-invert">
+                <ReactMarkdown remarkPlugins={[remarkGfm]}>{report.markdown}</ReactMarkdown>
+              </article>
             )}
-            {suggestions && (
-              <ResumeSuggestionsStructuredCard
-                data={{
-                  ...suggestions,
-                  type: "resume_suggestions",
-                  payload: (suggestions.payload ?? suggestions) as Record<string, unknown>,
-                }}
-                onAction={onArtifactAction}
-              />
+            {artifact.id === selectedId && artifact.kind === "diff" && (
+              <div className="space-y-3">
+                {currentPatches.map((patch) => <ResumeDiffCard key={patch.patch_id} patch={patch} defaultExpanded />)}
+              </div>
             )}
-            {artifact.kind === "diff" && <ResumeDiffCard patch={artifact.payload as PendingPatch} />}
-            {artifact.kind === "search" && <SearchSummary {...artifact.payload as WorkspaceSearchPayload} />}
+            {artifact.id === selectedId && artifact.kind === "search" && <SearchSummary {...artifact.payload as WorkspaceSearchPayload} />}
+            {artifact.id === selectedId && artifact.kind === "resume" && !preview?.data && !preview?.blob && (
+              <div role="status" className="flex min-h-[320px] h-full items-center justify-center px-6 text-center text-sm text-chat-ink-muted">
+                {loading ? (
+                  <div>
+                    <div className="mx-auto mb-3 size-8 animate-spin rounded-full border-2 border-blue-500 border-t-transparent" />
+                    {progress || t("chat.preview.renderingMsg")}
+                  </div>
+                ) : error ? (
+                  <div>
+                    <p className="text-red-600 dark:text-red-400">{error}</p>
+                    <button type="button" onClick={onRerender} className="mt-4 rounded-xl px-3 py-1.5 text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-slate-800">
+                      {t("chat.preview.retry")}
+                    </button>
+                  </div>
+                ) : "暂无产物，请先在对话中选择或创建简历。"}
+              </div>
+            )}
           </div>
         );
       })}
 
-      {(!selectedArtifact || (isResume && !resumePreviews.get(selectedArtifact.id)?.data && !selectedPdfBlob)) && (
-        <div role="status" className="flex min-h-[320px] flex-1 items-center justify-center px-6 text-center text-sm text-chat-ink-muted">
-          {!dynamicMode && loading ? (
-            <div>
-              <div className="mx-auto mb-3 size-8 animate-spin rounded-full border-2 border-blue-500 border-t-transparent" />
-              {progress || t("chat.preview.renderingMsg")}
-            </div>
-          ) : !dynamicMode && error ? (
-            <div>
-              <p className="text-red-600 dark:text-red-400">{error}</p>
-              <button type="button" onClick={onRerender} className="mt-4 rounded-xl px-3 py-1.5 text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-slate-800">
-                {t("chat.preview.retry")}
-              </button>
-            </div>
-          ) : "暂无产物，请先在对话中选择或创建简历。"}
+      {!concealed && onQuoteToChat && quote?.id === selectedId && (
+        <div className="pointer-events-none absolute inset-x-0 bottom-5 z-20 flex justify-center">
+          <button type="button" data-testid="quote-to-chat-btn" onPointerDown={captureQuote} onMouseDown={captureQuote} onClick={handleQuote} className="pointer-events-auto rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">引用到对话</button>
         </div>
       )}
 

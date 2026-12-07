@@ -624,6 +624,7 @@ function CocoChatContent() {
   }, []);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
+  const composerRef = useRef<HTMLTextAreaElement>(null);
   const [sessionsRefreshKey, setSessionsRefreshKey] = useState(0);
   const [isDesktop, setIsDesktop] = useState(true);
   const [isLoadingSession, setIsLoadingSession] = useState(false);
@@ -1579,16 +1580,19 @@ function CocoChatContent() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [handleSSEEvent, receiveAppliedPatch]),
   });
-  const workspaceArtifacts = useMemo<WorkspaceArtifact[]>(() => {
+  const { artifacts: workspaceArtifacts, artifactAliases } = useMemo(() => {
     const artifacts = new Map<string, WorkspaceArtifact>();
+    const artifactAliases = new Map<string, string>();
     for (const entry of loadedResumes) {
       if (!entry.resumeData) continue;
-      artifacts.set(`resume:${entry.id}`, {
-        id: `resume:${entry.id}`, kind: "resume", title: entry.name,
+      const id = entry.id === selectedResumeId ? "resume-live" : `resume:${entry.id}`;
+      artifactAliases.set(`resume:${entry.id}`, id);
+      artifacts.set(id, {
+        id, kind: "resume", title: entry.name,
         payload: entry.id === selectedResumeId ? resumeData ?? entry.resumeData : entry.resumeData,
       });
     }
-    const legacyArtifacts = (messageId: string) => [
+    const legacyArtifacts = (messageId: string): ConversationRunState["artifacts"] => [
       ...[
         ...diagnosisToolEvents.filter((item) => item.messageId === messageId).map((item) => ({ ...item.data })),
         ...structuredEvents.filter((item) => item.messageId === messageId).map((item) => item.data),
@@ -1598,22 +1602,36 @@ function CocoChatContent() {
       })),
     ];
     const sources = [
-      ...messages.flatMap((message) => message.turnSnapshot?.artifacts ?? legacyArtifacts(message.id)),
-      ...(currentRunState.artifacts.length ? currentRunState.artifacts : legacyArtifacts("current")),
+      ...messages.flatMap((message) => (message.turnSnapshot?.artifacts ?? legacyArtifacts(message.id)).map((source) => ({ ...source, turnId: message.id }))),
+      ...(currentRunState.artifacts.length ? currentRunState.artifacts : legacyArtifacts("current")).map((source) => ({ ...source, turnId: "current" })),
     ];
-    const representedPatches = new Set<string>();
+    const representedPatches = new Map<string, string>();
+    const turnReviews = new Map<string, { id: string; patches: PendingPatch[] }>();
+    const addReviewPatch = (turnId: string, sourceId: string, patch: PendingPatch) => {
+      const existingId = representedPatches.get(patch.patch_id);
+      if (existingId) {
+        artifactAliases.set(sourceId, existingId);
+        return;
+      }
+      const review = turnReviews.get(turnId) ?? { id: sourceId, patches: [] };
+      review.patches.push(patch);
+      turnReviews.set(turnId, review);
+      representedPatches.set(patch.patch_id, review.id);
+      artifactAliases.set(sourceId, review.id);
+      artifactAliases.set(`patch:${patch.patch_id}`, review.id);
+    };
     for (const source of sources) {
       const { payload, artifactId: id } = source;
-      if (isResumeDiagnosisStructuredData(payload)) {
-        artifacts.set(id, { id, kind: "diagnosis", title: "诊断报告", badge: `${payload.summary.overall_score}/100`, payload });
+      if (source.kind === "resume_diagnosis" || isResumeDiagnosisStructuredData(payload)) {
+        artifacts.set(id, { id, kind: "diagnosis", title: "诊断报告", payload });
       } else if (source.kind === "resume_suggestions" || payload.type === "resume_suggestions") {
         artifacts.set(id, { id, kind: "suggestions", title: "修改建议", payload });
       } else if ((source.kind === "search" || source.kind === "search_result") && typeof payload.query === "string" && Array.isArray(payload.results)) {
         artifacts.set(id, { id, kind: "search", title: payload.query, badge: `${payload.results.length}`, payload });
       } else if (source.kind === "resume_patch" && typeof payload.patch_id === "string") {
-        representedPatches.add(payload.patch_id);
-        const patch = pendingPatches.find((item) => item.patch_id === payload.patch_id) ?? payload;
-        artifacts.set(id, { id, kind: "diff", title: String(patch.summary || "简历修改"), payload: patch });
+        const current = pendingPatches.find((item) => item.patch_id === payload.patch_id);
+        const patch = current ?? payload as unknown as PendingPatch;
+        addReviewPatch(current?.message_id ?? source.turnId, id, patch);
       } else if (source.kind === "resume_generated" && payload.resume && typeof payload.resume === "object") {
         artifacts.set(id, {
           id, kind: "resume", title: String(payload.summary || "生成的简历"),
@@ -1623,15 +1641,18 @@ function CocoChatContent() {
     }
     for (const patch of pendingPatches) {
       if (representedPatches.has(patch.patch_id)) continue;
-      const id = `patch:${patch.patch_id}`;
-      artifacts.set(id, { id, kind: "diff", title: patch.summary || "简历修改", payload: patch });
+      addReviewPatch(patch.message_id, `patch:${patch.patch_id}`, patch);
     }
-    return [...artifacts.values()];
+    for (const review of turnReviews.values()) {
+      artifacts.set(review.id, { id: review.id, kind: "diff", title: "本轮简历修改", payload: review.patches });
+    }
+    return { artifacts: [...artifacts.values()], artifactAliases };
   }, [loadedResumes, selectedResumeId, resumeData, messages, diagnosisToolEvents, structuredEvents, searchResults, currentRunState.artifacts, pendingPatches]);
   const isResumePreviewActive = workspaceArtifacts.length > 0;
   const handleOpenArtifact = useCallback((kind: WorkspaceArtifactKind, artifactId?: string) => {
-    const artifact = artifactId
-      ? workspaceArtifacts.find((item) => item.id === artifactId)
+    const targetId = artifactId ? artifactAliases.get(artifactId) ?? artifactId : undefined;
+    const artifact = targetId
+      ? workspaceArtifacts.find((item) => item.id === targetId)
       : [...workspaceArtifacts].reverse().find((item) => item.kind === kind);
     if (!artifact) return;
     setPreviewConcealed(false);
@@ -1639,7 +1660,7 @@ function CocoChatContent() {
     if (artifact.kind === "resume" && artifact.id.startsWith("resume:")) {
       setSelectedResumeId(artifact.id.slice("resume:".length));
     }
-  }, [workspaceArtifacts]);
+  }, [workspaceArtifacts, artifactAliases]);
 
   const currentThought = useMemo(
     () => deriveThoughtText(currentRunState.process),
@@ -4661,6 +4682,7 @@ function CocoChatContent() {
       isResumePreviewActive={isResumePreviewActive}
       pendingAttachments={pendingAttachments}
       fileInputRef={fileInputRef}
+      textareaRef={composerRef}
       onSubmit={handleSubmit}
       onInputChange={setInput}
       onKeyDown={handleComposerKeyDown}
@@ -4953,10 +4975,23 @@ function CocoChatContent() {
               resumeName={selectedLoadedResume?.name}
               resumeData={selectedLoadedResume?.resumeData}
               artifacts={workspaceArtifacts}
-              activeArtifactId={activeArtifactId}
+              activeArtifactId={activeArtifactId ? artifactAliases.get(activeArtifactId) ?? activeArtifactId : undefined}
               onSelectArtifact={(id) => {
+                if (id === "resume-live") {
+                  setActiveArtifactId("resume-live");
+                  return;
+                }
                 const artifact = workspaceArtifacts.find((item) => item.id === id);
                 if (artifact) handleOpenArtifact(artifact.kind, id);
+              }}
+              onQuoteToChat={(quoted) => {
+                setInput((current) => `${current ? `${current}\n\n` : ""}> ${quoted.replace(/\n+/g, "\n> ")}\n\n`);
+                setPreviewConcealed(window.matchMedia("(max-width: 1023px)").matches);
+                requestAnimationFrame(() => {
+                  composerRef.current?.focus();
+                  const length = composerRef.current?.value.length ?? 0;
+                  composerRef.current?.setSelectionRange(length, length);
+                });
               }}
               onArtifactAction={(msg, action) => void sendUserTextMessage(msg, undefined, undefined, false, false, action)}
               pdfBlob={selectedResumePdfState.blob}

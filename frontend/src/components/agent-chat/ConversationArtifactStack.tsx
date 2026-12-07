@@ -1,5 +1,8 @@
 import { useId, useState, type ReactNode } from "react";
-import { FileDiff, ListChecks, Search, Stethoscope } from "lucide-react";
+import { Search } from "lucide-react";
+import { TurnResumeChangesCard } from "./TurnResumeChangesCard";
+import { ReportPaperArtifactCard } from "./ReportPaperArtifactCard";
+import { getReportDocument } from "@/utils/reportArtifact";
 
 import DiagnosisToolCards from "@/components/agent-chat/DiagnosisToolCards";
 import {
@@ -241,21 +244,20 @@ export default function ConversationArtifactStack({
         : artifact.kind;
     return [{ artifactId: artifact.artifactId, data: { ...payload, type } as StructuredEventData }];
   });
-  const suggestionItems = useWorkspaceArtifacts
-    ? structuredArtifacts.flatMap((item) => {
-        const suggestions = item.data.payload?.suggestions;
-        return item.data.type === "resume_suggestions" && Array.isArray(suggestions) && suggestions.length > 0
-          ? [{ ...item, count: suggestions.length }]
-          : [];
-      })
-    : [];
+  const reportItems = useWorkspaceArtifacts ? artifacts.flatMap((artifact) => {
+    const kind: "diagnosis" | "suggestions" | null = artifact.kind === "resume_diagnosis" ? "diagnosis"
+      : artifact.kind === "resume_suggestions" ? "suggestions" : null;
+    return kind ? [{ artifactId: artifact.artifactId, kind, ...getReportDocument(artifact.payload, kind) }] : [];
+  }) : [];
+  const appliedPatchIds = patchItems.filter((patch) => patch.status === "applied").map((patch) => patch.patch_id);
+  const canUndoTurn = resumeContext?.canUndoPatches(appliedPatchIds);
   const structuredItems = structuredArtifacts
     .filter((item) => !useWorkspaceArtifacts || item.data.type !== "resume_suggestions")
     .map((item) => item.data);
 
   if (
     diagnosisItems.length === 0 &&
-    suggestionItems.length === 0 &&
+    reportItems.length === 0 &&
     searchItems.length === 0 &&
     editDiffItems.length === 0 &&
     patchItems.length === 0 &&
@@ -267,22 +269,19 @@ export default function ConversationArtifactStack({
   }
   return (
     <div className={className}>
-      {useWorkspaceArtifacts ? diagnosisItems.map((item) => (
-        <CompactArtifactEntry
-          key={item.artifactId}
-          title="简历诊断报告"
-          badge={`综合评分 ${item.data.summary.overall_score}/100`}
-          summary={item.data.details.overall_evaluation}
-          icon={<Stethoscope className="size-5" aria-hidden="true" />}
-          onOpen={() => onAction({ type: "artifact.open", tab: "diagnosis", artifactId: item.artifactId })}
-        >
-          <DiagnosisToolCards
-            items={[item.data]}
-            className="mt-4"
-            onActionClick={(message, action) => onAction({ type: "send_message", message, action })}
-          />
-        </CompactArtifactEntry>
-      )) : diagnosisItems.length > 0 && (
+      {reportItems.length > 0 && (
+        <div className="my-2 flex flex-wrap gap-3">
+          {reportItems.map((item) => (
+            <ReportPaperArtifactCard
+              key={item.artifactId}
+              title={item.title}
+              previewLines={item.previewLines}
+              onOpen={() => onAction({ type: "artifact.open", tab: item.kind, artifactId: item.artifactId })}
+            />
+          ))}
+        </div>
+      )}
+      {!useWorkspaceArtifacts && diagnosisItems.length > 0 && (
         <DiagnosisToolCards
           items={diagnosisItems.map((item) => item.data)}
           className="mb-4 mt-2"
@@ -291,22 +290,6 @@ export default function ConversationArtifactStack({
           }
         />
       )}
-      {suggestionItems.map((item) => (
-        <CompactArtifactEntry
-          key={item.artifactId}
-          title="修改建议清单"
-          badge={`${item.count} 条建议`}
-          icon={<ListChecks className="size-5" aria-hidden="true" />}
-          onOpen={() => onAction({ type: "artifact.open", tab: "suggestions", artifactId: item.artifactId })}
-        >
-          <StructuredCards
-            items={[item.data]}
-            className="mt-4"
-            askQuestionHandler={askQuestionHandler}
-            onAction={(message, action) => onAction({ type: "send_message", message, action })}
-          />
-        </CompactArtifactEntry>
-      ))}
       {searchItems.map(({ artifactId, data: item }) => {
         const metadata =
           item.metadata && typeof item.metadata === "object"
@@ -358,18 +341,14 @@ export default function ConversationArtifactStack({
           after={item.after || ""}
         />
       ))}
-      {useWorkspaceArtifacts && patchArtifacts.map(({ artifactId, patch }) => (
-        <CompactArtifactEntry
-          key={artifactId}
-          title="简历修改对比"
-          badge={PATCH_STATUS_LABELS[patch.status]}
-          summary={patch.summary}
-          icon={<FileDiff className="size-5" aria-hidden="true" />}
-          onOpen={() => onAction({ type: "artifact.open", tab: "diff", artifactId })}
-        >
-          <div className="mt-4"><ResumeDiffCard patch={patch} /></div>
-        </CompactArtifactEntry>
-      ))}
+      {useWorkspaceArtifacts && patchItems.length > 0 && (
+        <TurnResumeChangesCard
+          patches={patchItems}
+          onReview={() => onAction({ type: "artifact.open", tab: "diff", artifactId: patchArtifacts[0].artifactId })}
+          onSelectPatch={(patchId) => onAction({ type: "artifact.open", tab: "diff", artifactId: patchArtifacts.find((item) => item.patch.patch_id === patchId)!.artifactId })}
+          onUndoTurn={canUndoTurn ? () => resumeContext!.undoPatches(appliedPatchIds) : undefined}
+        />
+      )}
       {!useWorkspaceArtifacts && resumeContext && patchItems.length > 0 && (
         <div className="mb-4 space-y-2">
           <ApplyAllPatchesBar patches={patchItems} />
