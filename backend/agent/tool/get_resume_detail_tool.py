@@ -40,7 +40,11 @@ class GetResumeDetailTool(BaseTool):
 
     async def execute(self, resume_id: str) -> ToolResult:
         if not self.user_id:
-            return ToolResult(error="无法确定当前用户身份。")
+            return ToolResult(
+                output="当前是本地免登录会话，无法从云端加载简历详情（用户的已有简历保存在浏览器本地）。"
+                "请调用 show_resume 打开本地简历选择器，或引导用户粘贴简历内容、上传文件，"
+                "或聊聊经历从零创建。严禁向用户索要本地文件路径。",
+            )
         if not resume_id or not str(resume_id).strip():
             return ToolResult(error="缺少 resume_id,请先用 list_resumes 拿到简历 ID。")
 
