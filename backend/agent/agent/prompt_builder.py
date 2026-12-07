@@ -20,6 +20,15 @@ from backend.core.logger import get_logger
 
 logger = get_logger(__name__)
 
+# 完整 resume-diagnosis / resume-suggest SKILL.md 由 cv_analyzer_agent 与
+# cv_suggestions_agent 的子 LLM 自行加载（见 resume_diagnosis_engine._skill_system_prompt），
+# 主 orchestrator 只保留编排与转述要求，避免每轮把数千字规则集重复塞进 system prompt。
+_ORCHESTRATOR_GUIDANCE = (
+    "## Resume Skills Guidance\n"
+    "诊断调用 cv_analyzer_agent，修改建议调用 cv_suggestions_agent，完整规则集已由这两个子工具自行加载。\n"
+    "拿到报告后只向用户转述 3-5 条中文要点，不复述报告全文，不改动或推翻其中的评分、问题与依据。"
+)
+
 
 class PromptBuilder:
     """按会话构造动态 prompt；skills 缓存跨轮共享。"""
@@ -136,27 +145,16 @@ class PromptBuilder:
             return ""
 
     def build_skill_addendum(self, user_input: str) -> str:
-        """仅按需加载 resume 领域技能（不注入通用 office-files/pdf/docx 办公技能）。"""
+        """仅按需注入简历诊断/建议的编排指引（不注入通用 office-files/pdf/docx 办公技能）。"""
         if not (user_input or "").strip():
             return ""
         capability = CapabilityRegistry.get(self._capability)
         if "resume" not in capability.skill_domains:
             return ""
 
-        skills_base = Path(__file__).resolve().parents[1] / "skills"
-        resume_guidance_parts: list[str] = []
-        for skill_name in ResumeSkillResolver().resolve(user_input):
-            guidance = self.read_skill(skills_base / skill_name / "SKILL.md")
-            if guidance:
-                resume_guidance_parts.append(f"[Skill: {skill_name}]\n{guidance}")
-
-        if not resume_guidance_parts:
+        if not ResumeSkillResolver().resolve(user_input):
             return ""
-        return (
-            "## Resume Skills Guidance\n"
-            "Follow these domain rules when running diagnosis or suggestions:\n\n"
-            + "\n\n".join(resume_guidance_parts)
-        )
+        return _ORCHESTRATOR_GUIDANCE
 
     def read_skill(self, file_path: Path) -> str:
         """Read a required, complete resume Skill and fail visibly if invalid."""

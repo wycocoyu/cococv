@@ -5023,6 +5023,7 @@ function CocoChatContent() {
               onSave={selectedLoadedResume?.resumeData ? async () => {
                 await saveResume(selectedLoadedResume.resumeData!, selectedLoadedResume.id);
               } : undefined}
+              onGoEditor={selectedLoadedResume?.resumeData ? handleGoEditor : undefined}
             />
           )}
         </div>

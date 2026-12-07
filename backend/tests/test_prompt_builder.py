@@ -85,16 +85,35 @@ def test_prompt_output_matches_golden(case, golden):
         ResumeDataStore.clear_data(SESSION)
 
 
-def test_broad_optimize_loads_full_resume_guidance_skills():
+def test_broad_optimize_injects_compact_orchestrator_guidance():
     agent = ResumeDomainRuntime(session_id="resume-guidance-skills")
 
     guidance = agent._prompt_builder.build_skill_addendum("我要优化简历")
 
-    assert "[Skill: resume-diagnosis]" in guidance
-    assert "[Skill: resume-suggest]" in guidance
-    assert "一次诊断同时产出诊断结论和只读修改建议" not in guidance
+    assert len(guidance) <= 300
+    assert "cv_analyzer_agent" in guidance
     assert "cv_suggestions_agent" in guidance
-    assert "缺少真实事实时不得生成示例值" in guidance
+    assert "[Skill: resume-diagnosis]" not in guidance
+    assert "[Skill: resume-suggest]" not in guidance
+
+
+def test_broad_optimize_system_prompt_drops_sub_agent_skill_rubrics():
+    session_id = "broad-optimize-prompt-size"
+    ResumeDataStore.clear_data(session_id)
+    agent = ResumeDomainRuntime(session_id=session_id)
+    ResumeDataStore.set_data(dict(RESUME), session_id=session_id)
+    agent._conversation_state.update_resume_loaded(True)
+
+    system_prompt, _ = asyncio.run(
+        agent._generate_dynamic_prompts("我要优化简历", Intent.UNKNOWN)
+    )
+
+    assert "[Skill: resume-diagnosis]" not in system_prompt
+    assert "[Skill: resume-suggest]" not in system_prompt
+    assert "一次诊断同时产出诊断结论和只读修改建议" not in system_prompt
+    # 迁移前同一组合为 10096 字符：完整 SKILL.md 重复注入主 prompt
+    assert len(system_prompt) <= 7100
+    ResumeDataStore.clear_data(session_id)
 
 
 def test_guidance_prompts_request_grounded_natural_summaries():
@@ -119,8 +138,7 @@ def test_specific_field_edit_does_not_load_diagnosis_skills():
         "把邮箱改成 new@example.com"
     )
 
-    assert "resume-diagnosis" not in guidance
-    assert "resume-suggest" not in guidance
+    assert guidance == ""
 
 
 def test_required_resume_skill_missing_fails_fast(tmp_path: Path):

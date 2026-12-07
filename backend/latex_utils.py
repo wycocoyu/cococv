@@ -220,11 +220,14 @@ def resolve_xelatex_executable() -> Optional[str]:
         return found
 
     if os.name != "nt":
-        # macOS：枚举常见 TeX 安装位置（BasicTeX / MacTeX）
+        # macOS：枚举常见 TeX 安装位置（BasicTeX / MacTeX / 用户态 TinyTeX）
+        home = Path.home()
         mac_candidates = [
             Path("/Library/TeX/texbin/xelatex"),
             Path("/usr/local/texlive/bin/universal-apple/xelatex"),
             Path("/usr/local/texlive/bin/x86_64-darwin/xelatex"),
+            home / "Library" / "TinyTeX" / "bin" / "universal-darwin" / "xelatex",
+            home / ".local" / "bin" / "xelatex",
         ]
         for p in mac_candidates:
             try:

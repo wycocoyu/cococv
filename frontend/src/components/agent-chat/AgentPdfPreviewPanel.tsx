@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from "react";
-import { EyeOff, Minus, Plus, RefreshCw, X, Download, Save, Check, Loader2 } from "lucide-react";
+import { EyeOff, Minus, Plus, RefreshCw, X, Download, Save, Check, Loader2, Pencil } from "lucide-react";
 import { PDFViewerSelector } from "@/components/PDFEditor";
 import CustomScrollbar from "@/components/common/CustomScrollbar";
 import { useLocale } from "@/contexts/LocaleContext";
@@ -47,6 +47,8 @@ interface AgentPdfPreviewPanelProps {
   onClose: () => void;
   /** 保存当前预览的简历；返回 Promise 以便按钮呈现「保存中 / 已保存 / 保存失败」状态 */
   onSave?: () => Promise<void> | void;
+  /** 打开完整工作台编辑器精排当前简历；不传则不渲染该按钮 */
+  onGoEditor?: () => void;
   /** 刚应用优化：短暂高亮预览面板，引导视线看「结果在这更新」 */
   justUpdated?: boolean;
   /** 视觉隐藏但保持挂载渲染（display:none）：对话区看起来是纯聊天，
@@ -84,6 +86,7 @@ export default function AgentPdfPreviewPanel({
   onRerender,
   onClose,
   onSave,
+  onGoEditor,
   justUpdated = false,
   concealed = false,
   onToggleConceal,
@@ -383,6 +386,17 @@ export default function AgentPdfPreviewPanel({
                   <Download className="size-3.5" strokeWidth={2.25} />
                   {t("chat.preview.download")}
                 </button>
+                {onGoEditor && (
+                  <button
+                    type="button"
+                    onClick={onGoEditor}
+                    title={isEn ? "Edit in Studio" : "去编辑器精排"}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white/95 px-2.5 py-1.5 text-xs font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-slate-700 dark:bg-slate-900/95 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    <Pencil className="size-3.5" strokeWidth={2.25} />
+                    {isEn ? "Edit in Studio" : "去编辑器精排"}
+                  </button>
+                )}
                 <span className="mx-0.5 h-4 w-px bg-slate-200 dark:bg-slate-700" aria-hidden />
               </>
             )}

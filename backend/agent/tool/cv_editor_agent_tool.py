@@ -375,7 +375,17 @@ add 教育经历示例 value(path=education):
                     # 反向校验：改写后凭空多出的数字/量化声明，原文找不到依据——
                     # 堵 LLM 量化包装时编造数字（"提升效率"→"提升35%"）。软提示，
                     # 精确匹配自带假阳性（"70%"→"约70.0%"会误报），故不硬阻断。
-                    invented_facts = check_invented(old_str, new_str_full)
+                    # 用户在对话里亲口给出的新数字是有据事实，基线要并上本轮会话上下文，
+                    # 否则"补充心跳150ms"这类明确指示会被误报成编造。
+                    recent_user_context = (
+                        str(self.shared_state.get("recent_user_context", "") or "")
+                        if self.shared_state is not None else ""
+                    )
+                    invented_baseline = (
+                        f"{old_str}\n{recent_user_context}"
+                        if recent_user_context else old_str
+                    )
+                    invented_facts = check_invented(invented_baseline, new_str_full)
                     if invented_facts:
                         preview = "、".join(f"「{m}」" for m in invented_facts[:8])
                         output += (
