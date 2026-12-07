@@ -102,7 +102,7 @@ def register_skill_commands(app: typer.Typer, get_output_context: Callable[..., 
     @skill_app.command("build")
     def build_cmd(
         ctx: typer.Context,
-        harness: str = typer.Option("all", "--harness", help="Harness id or 'all'."),
+        harness: str = typer.Option("all", "--harness", help="Harness id, 'universal', or 'all'."),
         out: Path = typer.Option(Path("dist/skills"), "--out", help="Output directory."),
         layout: str = typer.Option(
             "nested",
@@ -121,7 +121,7 @@ def register_skill_commands(app: typer.Typer, get_output_context: Callable[..., 
         try:
             adapters = _adapters()
             layout = _layout_value(layout)
-            selected = render_mod.select_adapters(adapters, harness)
+            selected = render_mod.select_build_adapters(adapters, harness)
             skill_name = render_mod.load_descriptions(render_mod.templates_root())["name"]
         except _KNOWN_ERRORS as exc:
             raise _fail(exc, "skill.build") from exc
@@ -207,7 +207,7 @@ def register_skill_commands(app: typer.Typer, get_output_context: Callable[..., 
         try:
             adapters = _adapters()
             scope = _scope_value(scope)
-            selected = render_mod.select_adapters(adapters, harness)
+            selected = render_mod.select_build_adapters(adapters, harness)
             if len(selected) > 1 and target is not None:
                 raise CLIError("--path cannot be used when --harness all is specified.", code="invalid_argument")
         except _KNOWN_ERRORS as exc:
@@ -292,7 +292,7 @@ def register_skill_commands(app: typer.Typer, get_output_context: Callable[..., 
         try:
             adapters = _adapters()
             scope = _scope_value(scope)
-            selected = render_mod.select_adapters(adapters, harness)
+            selected = render_mod.select_build_adapters(adapters, harness)
             if len(selected) > 1 and target is not None:
                 raise CLIError("--path cannot be used when --harness all is specified.", code="invalid_argument")
             results = []

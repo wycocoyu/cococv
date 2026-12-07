@@ -74,10 +74,11 @@ def test_prompt_output_matches_golden(case, golden):
         # golden 录制于 /Users/mac/开源工具/ResumeAgent,本地可能是任意路径
         # 统一把不同机器上的仓库 docs 绝对路径归一
         import re
+        _docs_dir = str(Path(__file__).resolve().parents[2] / "docs")
         _norm = lambda s: re.sub(
             r"[^\s]*(?:ResumeAgent|Resume-Agent)[^\s]*[\\/]+docs",
             "<WORKSPACE_ROOT>",
-            s,
+            s.replace(_docs_dir, "<WORKSPACE_ROOT>"),
         )
         assert _norm(system_prompt) == _norm(expected["system"]), f"{case['key']} system prompt 漂移"
         assert _norm(next_step) == _norm(expected["next_step"]), f"{case['key']} next_step 漂移"

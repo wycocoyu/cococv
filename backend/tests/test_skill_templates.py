@@ -18,6 +18,7 @@ from backend.skillkit import (
     load_descriptions,
     render_harness,
     render_schema_markdown,
+    render_universal_skill,
     templates_root,
 )
 from backend.skillkit.adapters import AdapterError, load_adapter
@@ -80,10 +81,13 @@ def test_every_harness_renders_a_discoverable_skill() -> None:
         files = render_harness(adapter)
         assert "SKILL.md" in files
         assert "references/schema.md" in files
+        assert "references/diagnosis-and-rewrite.md" in files
+        assert "scripts/resume_diagnosis.py" in files
         skill = files["SKILL.md"]
         assert skill.startswith("---\n")
         assert "{{" not in skill, f"{adapter.id}: unresolved placeholder in generated skill"
         assert "[references/schema.md](references/schema.md)" in skill
+        assert "[references/diagnosis-and-rewrite.md](references/diagnosis-and-rewrite.md)" in skill
         assert adapter.invoke_syntax in skill
         meta = _frontmatter(skill)
         assert meta["name"] == descriptions["name"]
@@ -177,15 +181,23 @@ def test_every_harness_skill_documents_pdf_pipeline() -> None:
 
 
 def test_committed_skill_tree_is_in_sync_with_templates() -> None:
-    """The committed skills/ tree must be exactly the generator output."""
-    adapter = _adapters()["codex"]
-    diff = compare_tree(render_harness(adapter), COMMITTED_SKILL)
+    """The committed skills/ tree must be exactly the universal generator output."""
+    diff = compare_tree(render_universal_skill(), COMMITTED_SKILL)
     assert not diff["missing"], f"missing generated files: {diff['missing']}"
     assert not diff["stale"], (
         f"stale generated files: {diff['stale']}. Run `resume-agent skill build "
-        "--harness codex --out skills --layout flat` and commit."
+        "--harness universal --out skills --layout flat` and commit."
     )
     assert not diff["extra"], f"unexpected files under skills/: {diff['extra']}"
+
+
+def test_committed_skill_md_is_harness_neutral() -> None:
+    skill_md = (COMMITTED_SKILL / "SKILL.md").read_text(encoding="utf-8")
+    for leaked in ("Codex", "$resume-agent", "Claude", "WorkBuddy", "用你本地 Codex 的额度"):
+        assert leaked not in skill_md, f"committed skills/resume-agent/SKILL.md leaked {leaked!r}"
+    assert "[references/diagnosis-and-rewrite.md](references/diagnosis-and-rewrite.md)" in skill_md
+    assert "diagnose resume.json --json" in skill_md
+    assert (COMMITTED_SKILL / "references" / "diagnosis-and-rewrite.md").is_file()
 
 
 def test_no_committed_dot_claude_directory() -> None:
@@ -334,6 +346,9 @@ def test_skill_body_contains_template_matrix_and_gap_guardrails() -> None:
     assert "没有现成简历" in body
     assert "OCR" in body
     assert "极客" not in body
+    assert "diagnose resume.json --json" in body
+    assert "git -C" in body and "--author=" in body
+    assert "references/diagnosis-and-rewrite.md" in body
 
 
 def test_install_and_uninstall_harness_all(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -429,6 +444,21 @@ def test_bundled_html_generator_matches_backend_source() -> None:
         assert bundled.read_text(encoding="utf-8") == expected
 
 
+def test_bundled_resume_diagnosis_matches_backend_source() -> None:
+    expected = (
+        (REPO_ROOT / "backend" / "agent" / "application" / "resume_diagnosis.py")
+        .read_text(encoding="utf-8")
+        .replace("\r\n", "\n")
+    )
+    committed_copy = COMMITTED_SKILL / "scripts" / "resume_diagnosis.py"
+    assert committed_copy.is_file()
+    assert committed_copy.read_text(encoding="utf-8") == expected
+    for harness in ("claude", "codex", "pi", "workbuddy"):
+        bundled = REPO_ROOT / "dist" / "skills" / harness / "resume-agent" / "scripts" / "resume_diagnosis.py"
+        assert bundled.is_file()
+        assert bundled.read_text(encoding="utf-8") == expected
+
+
 def test_bundled_cococv_local_runs_zero_dependency_stdlib_only(tmp_path: Path) -> None:
     """Copy scripts/ out of the repo and run under `python -S` with empty PYTHONPATH."""
     import shutil
@@ -476,6 +506,19 @@ def test_bundled_cococv_local_runs_zero_dependency_stdlib_only(tmp_path: Path) -
     res_val = _run_isolated(["validate", str(resume_path), "--json"])
     assert res_val.returncode == 0, res_val.stderr
     assert json.loads(res_val.stdout)["valid"] is True
+
+    # 3b. diagnose runs purely on stdlib and matches build_resume_diagnosis()
+    from backend.agent.application.resume_diagnosis import build_resume_diagnosis
+
+    res_diag = _run_isolated(["diagnose", str(resume_path), "--json"])
+    assert res_diag.returncode == 0, res_diag.stderr
+    diag_payload = json.loads(res_diag.stdout)
+    expected_diag = build_resume_diagnosis(data)
+    assert diag_payload["ok"] is True
+    assert diag_payload["command"] == "diagnose"
+    assert diag_payload["type"] == "resume_diagnosis"
+    assert diag_payload["summary"] == expected_diag["summary"]
+    assert diag_payload["details"] == expected_diag["details"]
 
     # 4. render self-contained HTML succeeds with PATH="" and -S
     out_html = work_dir / "resume.html"
@@ -627,5 +670,61 @@ def test_cococv_local_macos_quartz_reads_multipage_pdf_without_deps(tmp_path: Pa
         p = Path(img)
         assert p.is_file()
         assert p.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
+
+
+@pytest.mark.parametrize(
+    "rel_path",
+    [
+        "Library/TinyTeX/bin/universal-darwin/xelatex",
+        "Library/TinyTeX/bin/x86_64-darwin/xelatex",
+        ".local/bin/xelatex",
+        "bin/xelatex",
+    ],
+)
+def test_cococv_local_probes_tinytex_and_user_bin_without_path(
+    tmp_path: Path, rel_path: str
+) -> None:
+    """When PATH is empty, env --json must still locate TinyTeX / ~/.local/bin / ~/bin xelatex."""
+    import shutil
+
+    scripts_dst = tmp_path / "skill" / "scripts"
+    shutil.copytree(COMMITTED_SKILL / "scripts", scripts_dst)
+    local_script = scripts_dst / "cococv_local.py"
+
+    fake_home = tmp_path / "fake_home"
+    fake_xelatex = fake_home / rel_path
+    fake_xelatex.parent.mkdir(parents=True, exist_ok=True)
+    fake_xelatex.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    fake_xelatex.chmod(0o755)
+
+    probe_code = (
+        f"import json, sys; from pathlib import Path; sys.path.insert(0, {str(scripts_dst)!r}); "
+        "import cococv_local; "
+        "orig_is_file = Path.is_file; "
+        "Path.is_file = lambda self: False if str(self).startswith(('/Library/TeX/', '/usr/local/texlive/')) else orig_is_file(self); "
+        "found = cococv_local.find_xelatex_executable(); "
+        "print(json.dumps({'found': str(found) if found else None}))"
+    )
+    res = subprocess.run(
+        [sys.executable, "-S", str(local_script), "env", "--json"],
+        cwd=str(tmp_path),
+        env={"PATH": "", "HOME": str(fake_home)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res.returncode == 0, res.stderr
+    env_payload = json.loads(res.stdout)
+    assert env_payload["xelatex"] is not None
+
+    probe_res = subprocess.run(
+        [sys.executable, "-S", "-c", probe_code],
+        env={"PATH": "", "HOME": str(fake_home)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert probe_res.returncode == 0, probe_res.stderr
+    assert json.loads(probe_res.stdout)["found"] == str(fake_xelatex)
 
 

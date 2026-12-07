@@ -33,8 +33,18 @@ to = "references/schema.md"
 mode = "schema"
 
 [[assets]]
+from = "core/references/diagnosis-and-rewrite.md"
+to = "references/diagnosis-and-rewrite.md"
+mode = "copy"
+
+[[assets]]
 from = "html_generator.py"
 to = "scripts/html_generator.py"
+mode = "backend_copy"
+
+[[assets]]
+from = "agent/application/resume_diagnosis.py"
+to = "scripts/resume_diagnosis.py"
 mode = "backend_copy"
 
 [[assets]]

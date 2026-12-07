@@ -323,3 +323,50 @@ def test_human_mode_output_and_option_value_json_not_misdetected(
     assert code_val == 0
     assert cap_val.out.startswith("Valid ResumeData: ")
 
+
+def test_cli_diagnose_matches_engine_and_preserves_sha256(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    from backend.agent.application.resume_diagnosis import build_resume_diagnosis
+
+    resume_file = tmp_path / "diag.json"
+    data = build_initial_resume(title="后端诊断测试")
+    data["basic"]["name"] = "测试候选人"
+    data["basic"]["title"] = "后端开发工程师"
+    data["experience"] = [
+        {
+            "id": "exp_1",
+            "company": "示例科技",
+            "position": "后端开发实习生",
+            "date": "2025.01 - 2025.06",
+            "details": "<p>使用 Go 与 Redis 优化订单链路，耗时降低 35%</p>",
+            "visible": True,
+        }
+    ]
+    raw_bytes = (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    resume_file.write_bytes(raw_bytes)
+    sha_before = hashlib.sha256(resume_file.read_bytes()).hexdigest()
+
+    code, payload, _ = _invoke_json(["diagnose", str(resume_file), "--json"], capsys)
+    assert code == 0
+    assert payload["ok"] is True
+    assert payload["command"] == "diagnose"
+    assert payload["type"] == "resume_diagnosis"
+    expected = build_resume_diagnosis(data)
+    assert payload["summary"] == expected["summary"]
+    assert payload["details"] == expected["details"]
+    assert hashlib.sha256(resume_file.read_bytes()).hexdigest() == sha_before
+
+    code_human = run_cli(["diagnose", str(resume_file)])
+    cap_human = capsys.readouterr()
+    assert code_human == 0
+    assert "Scores:" in cap_human.out
+
+    code_missing, missing_payload, _ = _invoke_json(
+        ["diagnose", str(tmp_path / "missing.json"), "--json"], capsys
+    )
+    assert code_missing == 1
+    assert missing_payload["ok"] is False
+    assert missing_payload["error"]["code"] == "file_error"
+

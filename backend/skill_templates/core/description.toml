@@ -1,3 +1,3 @@
 name = "resume-agent"
-long = "Guided local-first AI resume builder for CocoCV (Resume-Agent): interview users without an existing resume, read local PDF/Word/Markdown/HTML/JSON resumes directly by path, recommend and preview 21 built-in templates, validate Workspace v2 ResumeData JSON, and export HTML, PNG previews, or PDFs with zero mandatory login (plus optional Web handoff and workspace sync)."
+long = "Guided local-first AI resume builder for CocoCV (Resume-Agent): interview users without an existing resume, read local PDF/Word/Markdown/HTML/JSON resumes directly by path, mine local Git repositories read-only, diagnose and rewrite resumes without AI clichés, recommend and preview 21 built-in templates, validate Workspace v2 ResumeData JSON, and export HTML, PNG previews, or PDFs with zero mandatory login (plus optional Web handoff and workspace sync)."
 short = "Guided local resume importer, builder, HTML, PNG, and PDF"

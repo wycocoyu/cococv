@@ -8,6 +8,7 @@ Authoritative specs:
 
 import argparse
 import copy
+import importlib.util
 import json
 import logging
 import os
@@ -41,6 +42,21 @@ _DEFAULT_TEMPLATE_DIR = _REPO_ROOT / "latex-resume-template"
 
 # In-memory fallback workspace store for standalone MCP operation
 _WORKSPACE_STORE: Dict[str, Dict[str, Any]] = {}
+_DIAGNOSIS_FN: Any = None
+
+
+def _get_diagnosis_fn() -> Any:
+    """Load pure-stdlib build_resume_diagnosis directly without side-effectful package __init__ imports."""
+    global _DIAGNOSIS_FN
+    if _DIAGNOSIS_FN is None:
+        mod_path = _backend_dir / "agent" / "application" / "resume_diagnosis.py"
+        spec = importlib.util.spec_from_file_location("_cococv_mcp_resume_diagnosis", mod_path)
+        if spec is None or spec.loader is None:
+            raise RuntimeError(f"Unable to load resume_diagnosis module from {mod_path}")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _DIAGNOSIS_FN = mod.build_resume_diagnosis
+    return _DIAGNOSIS_FN
 
 server = FastMCP("cococv")
 
@@ -167,6 +183,7 @@ def validate_resume(resume_data: Dict[str, Any]) -> Dict[str, Any]:
         "errors": errors,
         "warnings": warnings,
         "checks": checks,
+        "diagnosis": _get_diagnosis_fn()(resume_data),
     }
 
 

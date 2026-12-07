@@ -132,26 +132,15 @@ def schema_cmd(
     emit_json(schema_obj, stream=stdout_stream)
 
 
-@app.command("validate")
-def validate_cmd(
-    ctx: typer.Context,
-    file: Path = typer.Argument(..., help="Path to ResumeData JSON file to validate (read-only)."),
-    json_output: bool = typer.Option(
-        False,
-        "--json",
-        help="Emit a single machine-readable JSON object on stdout.",
-    ),
-) -> None:
-    """Strictly validate a ResumeData JSON file without modifying it."""
-    json_mode, stdout_stream = get_output_context(ctx, json_output)
-    _, model, issues, io_or_syntax_err = load_and_validate_resume_file(file)
+def _load_and_validate_or_raise(file: Path, *, command: str) -> tuple[dict[str, Any], Any]:
+    raw_data, model, issues, io_or_syntax_err = load_and_validate_resume_file(file)
 
     if io_or_syntax_err and not issues:
         raise CLIError(
             io_or_syntax_err,
             code="file_error",
             extra={
-                "command": "validate",
+                "command": command,
                 "valid": False,
                 "file": str(file),
                 "errors": [],
@@ -170,14 +159,30 @@ def validate_cmd(
             summary,
             code=code,
             extra={
-                "command": "validate",
+                "command": command,
                 "valid": False,
                 "file": str(file),
                 "errors": error_dicts,
             },
         )
 
-    assert model is not None
+    assert raw_data is not None and model is not None
+    return raw_data, model
+
+
+@app.command("validate")
+def validate_cmd(
+    ctx: typer.Context,
+    file: Path = typer.Argument(..., help="Path to ResumeData JSON file to validate (read-only)."),
+    json_output: bool = typer.Option(
+        False,
+        "--json",
+        help="Emit a single machine-readable JSON object on stdout.",
+    ),
+) -> None:
+    """Strictly validate a ResumeData JSON file without modifying it."""
+    json_mode, stdout_stream = get_output_context(ctx, json_output)
+    _, model = _load_and_validate_or_raise(file, command="validate")
     if json_mode:
         emit_json(
             {
@@ -193,6 +198,60 @@ def validate_cmd(
     else:
         stdout_stream.write(f"Valid ResumeData: {file} (id={model.id})\n")
         stdout_stream.flush()
+
+
+@app.command("diagnose")
+def diagnose_cmd(
+    ctx: typer.Context,
+    file: Path = typer.Argument(..., help="Path to ResumeData JSON file to diagnose (read-only)."),
+    json_output: bool = typer.Option(
+        False,
+        "--json",
+        help="Emit a single machine-readable JSON object on stdout.",
+    ),
+) -> None:
+    """Validate and run deterministic offline diagnosis on a ResumeData JSON file."""
+    json_mode, stdout_stream = get_output_context(ctx, json_output)
+    raw_data, _ = _load_and_validate_or_raise(file, command="diagnose")
+    from backend.agent.application.resume_diagnosis import build_resume_diagnosis
+
+    diagnosis = build_resume_diagnosis(raw_data)
+    if json_mode:
+        emit_json(
+            {
+                "ok": True,
+                "command": "diagnose",
+                "file": str(file),
+                **diagnosis,
+            },
+            stream=stdout_stream,
+        )
+        return
+
+    scores = diagnosis["summary"]
+    details = diagnosis["details"]
+    stdout_stream.write(f"{details['overall_evaluation']}\n")
+    stdout_stream.write(
+        f"Scores: overall={scores['overall_score']}, "
+        f"content={scores['content_score']}, "
+        f"interview={scores['interview_score']}, "
+        f"matching={scores['matching_score']}\n"
+    )
+    for bucket, label in (
+        ("must_fix", "Must fix"),
+        ("should_fix", "Should fix"),
+        ("optional", "Optional"),
+    ):
+        items = details["issues"][bucket]
+        if items:
+            stdout_stream.write(f"{label}:\n")
+            for item in items:
+                stdout_stream.write(f"  - {item}\n")
+    if details["strengths"]:
+        stdout_stream.write("Strengths:\n")
+        for item in details["strengths"]:
+            stdout_stream.write(f"  - {item}\n")
+    stdout_stream.flush()
 
 
 from backend.cli.assets_cmd import register_assets_commands

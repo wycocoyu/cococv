@@ -55,11 +55,14 @@ def test_validate_resume_structure():
     res = validate_resume(valid_data)
     assert res["valid"] is True
     assert res["score"] >= 80
+    assert res["diagnosis"]["type"] == "resume_diagnosis"
+    assert 0 <= res["diagnosis"]["summary"]["overall_score"] <= 100
 
     invalid_data = {"basic": {}}
     res_invalid = validate_resume(invalid_data)
     assert res_invalid["valid"] is False
     assert any("name" in err.lower() for err in res_invalid["errors"])
+    assert res_invalid["diagnosis"]["type"] == "resume_diagnosis"
 
 
 def test_patch_resume_and_prototype_pollution_guard():
