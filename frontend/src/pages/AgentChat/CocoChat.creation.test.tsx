@@ -279,6 +279,46 @@ describe('CocoChat conversation creation', () => {
     expect(historyWrites()).toHaveLength(1)
   })
 
+  it.each(['/agent/new', '/agent/new?mode=create'])(
+    'sends a typed creation request with its target role to the agent from %s',
+    async (path) => {
+      await render(path)
+      const initialMessages = messageNodes().map((node) => node.textContent)
+      const message = '我想从零做一份简历，目标岗位是后端开发'
+      const textarea = container.querySelector('textarea')!
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(textarea, message)
+        textarea.dispatchEvent(new Event('input', { bubbles: true }))
+      })
+      await act(async () => {
+        container.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+      })
+      expect(stream.sendMessage).toHaveBeenCalledWith(message, null, undefined)
+      expect(messageNodes().map((node) => node.textContent)).toEqual([...initialMessages, message])
+      expect(messageNodes().at(-1)?.getAttribute('data-role')).toBe('user')
+    },
+  )
+
+  it('sends creation suggestions to the agent without appending another canned welcome', async () => {
+    await render('/agent/new?mode=create')
+    const welcome = messageNodes()[0].textContent
+    const message = '我想从零做一份简历，目标岗位是后端开发'
+    await act(async () => timelineProps.onSuggestionClick?.(message))
+    expect(stream.sendMessage).toHaveBeenCalledWith(message, null, undefined)
+    expect(messageNodes().map((node) => node.textContent)).toEqual([welcome, message])
+  })
+
+  it('sends selector creation to the agent when a conversation already exists', async () => {
+    saveLocalAgentSession('history-1', historyMessages)
+    await render('/agent/new?sessionId=history-1')
+    await act(async () => timelineProps.onOpenResumeSelector?.())
+    await click('Create resume')
+    expect(stream.sendMessage).toHaveBeenCalledWith('我想从零做一份简历', null, undefined)
+    expect(messageNodes().map((node) => node.textContent)).toEqual([
+      ...historyMessages.map((message) => message.content), '我想从零做一份简历',
+    ])
+  })
+
   it.each(['', '&mode=create'])('preserves explicitly selected history%s', async (mode) => {
     const saved = saveLocalAgentSession('history-1', historyMessages)
     storageWrites.mockClear()

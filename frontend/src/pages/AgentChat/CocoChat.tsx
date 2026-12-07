@@ -4126,42 +4126,6 @@ function CocoChatContent() {
     ],
   );
 
-  const handleCreateResume = useCallback(() => {
-    setShowResumeSelector(false);
-    setPendingResumeInput("");
-    const assistantMsg: Message = {
-      id: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-      role: "assistant",
-      content: CREATE_RESUME_GUIDE_TEXT,
-      timestamp: new Date().toISOString(),
-    };
-    const updated = [...messages, assistantMsg];
-    const validConversationId =
-      conversationId?.trim() || currentSessionId || `conv-${Date.now()}`;
-    setMessages(updated);
-    void persistSessionSnapshot(validConversationId, updated, messages.length === 0);
-    setResumeError(null);
-  }, [messages, conversationId, currentSessionId, persistSessionSnapshot]);
-
-  const createWelcomeInitializedRef = useRef(false);
-  useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    if (params.get("mode") !== "create") {
-      createWelcomeInitializedRef.current = false;
-      return;
-    }
-    if (
-      !initialSessionResolved ||
-      isLoadingSession ||
-      params.get("sessionId") ||
-      messages.length > 0 ||
-      createWelcomeInitializedRef.current
-    ) return;
-
-    createWelcomeInitializedRef.current = true;
-    handleCreateResume();
-  }, [location.search, initialSessionResolved, isLoadingSession, messages.length, handleCreateResume]);
-
   const sendUserTextMessage = useCallback(
     async (
       userMessage: string,
@@ -4185,8 +4149,7 @@ function CocoChatContent() {
       // 里第2、3个整份优化任务提前撞上前端防御性上限，被早已收尾的旧任务
       // "borrow"掉续跑额度；(b) 某次 auto_continue 因命中 finalizeMessage
       // 的空内容分支而没被消费，错误地黏到下一条不相关的用户消息后触发。
-      // 放在函数最前面、早于所有分支 return，覆盖粘贴导入/创建简历等
-      // 不经过 agent stream 的分支。
+      // 放在函数最前面、早于所有分支 return，覆盖粘贴导入等不经过 agent stream 的分支。
       pendingAutoContinueRef.current = null;
       autoContinueFiredCountRef.current = 0;
 
@@ -4241,61 +4204,6 @@ function CocoChatContent() {
       if (!isSelectExistingResumeIntentText(trimmedMessage)) {
         setShowResumeSelector(false);
       }
-
-      // 独立review发现的真实bug：这条固定模板回复只按文本正则触发，从不检查
-      // 简历面板里是不是已经有简历——用户已经加载/上传过简历，再说一句带
-      // "创建/生成简历"字样的话（哪怕本意是别的），也会被这里硬生生打断成
-      // 一段罐头文案，完全绕过了后端 manus.py 里本来就有的、真正会检查
-      // "当前 context 中还没有简历内容"这个条件的 agent 推理。加一道同款的
-      // "面板里已有简历"判断——已经有简历就不走这条快捷方式，让消息正常
-      // 发给 agent，由它自己根据真实状态判断怎么回（用户明确要的效果）。
-      const hasResumeContextForCreateIntent =
-        !!resumeDataRef.current ||
-        loadedResumes.some((item) => !!item.resumeData);
-      if (
-        isCreateResumeIntentText(trimmedMessage) &&
-        (!attachments || attachments.length === 0) &&
-        !hasResumeContextForCreateIntent
-      ) {
-        const uniqueId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-        const userMessageEntry: Message = {
-          id: uniqueId,
-          role: "user",
-          content: userMessage,
-          timestamp: new Date().toISOString(),
-        };
-        const nextMessages = [...messages, userMessageEntry];
-        const isFirstMessage = messages.length === 0;
-        setMessages(nextMessages);
-
-        let validConversationId = conversationId;
-        if (!validConversationId || validConversationId.trim() === "") {
-          validConversationId = `conv-${Date.now()}`;
-          setConversationId(validConversationId);
-        }
-        if (!currentSessionId) {
-          setCurrentSessionId(validConversationId);
-        }
-        const assistantMsg: Message = {
-          id: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-          role: "assistant",
-          content: CREATE_RESUME_GUIDE_TEXT,
-          timestamp: new Date().toISOString(),
-        };
-        const finalMessages = [...nextMessages, assistantMsg];
-        setMessages(finalMessages);
-        await persistSessionSnapshot(
-          validConversationId,
-          finalMessages,
-          isFirstMessage,
-        );
-        setResumeError(null);
-        return;
-      }
-
-      const hasResumeContext =
-        !!resumeDataRef.current ||
-        loadedResumes.some((item) => !!item.resumeData);
 
       const uniqueId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
       currentRunUserInputRef.current = userMessage.trim();
@@ -4391,11 +4299,50 @@ function CocoChatContent() {
       currentSessionId,
       persistSessionSnapshot,
       sendMessage,
-      loadedResumes,
       importPastedResumeInChat,
       isPasteImporting,
     ],
   );
+
+  const handleCreateResume = useCallback(() => {
+    setShowResumeSelector(false);
+    setPendingResumeInput("");
+    if (messages.length > 0) {
+      void sendUserTextMessage("我想从零做一份简历");
+      return;
+    }
+    const assistantMsg: Message = {
+      id: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+      role: "assistant",
+      content: CREATE_RESUME_GUIDE_TEXT,
+      timestamp: new Date().toISOString(),
+    };
+    const updated = [assistantMsg];
+    const validConversationId =
+      conversationId?.trim() || currentSessionId || `conv-${Date.now()}`;
+    setMessages(updated);
+    void persistSessionSnapshot(validConversationId, updated, true);
+    setResumeError(null);
+  }, [messages.length, conversationId, currentSessionId, persistSessionSnapshot, sendUserTextMessage]);
+
+  const createWelcomeInitializedRef = useRef(false);
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get("mode") !== "create") {
+      createWelcomeInitializedRef.current = false;
+      return;
+    }
+    if (
+      !initialSessionResolved ||
+      isLoadingSession ||
+      params.get("sessionId") ||
+      messages.length > 0 ||
+      createWelcomeInitializedRef.current
+    ) return;
+
+    createWelcomeInitializedRef.current = true;
+    handleCreateResume();
+  }, [location.search, initialSessionResolved, isLoadingSession, messages.length, handleCreateResume]);
 
   // Asking 模式提交：把用户逐项选择的结果拼成结构化文本，作为下一轮 prompt 发出去。
   // agent 在新一轮里读到答案 + ResumeDataStore 里 progress 仍保留该模块 pending，

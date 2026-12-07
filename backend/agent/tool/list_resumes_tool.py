@@ -31,7 +31,13 @@ class ListResumesTool(BaseTool):
 
     async def execute(self) -> ToolResult:
         if not self.user_id:
-            return ToolResult(error="无法确定当前用户身份,无法查询简历库。")
+            return ToolResult(
+                output="当前是本地免登录会话，云端简历库为空（用户的已有简历保存在浏览器本地）。"
+                "如需加载用户本地已有简历，请调用 show_resume 打开本地简历选择器，"
+                "或直接引导用户粘贴简历内容、上传文件，或聊聊经历从零创建。"
+                "严禁向用户索要本地文件路径。",
+                structured_data={"type": "resume_list", "resumes": [], "anonymous": True},
+            )
 
         from backend.database import SessionLocal
         from backend.models import Resume

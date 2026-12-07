@@ -1,15 +1,62 @@
 import asyncio
+import sys
 from copy import deepcopy
-from unittest.mock import AsyncMock
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 
 from backend.agent.application.resume_diagnosis_engine import ResumeGuidanceModule
 from backend.agent.llm import LLM
 from backend.agent.pi_core.resume_agent import ResumeAgentRuntime
+from backend.agent.prompt.manus import SYSTEM_PROMPT
 from backend.agent.schema import Message
 from backend.agent.tool.cv_suggestions_agent_tool import CVSuggestionsAgentTool
+from backend.agent.tool.get_resume_detail_tool import GetResumeDetailTool
+from backend.agent.tool.list_resumes_tool import ListResumesTool
 from backend.agent.tool.resume_data_store import ResumeDataStore
+
+
+@pytest.mark.parametrize("tool_class,kwargs", [
+    (ListResumesTool, {}),
+    (GetResumeDetailTool, {"resume_id": "browser-local-resume"}),
+])
+def test_anonymous_resume_tools_guide_local_selection_without_side_effects(
+    monkeypatch, tool_class, kwargs,
+):
+    database_session = Mock(side_effect=AssertionError("No database access"))
+    monkeypatch.setitem(
+        sys.modules, "backend.database", SimpleNamespace(SessionLocal=database_session),
+    )
+    set_data = Mock(side_effect=AssertionError("Anonymous lookup must not load a resume"))
+    monkeypatch.setattr(ResumeDataStore, "set_data", set_data)
+
+    result = asyncio.run(tool_class(user_id=None, session_id="anonymous-resume").execute(**kwargs))
+
+    database_session.assert_not_called()
+    set_data.assert_not_called()
+    assert result.error is None
+    for guidance in (
+        "本地免登录会话", "浏览器本地", "show_resume", "本地简历选择器",
+        "粘贴", "上传", "从零创建", "严禁向用户索要本地文件路径",
+    ):
+        assert guidance in result.output
+    if tool_class is ListResumesTool:
+        assert result.structured_data == {
+            "type": "resume_list", "resumes": [], "anonymous": True,
+        }
+    else:
+        assert result.structured_data is None
+
+
+def test_web_prompt_allows_anonymous_local_selection_without_requesting_paths():
+    assert "禁止向用户索要文件路径" in SYSTEM_PROMPT
+    assert "`cv_reader_agent` 仅用于用户指定文件的加载（`file_path`）" in SYSTEM_PROMPT
+    read_flow = SYSTEM_PROMPT.split("### 尚未加载简历：唯一读取流程", 1)[1].split("###", 1)[0]
+    assert "不代表用户没有本地简历" in read_flow
+    assert "`anonymous=true`" in read_flow
+    assert "`show_resume` 打开本地简历选择器" in read_flow
+    assert "本地免登录会话选择" in read_flow
 
 
 @pytest.fixture
