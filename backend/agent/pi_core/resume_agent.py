@@ -373,11 +373,23 @@ class ResumeAgentRuntime:
         )
         system_msgs = [{"role": "system", "content": prompt}] if prompt else None
         llm = self.llm
+        tool_choice = self.get_tool_choice()
+        if tool_choice == "none":
+            tools = None
+            tool_choice = None
+        else:
+            tools = self.available_tools.to_params()
+            if not getattr(self._get_domain(), "user_id", None):
+                tools = [
+                    tool for tool in tools
+                    if tool.get("function", {}).get("name")
+                    not in {"list_resumes", "get_resume_detail"}
+                ]
         params = {
             "messages": messages,
             "system_msgs": system_msgs,
-            "tools": self.available_tools.to_params(),
-            "tool_choice": self.get_tool_choice(),
+            "tools": tools,
+            "tool_choice": tool_choice,
             "cancel_event": cancel_event,
         }
         legacy_override = llm.__dict__.get("ask_tool_stream") if hasattr(llm, "__dict__") else None

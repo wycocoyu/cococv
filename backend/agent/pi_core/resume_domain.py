@@ -22,7 +22,9 @@ from backend.agent.prompt.manus import (
     NEXT_STEP_PROMPT,
     SYSTEM_PROMPT,
 )
+from backend.agent.prompt.greeting import GREETING_FAST_PATH_PROMPT
 from backend.agent.prompt.voice import apply_visible_action_narration_guidance
+from backend.agent.domain.intent.greeting_rules import is_fast_greeting_text
 from backend.agent.utils.resume_context import redact_context_text
 from backend.agent.utils.resume_richtext import html_to_context_text, normalize_editor_value
 from backend.agent.tool import Terminate, ToolCollection
@@ -525,6 +527,7 @@ class ResumeDomainRuntime(ToolExecutionRuntime):
     ) -> None:
         """Prepare routing, policy and prompt state for one Pi Core turn."""
 
+        self.tool_choices = "auto"
         resume_data = ResumeDataStore.get_data(self.session_id)
         session_jd = _extract_session_jd(user_input)
         if session_jd:
@@ -550,13 +553,25 @@ class ResumeDomainRuntime(ToolExecutionRuntime):
             if _looks_like_compound_request(user_input)
             else ""
         )
-        self._maybe_init_optimize_progress(user_input)
-        self.system_prompt, self.next_step_prompt = await self._generate_dynamic_prompts(
-            user_input, self._last_intent
-        )
-        self.system_prompt = apply_visible_action_narration_guidance(
-            self.system_prompt + self._compound_task_hint
-        )
+        if is_fast_greeting_text(user_input):
+            self._last_intent = Intent.GREETING
+            self._store_intent_info(Intent.GREETING, "pi_core")
+            self.tool_choices = "none"
+            state = (
+                "右侧简历已加载"
+                if self._has_resume_data_in_store()
+                else "当前尚未加载简历"
+            )
+            self.system_prompt = f"{GREETING_FAST_PATH_PROMPT}\n当前状态：{state}"
+            self.next_step_prompt = ""
+        else:
+            self._maybe_init_optimize_progress(user_input)
+            self.system_prompt, self.next_step_prompt = await self._generate_dynamic_prompts(
+                user_input, self._last_intent
+            )
+            self.system_prompt = apply_visible_action_narration_guidance(
+                self.system_prompt + self._compound_task_hint
+            )
         self._resume_context_fingerprint = self._resume_data_fingerprint()
 
     def _resume_data_fingerprint(self) -> str:

@@ -27,7 +27,6 @@ from backend.agent.web.streaming.events import (
     SuggestionsEvent,
     StreamEvent,
     SystemEvent,
-    ThoughtEvent,
 )
 from backend.agent.web.streaming.agent_state import AgentState
 from backend.agent.web.streaming.state_machine import AgentStateMachine
@@ -320,15 +319,7 @@ class PiCoreAgentStream:
         content = cleaned
         tool_calls = data.get("tool_calls") or ()
         if tool_calls and content.strip():
-            # A tool-bearing assistant message is action narration, not the
-            # final answer.  The legacy frontend already understands this
-            # reset + thought pair.
             yield AnswerResetEvent(session_id=self._session_id)
-            yield ThoughtEvent(
-                thought=content,
-                step_id=max(self._step_id, 1),
-                session_id=self._session_id,
-            )
             return
         if content.strip():
             yield AnswerEvent(

@@ -12,14 +12,6 @@ from backend.core.logger import get_logger
 
 logger = get_logger(__name__)
 
-DIAGNOSIS_PROGRESS_STAGES = (
-    "结构完整度",
-    "成果证据",
-    "面试风险",
-    "岗位匹配",
-    "汇总建议",
-)
-
 if TYPE_CHECKING:
     from backend.agent.application.resume_diagnosis_engine import DiagnosisProgress
 
@@ -69,20 +61,13 @@ The CVAnalyzer Agent will:
         arbitrary_types_allowed = True
 
     async def _report_progress(self, update: "DiagnosisProgress") -> None:
-        logger.info(
-            "[cv_analyzer_agent] diagnosis progress {}/{}",
-            update.index + 1,
-            update.total,
-        )
+        logger.info("[cv_analyzer_agent] diagnosis in progress")
         await self.emit_progress(
             ToolProgress(
                 content=update.content,
                 phase="diagnosis_progress",
-                node_id=f"stage-{update.index + 1}",
-                current=update.index + 1,
-                total=update.total,
-                label=DIAGNOSIS_PROGRESS_STAGES[update.index],
-                stages=DIAGNOSIS_PROGRESS_STAGES,
+                node_id="analysis",
+                label="正在分析简历",
             )
         )
 

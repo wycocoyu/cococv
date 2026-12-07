@@ -91,7 +91,7 @@ def test_pi_core_rollout_invalid_percent_falls_back_to_full(monkeypatch):
     assert is_pi_core_enabled("session-a") is True
 
 
-def test_pi_core_stream_emits_narration_before_tool_card(monkeypatch):
+def test_pi_core_stream_resets_tool_content_without_fake_thought(monkeypatch):
     calls = 0
 
     async def fake_model(_agent, _messages):
@@ -138,5 +138,6 @@ def test_pi_core_stream_emits_narration_before_tool_card(monkeypatch):
 
     events = asyncio.run(collect())
     types = [event.event_type.value for event in events]
-    assert types.index("thought") < types.index("tool_call")
+    assert "thought" not in types
+    assert types.index("answer_reset") < types.index("tool_call")
     assert types.index("tool_call") < types.index("tool_result")

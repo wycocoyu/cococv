@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import hashlib
 import json
 import re
@@ -31,7 +30,6 @@ class DiagnosisProgress:
 
 
 DiagnosisProgressCallback = Callable[[DiagnosisProgress], Awaitable[None]]
-DEFAULT_DIAGNOSIS_PROGRESS_INTERVAL_SECONDS = 1.6
 
 _EMAIL_RE = re.compile(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", re.IGNORECASE)
 _PHONE_RE = re.compile(r"(?<!\d)(?:\+?86[- ]?)?1[3-9]\d{9}(?!\d)")
@@ -448,79 +446,8 @@ def _normalize_suggestions(
 class ResumeGuidanceModule:
     """Deep module for one evidence-grounded diagnosis and its read-only advice."""
 
-    def __init__(
-        self,
-        llm: Any | None = None,
-        *,
-        progress_interval_seconds: float = DEFAULT_DIAGNOSIS_PROGRESS_INTERVAL_SECONDS,
-    ):
+    def __init__(self, llm: Any | None = None):
         self.llm = llm or LLM()
-        self.progress_interval_seconds = max(
-            0.001, float(progress_interval_seconds)
-        )
-
-    async def _request_diagnosis(
-        self,
-        *,
-        user_prompt: str,
-        system_prompt: str,
-        progress_messages: list[str],
-        on_progress: DiagnosisProgressCallback | None,
-    ) -> Any:
-        async def ask_llm() -> Any:
-            return await self.llm.ask_tool(
-                messages=[{"role": "user", "content": user_prompt}],
-                system_msgs=[{"role": "system", "content": system_prompt}],
-                tools=[_SUBMIT_DIAGNOSIS_TOOL],
-                tool_choice=ToolChoice.REQUIRED,
-                temperature=0.2,
-            )
-
-        if on_progress is None:
-            return await ask_llm()
-
-        request_task = asyncio.create_task(ask_llm())
-        response: Any | None = None
-        total = len(progress_messages)
-        try:
-            for index, content in enumerate(progress_messages):
-                try:
-                    await on_progress(
-                        DiagnosisProgress(
-                            content=content,
-                            index=index,
-                            total=total,
-                        )
-                    )
-                except Exception as exc:
-                    logger.warning(
-                        "Resume diagnosis progress delivery failed at stage {}: {}",
-                        index + 1,
-                        type(exc).__name__,
-                    )
-
-                if request_task.done():
-                    response = await request_task
-                    break
-                if index >= total - 1:
-                    continue
-                try:
-                    response = await asyncio.wait_for(
-                        asyncio.shield(request_task),
-                        timeout=self.progress_interval_seconds,
-                    )
-                    break
-                except asyncio.TimeoutError:
-                    continue
-
-            if response is None:
-                response = await request_task
-            return response
-        except BaseException:
-            if not request_task.done():
-                request_task.cancel()
-            await asyncio.gather(request_task, return_exceptions=True)
-            raise
 
     @staticmethod
     def resume_revision(resume_data: Mapping[str, Any]) -> str:
@@ -681,19 +608,28 @@ class ResumeGuidanceModule:
         )
 
         system_prompt = _guidance_system_prompt()
-        progress_messages = [
-            *fallback_trace,
-            (
-                "四个维度的证据已经核对完，我正在把问题按优先级收束，"
-                "整理诊断结论。"
-            ),
-        ]
+        if on_progress is not None:
+            try:
+                await on_progress(
+                    DiagnosisProgress(
+                        content="正在结合简历正文做深度诊断…",
+                        index=0,
+                        total=1,
+                    )
+                )
+            except Exception as exc:
+                logger.warning(
+                    "Resume diagnosis progress delivery failed: {}",
+                    type(exc).__name__,
+                )
+
         try:
-            response = await self._request_diagnosis(
-                user_prompt=user_prompt,
-                system_prompt=system_prompt,
-                progress_messages=progress_messages,
-                on_progress=on_progress,
+            response = await self.llm.ask_tool(
+                messages=[{"role": "user", "content": user_prompt}],
+                system_msgs=[{"role": "system", "content": system_prompt}],
+                tools=[_SUBMIT_DIAGNOSIS_TOOL],
+                tool_choice=ToolChoice.REQUIRED,
+                temperature=0.2,
             )
         except Exception as exc:
             # External AI boundary: the product explicitly keeps the structural
