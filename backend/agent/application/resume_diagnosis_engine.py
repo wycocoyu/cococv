@@ -8,9 +8,13 @@ import re
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Awaitable, Callable, Mapping
+from typing import Any, Awaitable, Callable, Mapping, Sequence
 
-from backend.agent.application.resume_diagnosis import _clamp_score, build_resume_diagnosis
+from backend.agent.application.resume_diagnosis import (
+    _clamp_score,
+    _plain_text,
+    build_resume_diagnosis,
+)
 from backend.agent.llm import LLM
 from backend.agent.schema import ToolChoice
 from backend.agent.utils.resume_context import redact_context_text, redact_resume_for_llm
@@ -443,6 +447,95 @@ def _normalize_suggestions(
     return []
 
 
+def _report_preview_lines(lines: Sequence[str]) -> list[str]:
+    preview = []
+    for line in lines:
+        text = _plain_text(line)
+        if not text or re.match(r"^#{1,6}(?:\s|$)", text):
+            continue
+        text = re.sub(r"^(?:[-*+]\s+|\d+[.)]\s+|>\s*)", "", text)
+        text = re.sub(r"!?\[([^\]]+)\]\([^)]*\)", r"\1", text)
+        text = re.sub(r"[*`]|__|~~", "", text).strip()
+        if text:
+            preview.append(text[:60].rstrip())
+        if len(preview) == 4:
+            break
+    return preview
+
+
+def format_diagnosis_markdown(
+    assessment: Mapping[str, Any],
+) -> tuple[str, str, list[str]]:
+    title = "简历深度诊断报告"
+    details = assessment.get("details") or {}
+    lines = [f"# {title}", "", "## 整体判断", "", details.get("overall_evaluation") or ""]
+    lines.extend(["", "## 核心短板与优先改进项", ""])
+    issues = details.get("issues") or {}
+    for key, severity in (
+        ("must_fix", "必须修改"),
+        ("should_fix", "建议修改"),
+        ("optional", "可选优化"),
+    ):
+        lines.extend(f"- **[{severity}]** {issue}" for issue in issues.get(key) or [])
+
+    strengths = details.get("strengths") or []
+    if strengths:
+        lines.extend(["", "## 已立住的优势", ""])
+        lines.extend(f"- {strength}" for strength in strengths)
+
+    lines.extend(["", "## 分维度审视"])
+    dimensions = details.get("dimensions") or {}
+    for key, label in (
+        ("content", "结构与内容"),
+        ("interview", "面试风险"),
+        ("matching", "岗位匹配"),
+    ):
+        description = (dimensions.get(key) or {}).get("description")
+        if description:
+            lines.extend(["", f"### {label}", "", description])
+    markdown = "\n".join(lines).strip()
+    return title, markdown, _report_preview_lines(markdown.splitlines())
+
+
+def format_suggestions_markdown(
+    suggestions: Sequence[Mapping[str, Any]],
+) -> tuple[str, str, list[str]]:
+    title = "简历修改建议清单"
+    lines = [f"# {title}"]
+    section_labels = {
+        "basic": "基本信息",
+        "education": "教育经历",
+        "experience": "工作与实习经历",
+        "projects": "项目经历",
+        "skills": "技能",
+        "overall": "整体简历",
+    }
+    summaries = []
+    for index, suggestion in enumerate(suggestions, start=1):
+        section = suggestion["section"]
+        label = section_labels.get(section, section)
+        heading = f"{suggestion['title']}（{label}）"
+        summaries.append(heading)
+        evidence = suggestion.get("evidence") or ""
+        current_or_gap = suggestion.get("original") or evidence or "未提供原文或缺口说明。"
+        lines.extend([
+            "", f"## {index}. {heading}", "",
+            f"- **现状与缺口**：{current_or_gap}",
+        ])
+        facts = suggestion.get("requires_facts") or []
+        if facts or suggestion.get("status") == "needs_fact":
+            required = "、".join(facts) or suggestion["recommendation"]
+            lines.append(f"- **需补充真实细节**：{required}（不编造占位数字）")
+        else:
+            proposed = suggestion.get("proposed") or suggestion["recommendation"]
+            lines.append(f"- **修改方案**：{proposed}")
+        lines.append(f"- **判断依据**：{evidence or '未提供具体依据。'}")
+    if not suggestions:
+        lines.extend(["", "当前没有需要修改的建议。"])
+        summaries.append(lines[-1])
+    return title, "\n".join(lines), _report_preview_lines(summaries)
+
+
 class ResumeGuidanceModule:
     """Deep module for one evidence-grounded diagnosis and its read-only advice."""
 
@@ -463,7 +556,8 @@ class ResumeGuidanceModule:
         resume_ref = dict(assessment.get("resume_ref") or {})
         if mode == "diagnosis":
             artifact_id = str(assessment.get("artifact_id") or f"diagnosis_{assessment_id}")
-            payload: Any = assessment
+            payload = dict(assessment)
+            title, markdown, preview_lines = format_diagnosis_markdown(assessment)
             kind = "resume_diagnosis"
             skill = "resume-diagnosis"
         elif mode == "suggestions":
@@ -474,11 +568,19 @@ class ResumeGuidanceModule:
                     ((assessment.get("details") or {}).get("suggestions") or [])
                 ),
             }
+            title, markdown, preview_lines = format_suggestions_markdown(payload["suggestions"])
             kind = "resume_suggestions"
             skill = "resume-suggest"
         else:
             raise ValueError(f"Unsupported resume guidance presentation: {mode}")
+        report = {
+            "report_title": title,
+            "report_markdown": markdown,
+            "preview_lines": preview_lines,
+        }
+        payload.update(report)
         return {
+            **report,
             "schema_version": str(assessment.get("schema_version") or "2.0"),
             "artifact_id": artifact_id,
             "kind": kind,
@@ -591,6 +693,11 @@ class ResumeGuidanceModule:
             # release.  The artifacts keep stable IDs so a later structured
             # action transport can be added without reviving message-string routing.
             payload["details"]["actions"] = []
+            (
+                payload["report_title"],
+                payload["report_markdown"],
+                payload["preview_lines"],
+            ) = format_diagnosis_markdown(payload)
             return payload
 
         fallback_trace = _fallback_trace(baseline)
