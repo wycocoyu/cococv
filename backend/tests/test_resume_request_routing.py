@@ -277,12 +277,7 @@ def test_broad_alias_reaches_diagnosis_tool_result_event(monkeypatch):
         if event["type"] == "tool_result"
         and event["data"]["tool"] == "cv_analyzer_agent"
     )
-    thought_index = next(
-        index
-        for index, event in enumerate(events)
-        if event["type"] == "thought"
-        and "换上招聘者的视角" in event["data"]["content"]
-    )
+    assert "thought" not in event_types
     complete_answer = next(
         event["data"]["content"]
         for event in events
@@ -290,18 +285,17 @@ def test_broad_alias_reaches_diagnosis_tool_result_event(monkeypatch):
     )
 
     assert "agent_start" in event_types
-    assert thought_index < tool_call_index < tool_result_index
+    assert tool_call_index < tool_result_index
     delta_index = next(
         index for index, event in enumerate(events)
         if event["type"] == "answer" and not event["data"]["is_complete"]
     )
     reset_index = event_types.index("answer_reset")
-    assert delta_index < reset_index < thought_index < tool_call_index
+    assert delta_index < reset_index < tool_call_index
     assert not any(
         event["type"] == "answer" and event["data"]["is_complete"]
         for event in events[:tool_call_index]
     )
-    assert events[thought_index]["data"]["step_id"] == 1
     assert events[tool_call_index]["data"]["step_id"] == 1
     assert events[tool_result_index]["data"]["step_id"] == 1
     assert events[tool_result_index]["data"]["structured_data"]["type"] == (

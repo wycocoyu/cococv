@@ -20,7 +20,6 @@ class ListResumesTool(BaseTool):
         "查看当前用户简历库里有哪些简历(返回每份的标题和 ID)。"
         "当用户要优化/查看/编辑简历、但当前会话还没有加载简历时,"
         "先调用它看看用户有哪些简历,再决定加载哪一份——不要弹面板让用户手动选。"
-        "调用前先用一句话告诉用户你在做什么(例:『我先看看你现有的简历』)。"
     )
     parameters: dict = {"type": "object", "properties": {}, "required": []}
     # 由 Manus._inject_tool_context 注入(hasattr 检测,必须显式声明)

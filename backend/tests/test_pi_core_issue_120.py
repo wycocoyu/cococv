@@ -62,6 +62,7 @@ def test_system_prompt_removes_conflicts_and_preserves_contracts():
         "## 整份优化规则", "技能模块 AI Native 润色专项规则", "按需补 AI Native",
         "立即调用 show_resume", "均按 STAR 重构", "（STAR）把每段重写",
         "同一次工具结果依次承载", "每问只给", "单句思考",
+        "%%SUGGESTIONS%%", "%%END%%", "## 建议按钮协议",
     ):
         assert obsolete not in SYSTEM_PROMPT
     for required in (
@@ -71,7 +72,7 @@ def test_system_prompt_removes_conflicts_and_preserves_contracts():
         "openSource[N].description", "skillContent", "education[N].description",
         "basic.summary", "selfEvaluation", 'class="custom-list"', "<strong>",
         "覆盖校验[漏删]", "疑似编造[新增数字]", "完整 URL", "不要用 `period`",
-        "%%SUGGESTIONS%%", "%%END%%", "{directory}", "{context}",
+        "{directory}", "{context}",
     ):
         assert required in SYSTEM_PROMPT
     assert "目标岗位缺失且会影响当前任务时" in SYSTEM_PROMPT

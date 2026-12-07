@@ -1,8 +1,11 @@
 import asyncio
 import json
 import sys
+from dataclasses import asdict
 from pathlib import Path
 from types import SimpleNamespace
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).parents[2]))
 
@@ -11,9 +14,11 @@ from backend.core.logger import setup_logging
 setup_logging(False, "INFO", "logs/test")
 
 from backend.agent.application.resume_diagnosis_engine import (
+    DiagnosisProgress,
     ResumeDiagnosisEngine,
     ResumeGuidanceModule,
 )
+from backend.agent.tool.cv_analyzer_agent_tool import CVAnalyzerAgentTool
 
 
 RESUME = {
@@ -142,51 +147,110 @@ def test_engine_uses_real_llm_adapter_and_returns_curated_trace():
     assert "photo-snake.png" not in llm_user_prompt
 
 
-def test_engine_emits_evidence_progress_while_llm_is_still_running():
-    async def scenario():
-        release_llm = asyncio.Event()
-        progress_updates = []
+def test_engine_emits_one_initial_progress_update_before_calling_llm():
+    llm = FakeDiagnosisLLM()
+    progress_updates = []
 
-        class SlowDiagnosisLLM(FakeDiagnosisLLM):
-            completed = False
+    async def on_progress(update):
+        progress_updates.append(
+            (update.content, update.index, update.total, len(llm.calls))
+        )
 
-            async def ask_tool(self, **kwargs):
-                await release_llm.wait()
-                response = await super().ask_tool(**kwargs)
-                self.completed = True
-                return response
-
-        llm = SlowDiagnosisLLM()
-
-        async def on_progress(update):
-            progress_updates.append(
-                (update.content, update.index, update.total, llm.completed)
-            )
-            if update.index == update.total - 1:
-                release_llm.set()
-
-        payload = await ResumeGuidanceModule(
-            llm=llm,
-            progress_interval_seconds=0.001,
-        ).assess(
+    payload = asyncio.run(
+        ResumeGuidanceModule(llm=llm).assess(
             RESUME,
             "全面诊断当前简历",
             on_progress=on_progress,
         )
-        return payload, progress_updates
+    )
 
-    payload, progress_updates = asyncio.run(scenario())
-
-    assert len(progress_updates) == 5
-    assert all(update[3] is False for update in progress_updates)
-    assert [update[1] for update in progress_updates] == list(range(5))
-    assert all(update[2] == 5 for update in progress_updates)
-    assert "结构完整度" in progress_updates[0][0]
-    assert "成果证据" in progress_updates[1][0]
-    assert "面试风险" in progress_updates[2][0]
-    assert "岗位匹配" in progress_updates[3][0]
-    assert "诊断结论" in progress_updates[4][0]
+    assert progress_updates == [("正在结合简历正文做深度诊断…", 0, 1, 0)]
+    assert len(llm.calls) == 1
     assert payload["details"]["diagnosis_source"] == "llm"
+
+
+def test_tool_reports_diagnosis_progress_without_stages_or_counters():
+    progress_updates = []
+
+    async def scenario():
+        tool = CVAnalyzerAgentTool()
+
+        async def on_progress(update):
+            progress_updates.append(update)
+
+        token = tool.set_progress_callback(on_progress)
+        try:
+            await tool._report_progress(
+                DiagnosisProgress("正在结合简历正文做深度诊断…", index=0, total=1)
+            )
+        finally:
+            tool.clear_progress_callback(token)
+
+    asyncio.run(scenario())
+
+    assert len(progress_updates) == 1
+    update = progress_updates[0]
+    assert update.content == "正在结合简历正文做深度诊断…"
+    assert update.phase == "diagnosis_progress"
+    assert update.node_id == "analysis"
+    assert update.label == "正在分析简历"
+    assert update.current is None
+    assert update.total is None
+    assert update.stages == ()
+    assert json.loads(json.dumps(asdict(update)))["stages"] == []
+
+
+def test_engine_keeps_valid_diagnosis_when_progress_callback_fails():
+    llm = FakeDiagnosisLLM()
+    progress_updates = []
+
+    async def on_progress(update):
+        progress_updates.append(update)
+        raise RuntimeError("progress delivery failed")
+
+    payload = asyncio.run(
+        ResumeGuidanceModule(llm=llm).assess(
+            RESUME, "诊断这份简历", on_progress=on_progress
+        )
+    )
+
+    assert len(progress_updates) == 1
+    assert len(llm.calls) == 1
+    assert payload["details"]["diagnosis_source"] == "llm"
+    assert "35%" in payload["details"]["public_trace"][1]
+
+
+def test_engine_cancellation_reaches_pending_llm_request():
+    async def scenario():
+        request_started = asyncio.Event()
+        request_cancelled = asyncio.Event()
+
+        class PendingDiagnosisLLM:
+            async def ask_tool(self, **kwargs):
+                request_started.set()
+                try:
+                    await asyncio.Event().wait()
+                except asyncio.CancelledError:
+                    request_cancelled.set()
+                    raise
+
+        async def on_progress(update):
+            pass
+
+        task = asyncio.create_task(
+            ResumeGuidanceModule(llm=PendingDiagnosisLLM()).assess(
+                RESUME, "诊断这份简历", on_progress=on_progress
+            )
+        )
+        try:
+            await asyncio.wait_for(request_started.wait(), timeout=1)
+        finally:
+            task.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await asyncio.wait_for(task, timeout=1)
+        assert request_cancelled.is_set()
+
+    asyncio.run(scenario())
 
 
 def test_guidance_module_returns_diagnosis_without_eager_suggestions():

@@ -20,8 +20,7 @@ class GetResumeDetailTool(BaseTool):
     description: str = (
         "获取某一份简历的完整内容,加载到当前会话(右侧会展开预览)。"
         "先用 list_resumes 拿到简历 ID,再用它加载。加载后简历内容进入上下文,"
-        "可以基于它做后续优化。调用前先用一句话告诉用户你在做什么"
-        "(例:『有一份「张三_后端_应届」,我获取完整内容看看』)。"
+        "可以基于它做后续优化。"
     )
     parameters: dict = {
         "type": "object",
