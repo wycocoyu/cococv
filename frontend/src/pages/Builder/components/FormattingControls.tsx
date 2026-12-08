@@ -81,6 +81,7 @@ export const FormattingControls: React.FC<FormattingControlsProps> = ({ settings
     onChange({
       ...settings,
       fontSize: { ...settings.fontSize, [key]: value },
+      ...(key === 'base' ? { customBaseFontSizePx: undefined } : {}),
     })
   }
 

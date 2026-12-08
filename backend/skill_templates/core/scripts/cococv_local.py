@@ -694,6 +694,10 @@ def _delegate_render_if_available(args: argparse.Namespace) -> dict[str, Any] | 
     ]
     if args.engine:
         cmd.extend(["--engine", args.engine])
+    if args.font_size is not None:
+        cmd.extend(["--font-size", args.font_size])
+    if args.section_title_size is not None:
+        cmd.extend(["--section-title-size", args.section_title_size])
     if args.png:
         cmd.append("--png")
     if args.force:
@@ -871,6 +875,20 @@ def cmd_render(args: argparse.Namespace) -> int:
             resolved_engine = eng
         else:
             resolved_engine = "html" if args.template in HTML_TEMPLATES else "latex"
+
+    if args.font_size is not None or args.section_title_size is not None:
+        if resolved_engine != "html":
+            raise LocalToolError(
+                "--font-size and --section-title-size require the HTML/ASu engine. Use --engine html or an ASu template.",
+                code="engine_mismatch",
+                extra={"command": "render", "input": str(file_path), "output": str(output)},
+            )
+        try:
+            raw_data = html_generator.apply_typography_overrides(
+                raw_data, font_size=args.font_size, section_title_size=args.section_title_size,
+            )
+        except ValueError as exc:
+            raise LocalToolError(str(exc), code="invalid_argument", extra={"command": "render"}) from exc
 
     delegated = _delegate_render_if_available(args)
     if delegated is not None:
@@ -2124,6 +2142,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_ren.add_argument("-o", "--output", required=True)
     p_ren.add_argument("--template", default="asu-tech")
     p_ren.add_argument("--engine", default=None)
+    p_ren.add_argument("--font-size", help="HTML/ASu body font size: positive number, px, or pt (bare number = px).")
+    p_ren.add_argument("--section-title-size", help="HTML/ASu section-title size in px or pt. Per-section overrides still win.")
     p_ren.add_argument("--png", "--images", action="store_true")
     p_ren.add_argument("--dpi", type=int, default=150)
     p_ren.add_argument("--no-print-background", action="store_true")

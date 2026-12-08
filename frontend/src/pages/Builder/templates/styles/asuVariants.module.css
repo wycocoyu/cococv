@@ -14,7 +14,8 @@
   --asu-heading-font: var(--asu-heading-font-override, "Microsoft YaHei", "PingFang SC", sans-serif);
   --asu-line-height: var(--asu-line-height-override, 1.38);
   font-family: var(--asu-body-font);
-  font-size: var(--asu-font-size-override, 9.8pt);
+  --asu-font-size: var(--asu-font-size-override, 9.8pt);
+  font-size: var(--asu-font-size);
   line-height: var(--asu-line-height);
   color: var(--ink);
   background-color: #ffffff;
@@ -44,7 +45,7 @@
 .candidateName {
   margin: 0 0 3px 0;
   font-family: var(--asu-heading-font);
-  font-size: 22pt;
+  font-size: var(--asu-header-size, calc(var(--asu-font-size) * 20 / 9.8 * var(--header-scale, 2) / 2));
   line-height: 1.12;
   letter-spacing: 0.04em;
   font-weight: 700;
@@ -128,7 +129,7 @@
 }
 
 .sidebar .candidateName {
-  font-size: 17pt;
+  font-size: var(--asu-header-size, calc(var(--asu-font-size) * 17 / 9.8 * var(--header-scale, 2) / 2));
 }
 
 .sidebar .contactGrid {
@@ -140,7 +141,7 @@
 }
 
 .sidebar .sectionTitle {
-  font-size: var(--section-title-size, 11.5pt);
+  font-size: var(--section-title-size, calc(var(--asu-font-size) * 11.5 / 9.8 * var(--section-header-scale, 1.2) / 1.2));
   border-bottom: 0;
   margin-bottom: 4px;
   color: var(--section-accent, var(--asu-accent-override, #283d56));
@@ -182,7 +183,7 @@
 }
 
 .layoutTwoColumn .sectionTitle {
-  font-size: var(--section-title-size, 12.5pt);
+  font-size: var(--section-title-size, calc(var(--asu-font-size) * 12.5 / 9.8 * var(--section-header-scale, 1.2) / 1.2));
 }
 
 .layoutTwoColumn .entryHead {
@@ -214,7 +215,7 @@
   padding: 0 0 4px 0;
   color: var(--section-accent, var(--blue));
   font-family: var(--section-font, var(--asu-heading-font));
-  font-size: var(--section-title-size, 13.5pt);
+  font-size: var(--section-title-size, calc(var(--asu-font-size) * 13.5 / 9.8 * var(--section-header-scale, 1.2) / 1.2));
   font-weight: 700;
   line-height: 1.18;
   border-bottom: 2px solid var(--section-rule, var(--rule));
@@ -598,7 +599,7 @@
 
 .sectionStyleMinimal .sectionTitle {
   border-bottom-width: 1px;
-  font-size: var(--section-title-size, 12pt);
+  font-size: var(--section-title-size, calc(var(--asu-font-size) * 12 / 9.8 * var(--section-header-scale, 1.2) / 1.2));
 }
 
 .sectionStyleCompact {
@@ -644,8 +645,8 @@
 
 /* 紧凑 & 超高密度 */
 .variantCompact {
-  font-size: 9.2pt;
-  line-height: 1.32;
+  --asu-font-size: var(--asu-font-size-override, 9.2pt);
+  --asu-line-height: var(--asu-line-height-override, 1.32);
 }
 
 .variantCompact .sectionBlock {
@@ -657,8 +658,8 @@
 }
 
 .variantDense {
-  font-size: 8.8pt;
-  line-height: 1.26;
+  --asu-font-size: var(--asu-font-size-override, 8.8pt);
+  --asu-line-height: var(--asu-line-height-override, 1.26);
 }
 
 .variantDense .headerBlock {
@@ -671,7 +672,7 @@
 }
 
 .variantDense .sectionTitle {
-  font-size: 11.5pt;
+  font-size: var(--section-title-size, calc(var(--asu-font-size) * 11.5 / 8.8 * var(--section-header-scale, 1.2) / 1.2));
   margin-bottom: 4px;
 }
 

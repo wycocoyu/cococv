@@ -96,3 +96,67 @@ All title and header fields below must be plain strings, with no HTML tags:
   - `awardsListType`: `"unordered" | "ordered"`
   - `birthDateDisplayMode`: `"birthDate" | "age"`
   - `fieldLabelModes`: map of `title | birthDate | email | phone | location | blog | workYears` to `"icon" | "text" | "none"`
+
+#### HTML / ASu typography
+
+These controls apply to `asu-tech`, `asu-01`..`asu-18`, and `html-classic`, including HTML-engine PDF/PNG exports:
+
+| `globalSettings` key | Meaning |
+| --- | --- |
+| `baseFontSize` | Body size in **px**, positive finite number |
+| `headerSize` | Section-title size in **px**, exact (not the candidate name) |
+| `subheaderSize` | Item-title size in **px**, exact |
+| `lineHeight` | Positive finite unitless line-height multiplier |
+| `fontFamily` | Font name or comma-separated font stack, e.g. `"PingFang SC", sans-serif`. No CSS expressions or declarations |
+| `sectionSpacing` | Gap between sections in **px**, finite number >= 0 |
+| `sectionStyles` | Map keyed by section ID (including `custom_*`), with exact positive finite px values `titleFontSize`, `itemTitleFontSize`, `bodyFontSize` |
+
+JSON sizes are numbers, not strings with units. Invalid/nonfinite values and unsafe font stacks are ignored by the HTML renderer.
+Omitted settings use template defaults: ASu-Tech body **10.5pt**, section title **13.5pt**, candidate name **20pt**. ASu variants use **9.8pt**, **13.5pt**, **20pt** respectively. HTML-classic keeps its existing defaults.
+Explicit global values are honored even when they equal editor defaults such as `16`, `1.5`, or `20`.
+
+`globalSettings.builderSettings` supports:
+
+- `fontSize.base`: levels `1..5` map to `11, 12, 14, 15, 16` **px**. Default level `3` leaves template/global sizing intact.
+- `fontSize.headerScale`: levels `1..5` map to candidate-name scales `1.5, 1.75, 2, 2.25, 2.5` and section-title scales `1, 1.1, 1.2, 1.3, 1.4`. Defaults are `2` and `1.2`. Ratios are relative to those defaults and to the resolved body size.
+- `customBaseFontSizePx`, `customLineHeight`, `customFontFamily`: explicit body-size, line-height, and safe font overrides.
+- `spacing.lineHeight`: nondefault levels `1, 2, 4, 5` map to `1.15, 1.25, 1.45, 1.55`.
+- `fontCustomized: true` enables `fontSize.bodyFont` / `fontSize.headerFont` when no explicit font family is supplied.
+
+Precedence:
+
+1. A module's `sectionStyles[id]` exact size wins over global sizes and builder scaling.
+2. Explicit `headerSize` / `subheaderSize` are exact px values, never multiplied by builder scales.
+3. Body size: CLI `--font-size` > builder `customBaseFontSizePx` > nondefault builder `fontSize.base` > legacy global `fontSize` (`7..13` means pt, `>13..24` means px) > global `baseFontSize` (px) > template default.
+4. Line height: builder custom > nondefault builder level > global > template default. Font family: builder custom > global > customized builder font > template default.
+
+Example (inside a ResumeData object):
+
+```json
+{
+  "globalSettings": {
+    "baseFontSize": 14,
+    "headerSize": 18,
+    "subheaderSize": 15,
+    "lineHeight": 1.4,
+    "fontFamily": "\"PingFang SC\", sans-serif",
+    "sectionSpacing": 12,
+    "builderSettings": {"fontSize": {"base": 3, "headerScale": 3}},
+    "sectionStyles": {
+      "projects": {"titleFontSize": 19, "itemTitleFontSize": 16, "bodyFontSize": 13},
+      "custom_research": {"titleFontSize": 17}
+    }
+  }
+}
+```
+
+Both CLI entrypoints accept **HTML/ASu-only** flags `--font-size` and `--section-title-size`:
+
+```bash
+cococv render resume.json -o resume.html --template asu-tech --font-size 10.5pt --section-title-size 18px
+python3 scripts/cococv_local.py render resume.json -o resume.pdf --template asu-tech --font-size 14.5 --section-title-size 13.5pt
+```
+
+Bare numbers mean px. Integer/decimal values with `px` or `pt` are accepted (`1pt = 4/3px`), while nonpositive/nonfinite or malformed sizes are rejected.
+Flags modify only an in-memory copy, never the input JSON. `--font-size` beats existing builder and legacy body sizes. `--section-title-size` sets global `headerSize` but preserves module overrides.
+The LaTeX engine rejects these flags rather than silently ignoring them. Use the `latexFontSize` / `latexLineSpacing` JSON controls for LaTeX.

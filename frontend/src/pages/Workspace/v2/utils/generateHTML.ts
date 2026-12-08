@@ -7,10 +7,17 @@ import type {
   CustomSectionConfig,
   GlobalSettings,
   ResumeData,
-  SectionStyleOverride,
 } from '../types'
 import { buildStyleContextFromGlobalSettings, lookupSectionStyle } from '../../../Builder/adapter'
-import { normalizeCssColor, resolveFontFamilyCss, type AsuResolvedStyleContext } from '../../../Builder/settings'
+import {
+  buildAsuContainerCssVars,
+  normalizeCssColor,
+  resolveFontFamilyCss,
+  resolveSectionStyleVars,
+  settingsToCssVars,
+  withSettingsDefaults,
+  type AsuResolvedStyleContext,
+} from '../../../Builder/settings'
 import { getLogoUrl } from '../constants/companyLogos'
 import { getSchoolLogoUrl } from '../constants/schoolLogos'
 import { formatBirthDateForHeader, resolveEmploymentStatusForRender } from './birthDateDisplay'
@@ -152,7 +159,7 @@ function formatFontSizeInlineStyle(size?: number): string {
 function buildSectionAttributes(
   sectionId: string,
   globalSettings?: GlobalSettings
-): { classAttr: string; styleAttr: string; override?: SectionStyleOverride } {
+): { classAttr: string; styleAttr: string; itemTitleSize?: number } {
   const override = lookupSectionStyle(globalSettings?.sectionStyles, sectionId)
   const classes = ['template-section']
   if (override?.style && override.style !== 'default') {
@@ -164,33 +171,13 @@ function buildSectionAttributes(
     classes.push('section-density-relaxed')
   }
 
-  const vars: string[] = []
-  const accent = normalizeCssColor(override?.accentColor)
-  const text = normalizeCssColor(override?.textColor)
-  const font = resolveFontFamilyCss(override?.fontFamily)
-  if (accent) {
-    vars.push(`--section-accent:${accent}`, `--section-rule:${accent}`, `--section-subheading:${accent}`)
-  }
-  if (text) {
-    vars.push(`--section-text:${text}`)
-  }
-  if (font) {
-    vars.push(`--section-font:${escapeHtml(font)}`)
-  }
-  if (typeof override?.titleFontSize === 'number' && Number.isFinite(override.titleFontSize)) {
-    vars.push(`--section-title-size:${override.titleFontSize}px`)
-  }
-  if (typeof override?.bodyFontSize === 'number' && Number.isFinite(override.bodyFontSize)) {
-    vars.push(`--section-body-size:${override.bodyFontSize}px`)
-  }
-  if (typeof override?.itemTitleFontSize === 'number' && Number.isFinite(override.itemTitleFontSize)) {
-    vars.push(`--section-item-title-size:${override.itemTitleFontSize}px`)
-  }
+  const vars = Object.entries(resolveSectionStyleVars(override) || {})
+  const style = vars.map(([name, value]) => `${name}:${escapeHtml(String(value))}`).join(';')
 
   return {
     classAttr: classes.join(' '),
-    styleAttr: vars.length > 0 ? ` style="${vars.join(';')}"` : '',
-    override,
+    styleAttr: style ? ` style="${style}"` : '',
+    itemTitleSize: vars.some(([name]) => name === '--section-item-title-size') ? override?.itemTitleFontSize : undefined,
   }
 }
 
@@ -371,8 +358,7 @@ function generateSectionHTML(
   } = resumeData
   const sectionId = section.id
   const sectionTitle = section.title
-  const { classAttr, styleAttr, override } = buildSectionAttributes(sectionId, globalSettings)
-  const itemTitleFallback = override?.itemTitleFontSize
+  const { classAttr, styleAttr, itemTitleSize: itemTitleFallback } = buildSectionAttributes(sectionId, globalSettings)
 
   switch (sectionId) {
     case 'basic':
@@ -650,11 +636,26 @@ export function generateHTML(
     : styleCtx?.bodyFont
       ? resolveFontFamilyCss(styleCtx.bodyFont) || formatFontFamily(undefined)
       : formatFontFamily(undefined)
-  const baseFontSizeCss = styleCtx?.fontSizePt
-    ? `${styleCtx.fontSizePt}pt`
-    : styleCtx?.baseFontSizePx
-      ? `${styleCtx.baseFontSizePx}px`
-      : '10pt'
+  const asuVars = buildAsuContainerCssVars(styleCtx) as Record<string, string | number> | undefined
+  const builderVars = settingsToCssVars(withSettingsDefaults(globalSettings?.builderSettings))
+  const typographyCssVars = [
+    ...Object.entries(builderVars).filter(([name, value]) =>
+      (name === '--header-scale' || name === '--section-header-scale') && typeof value === 'number'
+    ),
+    ...Object.entries(asuVars || {}).filter(([name]) =>
+      name === '--section-title-size' || name === '--section-item-title-size'
+    ),
+  ].map(([name, value]) => `${name}: ${value};`).join('\n      ')
+  const isAsuSidebar = effectiveTemplateId === 'asu-05' || effectiveTemplateId === 'asu-13'
+  const isAsuTwoColumn = effectiveTemplateId === 'asu-08' || effectiveTemplateId === 'asu-14'
+  const isAsuDense = effectiveTemplateId === 'asu-16'
+  const isAsuCompact = ['asu-12', 'asu-13', 'asu-14', 'asu-17', 'asu-18'].includes(effectiveTemplateId || '')
+  const defaultBaseFontSize = isAsuTech ? 10.5 : isAsuDense ? 8.8 : isAsuCompact ? 9.2 : isAsuVariant ? 9.8 : 10
+  const baseFontSizeCss = asuVars?.['--asu-font-size-override'] || `${defaultBaseFontSize}pt`
+  const asuBaseRatio = isAsuTech ? 10.5 : 9.8
+  const asuNameSize = isAsuSidebar ? 17 : 20
+  const asuSectionSize = isAsuSidebar || isAsuDense ? 11.5 : isAsuTwoColumn ? 12.5 : 13.5
+  const asuSectionBaseRatio = isAsuDense ? 8.8 : asuBaseRatio
   const lineHeightValue = styleCtx?.lineHeight ?? 1.45
   const sectionGapCss = styleCtx?.sectionSpacingPx !== undefined ? `${styleCtx.sectionSpacingPx}px` : '16px'
 
@@ -702,6 +703,7 @@ export function generateHTML(
       --theme-color: ${themeColor};
       --text-color: ${textColor};
       --base-font-size: ${baseFontSizeCss};
+      ${typographyCssVars}
       --section-gap: ${sectionGapCss};
       --item-gap: 10px;
       --page-padding: 32px;
@@ -755,7 +757,7 @@ export function generateHTML(
     }
 
     .candidate-name {
-      font-size: 24pt;
+      font-size: calc(var(--base-font-size) * 2.4 * var(--header-scale, 2) / 2);
       font-weight: 700;
       line-height: 1.15;
       color: #0f172a;
@@ -763,7 +765,7 @@ export function generateHTML(
     }
 
     .candidate-title {
-      font-size: 11pt;
+      font-size: calc(var(--base-font-size) * 1.1);
       font-weight: 600;
       color: #475569;
       margin-bottom: 8px;
@@ -774,7 +776,7 @@ export function generateHTML(
       flex-wrap: wrap;
       align-items: center;
       gap: 6px 12px;
-      font-size: 9.5pt;
+      font-size: var(--section-body-size, calc(var(--base-font-size) * 0.95));
       color: #475569;
     }
 
@@ -852,7 +854,7 @@ export function generateHTML(
     }
 
     .section-title {
-      font-size: var(--section-title-size, 12.5pt);
+      font-size: var(--section-title-size, calc(var(--base-font-size) * 1.25 * var(--section-header-scale, 1.2) / 1.2));
       font-weight: 700;
       color: var(--section-accent, var(--theme-color));
       border-bottom: 1.5px solid var(--section-rule, var(--section-accent, var(--theme-color)));
@@ -881,7 +883,7 @@ export function generateHTML(
     }
 
     .item-title {
-      font-size: var(--section-item-title-size, 10.5pt);
+      font-size: var(--section-item-title-size, calc(var(--base-font-size) * 1.05));
       font-weight: 700;
       color: var(--section-subheading, #0f172a);
     }
@@ -890,7 +892,7 @@ export function generateHTML(
       display: flex;
       flex-wrap: wrap;
       gap: 6px 14px;
-      font-size: 9.5pt;
+      font-size: var(--section-body-size, calc(var(--base-font-size) * 0.95));
       margin-bottom: 3px;
     }
 
@@ -904,7 +906,7 @@ export function generateHTML(
       flex-wrap: wrap;
       gap: 4px 10px;
       margin-bottom: 3px;
-      font-size: 8.8pt;
+      font-size: calc(var(--base-font-size) * 0.88);
       color: #475569;
     }
 
@@ -915,19 +917,19 @@ export function generateHTML(
     }
 
     .item-subtitle, .item-degree, .item-dept {
-      font-size: 9.5pt;
+      font-size: var(--section-body-size, calc(var(--base-font-size) * 0.95));
       color: #475569;
       font-weight: 500;
     }
 
     .item-date {
-      font-size: 9pt;
+      font-size: calc(var(--base-font-size) * 0.9);
       color: #64748b;
       white-space: nowrap;
     }
 
     .item-description {
-      font-size: 9.5pt;
+      font-size: var(--section-body-size, calc(var(--base-font-size) * 0.95));
       color: #334155;
       line-height: var(--line-height);
     }
@@ -943,7 +945,7 @@ export function generateHTML(
 
     .item-overview {
       margin: 3px 0 4px;
-      font-size: 9.5pt;
+      font-size: var(--section-body-size, calc(var(--base-font-size) * 0.95));
       line-height: 1.38;
       color: #334155;
     }
@@ -952,7 +954,7 @@ export function generateHTML(
       display: inline-block;
       padding: 0 5px;
       margin: 0 1px;
-      font-size: 9pt;
+      font-size: calc(var(--base-font-size) * 0.9);
       border-radius: 3px;
       background: #f3f5f8;
       border: 1px solid #e3e7ee;
@@ -962,6 +964,7 @@ export function generateHTML(
 
     .html-template-container.template-asu-tech,
     .html-template-container.template-asu-variant {
+      --asu-font-size: var(--base-font-size);
       color: var(--text-color, #181a1f);
       padding: 18px 24px 20px;
     }
@@ -975,14 +978,14 @@ export function generateHTML(
 
     .html-template-container.template-asu-tech .candidate-name,
     .html-template-container.template-asu-variant .candidate-name {
-      font-size: 24pt;
+      font-size: var(--asu-header-size, calc(var(--asu-font-size) * ${asuNameSize} / ${asuBaseRatio} * var(--header-scale, 2) / 2));
       font-weight: 800;
       color: #151515;
     }
 
     .html-template-container.template-asu-tech .section-title,
     .html-template-container.template-asu-variant .section-title {
-      font-size: var(--section-title-size, 18.5pt);
+      font-size: var(--section-title-size, calc(var(--asu-font-size) * ${asuSectionSize} / ${asuSectionBaseRatio} * var(--section-header-scale, 1.2) / 1.2));
       font-weight: 800;
       color: var(--section-accent, var(--theme-color));
       border-bottom: 2px solid var(--section-rule, var(--section-accent, var(--theme-color)));

@@ -346,6 +346,8 @@ export interface AsuResolvedStyleContext {
   headerFont?: string
   bodyFont?: string
   baseFontSizePx?: number
+  sectionTitleSizePx?: number
+  itemTitleSizePx?: number
   fontSizePt?: number
   lineHeight?: number
   sectionSpacingPx?: number
@@ -384,6 +386,12 @@ export function buildAsuContainerCssVars(ctx?: AsuResolvedStyleContext): React.C
     vars['--asu-font-size-override'] = `${ctx.fontSizePt}pt`
   } else if (typeof ctx.baseFontSizePx === 'number' && Number.isFinite(ctx.baseFontSizePx) && ctx.baseFontSizePx >= 10 && ctx.baseFontSizePx <= 24) {
     vars['--asu-font-size-override'] = `${ctx.baseFontSizePx}px`
+  }
+  if (typeof ctx.sectionTitleSizePx === 'number' && Number.isFinite(ctx.sectionTitleSizePx) && ctx.sectionTitleSizePx >= 10 && ctx.sectionTitleSizePx <= 36) {
+    vars['--section-title-size'] = `${ctx.sectionTitleSizePx}px`
+  }
+  if (typeof ctx.itemTitleSizePx === 'number' && Number.isFinite(ctx.itemTitleSizePx) && ctx.itemTitleSizePx >= 10 && ctx.itemTitleSizePx <= 32) {
+    vars['--section-item-title-size'] = `${ctx.itemTitleSizePx}px`
   }
   if (typeof ctx.lineHeight === 'number' && Number.isFinite(ctx.lineHeight) && ctx.lineHeight >= 1.0 && ctx.lineHeight <= 2.2) {
     vars['--asu-line-height-override'] = ctx.lineHeight

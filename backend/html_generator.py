@@ -14,8 +14,10 @@ Features:
 from __future__ import annotations
 
 import base64
+from copy import deepcopy
 import html
 import json
+import math
 import mimetypes
 import os
 import re
@@ -255,6 +257,133 @@ def _resolve_html_image_src(
 
 
 ASU_VARIANTS = {f"asu-{i:02d}" for i in range(1, 19)}
+FONT_SIZE_MAP = {1: 11, 2: 12, 3: 14, 4: 15, 5: 16}
+HEADER_SCALE_MAP = {1: 1.5, 2: 1.75, 3: 2, 4: 2.25, 5: 2.5}
+SECTION_HEADER_SCALE_MAP = {1: 1, 2: 1.1, 3: 1.2, 4: 1.3, 5: 1.4}
+LINE_HEIGHT_MAP = {1: 1.15, 2: 1.25, 3: 1.35, 4: 1.45, 5: 1.55}
+
+
+def _finite_number(value: Any, *, allow_zero: bool = False) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    try:
+        number = float(value)
+    except OverflowError:
+        return None
+    if math.isfinite(number) and (number >= 0 if allow_zero else number > 0):
+        return number
+    return None
+
+
+def parse_font_size(value: str) -> float:
+    """Parse a positive CLI size to px (bare numbers are px, 1pt = 4/3px)."""
+    match = re.fullmatch(r"\s*([+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)\s*(px|pt)?\s*", value, re.I)
+    if match:
+        size = float(match.group(1))
+        if (match.group(2) or "").lower() == "pt":
+            size *= 4 / 3
+        if _finite_number(size) is not None:
+            return size
+    raise ValueError("expected a positive finite font size (e.g. 14, 14.5px, or 10.5pt)")
+
+
+def apply_typography_overrides(
+    resume_data: dict[str, Any],
+    *,
+    font_size: str | None = None,
+    section_title_size: str | None = None,
+) -> dict[str, Any]:
+    """Apply CLI overrides without changing the source or its nested settings."""
+    result = deepcopy(resume_data)
+    settings = result.setdefault("globalSettings", {})
+    for option, value, key in (
+        ("--font-size", font_size, "baseFontSize"),
+        ("--section-title-size", section_title_size, "headerSize"),
+    ):
+        if value is None:
+            continue
+        try:
+            size = parse_font_size(value)
+        except ValueError as exc:
+            raise ValueError(f"{option}: {exc}") from exc
+        settings[key] = size
+        if key == "baseFontSize":
+            builder = settings.get("builderSettings")
+            if not isinstance(builder, dict):
+                builder = settings["builderSettings"] = {}
+            builder["customBaseFontSizePx"] = size
+            settings.pop("fontSize", None)  # Legacy ASu size must not shadow the flag.
+    return result
+
+
+def _safe_font_family(value: Any) -> str | None:
+    """Accept font names/stacks, never CSS expressions, escapes, or declarations."""
+    if not isinstance(value, str) or not value.strip() or value.strip() in {"inherit", "default"}:
+        return None
+    families = []
+    generics = {"serif", "sans-serif", "monospace", "system-ui", "ui-serif", "ui-sans-serif", "ui-monospace"}
+    for part in value.split(","):
+        name = part.strip()
+        if len(name) >= 2 and name[0] in "\"'" and name[-1] == name[0]:
+            name = name[1:-1]
+        if not name or not re.fullmatch(r"[\w -]+", name):
+            return None
+        name = {"sans": "sans-serif", "mono": "monospace"}.get(name, name)
+        families.append(name if name in generics else f'"{name}"')
+    return ", ".join(families)
+
+
+def _typography_variables(settings: dict[str, Any]) -> str:
+    builder = settings.get("builderSettings")
+    builder = builder if isinstance(builder, dict) else {}
+    font = builder.get("fontSize")
+    font = font if isinstance(font, dict) else {}
+    spacing = builder.get("spacing")
+    spacing = spacing if isinstance(spacing, dict) else {}
+    variables: dict[str, str] = {}
+
+    base = _finite_number(builder.get("customBaseFontSizePx"))
+    level = _finite_number(font.get("base"))
+    if base is None and level != 3:
+        base = FONT_SIZE_MAP.get(level)
+    if base is None:
+        legacy_size = _finite_number(settings.get("fontSize"))
+        if legacy_size is not None and 7 <= legacy_size <= 24:
+            base = legacy_size * (4 / 3) if legacy_size <= 13 else legacy_size
+    if base is None:
+        base = _finite_number(settings.get("baseFontSize"))
+    if base is not None:
+        variables["--asu-font-size"] = f"{base:g}px"
+        variables["--body-font-size"] = f"{base:g}px"
+
+    scale_level = _finite_number(font.get("headerScale"))
+    variables["--header-scale"] = f"{HEADER_SCALE_MAP.get(scale_level, 2):g}"
+    variables["--section-header-scale"] = f"{SECTION_HEADER_SCALE_MAP.get(scale_level, 1.2):g}"
+    for key, variable in (("headerSize", "--section-title-size"), ("subheaderSize", "--section-item-title-size"), ("sectionSpacing", "--section-gap")):
+        value = _finite_number(settings.get(key), allow_zero=key == "sectionSpacing")
+        if value is not None:
+            variables[variable] = f"{value:g}px"
+
+    line_height = _finite_number(builder.get("customLineHeight"))
+    line_level = _finite_number(spacing.get("lineHeight"))
+    if line_height is None and line_level != 3:
+        line_height = LINE_HEIGHT_MAP.get(line_level)
+    if line_height is None:
+        line_height = _finite_number(settings.get("lineHeight"))
+    if line_height is not None:
+        variables["--line-height"] = f"{line_height:g}"
+        variables["--overview-line-height"] = f"{line_height:g}"
+
+    family = _safe_font_family(builder.get("customFontFamily")) or _safe_font_family(settings.get("fontFamily"))
+    if family:
+        variables["--body-font"] = family
+        variables["--heading-font"] = family
+    elif builder.get("fontCustomized") is True:
+        for key, variable in (("bodyFont", "--body-font"), ("headerFont", "--heading-font")):
+            family = _safe_font_family(font.get(key))
+            if family:
+                variables[variable] = family
+    return "\n      ".join(f"{key}: {value};" for key, value in variables.items())
 
 
 def _normalize_template_id(template: str) -> str:
@@ -384,7 +513,7 @@ def generate_html_resume(
                 main_sections.append(sec_html)
 
     # Stylesheet
-    css = _build_styles(norm_tpl, primary_color, print_background)
+    css = _build_styles(norm_tpl, primary_color, print_background, global_settings)
 
     # Body layout
     if is_sidebar_tpl:
@@ -501,17 +630,20 @@ def _render_section(
     if sec_id in ("basic", "header"):
         return ""
 
+    section_styles = (resume_data.get("globalSettings") or {}).get("sectionStyles")
+    section_style = section_styles.get(sec_id) if isinstance(section_styles, dict) else None
+
     if sec_id == "skills":
         content = resume_data.get("skillContent") or ""
         if not content:
             return ""
-        return _wrap_section(title, f'<div class="rich-content skill-content">{sanitize_rich_text(content)}</div>', template_id)
+        return _wrap_section(title, f'<div class="rich-content skill-content">{sanitize_rich_text(content)}</div>', template_id, sec_id, section_style)
 
     if sec_id == "selfEvaluation":
         content = resume_data.get("selfEvaluation") or ""
         if not content:
             return ""
-        return _wrap_section(title, f'<div class="rich-content self-evaluation">{sanitize_rich_text(content)}</div>', template_id)
+        return _wrap_section(title, f'<div class="rich-content self-evaluation">{sanitize_rich_text(content)}</div>', template_id, sec_id, section_style)
 
     if sec_id == "education":
         edus = resume_data.get("education") or []
@@ -546,7 +678,7 @@ def _render_section(
                     logo_src=logo_src,
                 )
             )
-        return _wrap_section(title, "".join(items_html), template_id)
+        return _wrap_section(title, "".join(items_html), template_id, sec_id, section_style)
 
     if sec_id in ("experience", "workExperience"):
         exps = resume_data.get(sec_id) or []
@@ -583,7 +715,7 @@ def _render_section(
                     logo_src=logo_src,
                 )
             )
-        return _wrap_section(title, "".join(items_html), template_id)
+        return _wrap_section(title, "".join(items_html), template_id, sec_id, section_style)
 
     if sec_id == "projects":
         projs = resume_data.get("projects") or []
@@ -612,7 +744,7 @@ def _render_section(
                     is_title_html=bool(link_html),
                 )
             )
-        return _wrap_section(title, "".join(items_html), template_id)
+        return _wrap_section(title, "".join(items_html), template_id, sec_id, section_style)
 
     if sec_id == "openSource":
         oss = resume_data.get("openSource") or []
@@ -645,7 +777,7 @@ def _render_section(
                     overview=long_role,
                 )
             )
-        return _wrap_section(title, "".join(items_html), template_id)
+        return _wrap_section(title, "".join(items_html), template_id, sec_id, section_style)
 
     if sec_id == "awards":
         awards = resume_data.get("awards") or []
@@ -665,7 +797,7 @@ def _render_section(
                     template_id=template_id,
                 )
             )
-        return _wrap_section(title, "".join(items_html), template_id)
+        return _wrap_section(title, "".join(items_html), template_id, sec_id, section_style)
 
     # Custom sections
     custom_data = resume_data.get("customData") or {}
@@ -686,7 +818,7 @@ def _render_section(
                     template_id=template_id,
                 )
             )
-        return _wrap_section(title, "".join(items_html), template_id)
+        return _wrap_section(title, "".join(items_html), template_id, sec_id, section_style)
 
     return ""
 
@@ -738,10 +870,19 @@ def _render_item_bar(
     """
 
 
-def _wrap_section(title: str, content_html: str, template_id: str) -> str:
+def _wrap_section(
+    title: str, content_html: str, template_id: str, sec_id: str, section_style: Any,
+) -> str:
     escaped_title = escape_html(title)
+    variables = []
+    if isinstance(section_style, dict):
+        for key, variable in (("titleFontSize", "--section-title-size"), ("itemTitleFontSize", "--section-item-title-size"), ("bodyFontSize", "--section-body-size")):
+            value = _finite_number(section_style.get(key))
+            if value is not None:
+                variables.append(f"{variable}: {value:g}px;")
+    style_attr = f' style="{escape_html(" ".join(variables))}"' if variables else ""
     return f"""
-    <section class="resume-section section-{template_id}">
+    <section class="resume-section section-{template_id}" data-section-id="{escape_html(sec_id)}"{style_attr}>
       <h2 class="section-title"><span class="title-text">{escaped_title}</span></h2>
       <div class="section-content">
         {content_html}
@@ -750,8 +891,15 @@ def _wrap_section(title: str, content_html: str, template_id: str) -> str:
     """
 
 
-def _build_styles(template_id: str, primary_color: str, print_background: bool) -> str:
+def _build_styles(
+    template_id: str, primary_color: str, print_background: bool, settings: dict[str, Any],
+) -> str:
     print_adjust = "exact" if print_background else "economy"
+    is_asu = template_id == "asu-tech" or template_id in ASU_VARIANTS
+    base_pt = 10.5 if template_id == "asu-tech" else 9.8 if is_asu else 10
+    section_pt = 13.5 if is_asu else 12
+    body_size = "var(--asu-font-size)" if is_asu else "calc(var(--asu-font-size) * 9.5 / 10)"
+    line_height = 1.34 if template_id == "asu-tech" else 1.38 if is_asu else 1.4
     # Common base styles
     font_family = (
         '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif'
@@ -766,7 +914,13 @@ def _build_styles(template_id: str, primary_color: str, print_background: bool) 
       --text-muted: #4b5563;
       --border-color: #e5e7eb;
       --page-padding: 24px;
-      --line-height: 1.4;
+      --asu-font-size: {base_pt:g}pt;
+      --body-font-size: {body_size};
+      --body-font: {font_family};
+      --heading-font: var(--body-font);
+      --line-height: {line_height:g};
+      --overview-line-height: {"var(--line-height)" if is_asu else "1.36"};
+      {_typography_variables(settings)}
     }}
 
     * {{
@@ -778,8 +932,8 @@ def _build_styles(template_id: str, primary_color: str, print_background: bool) 
     body {{
       background-color: #f3f4f6;
       color: var(--text-main);
-      font-family: {font_family};
-      font-size: 10pt;
+      font-family: var(--body-font);
+      font-size: var(--asu-font-size);
       line-height: var(--line-height);
       -webkit-font-smoothing: antialiased;
       -webkit-print-color-adjust: {print_adjust};
@@ -806,14 +960,15 @@ def _build_styles(template_id: str, primary_color: str, print_background: bool) 
     }}
 
     .candidate-name {{
-      font-size: 20pt;
+      font-family: var(--heading-font);
+      font-size: var(--asu-header-size, calc(var(--asu-font-size) * 20 / {base_pt:g} * var(--header-scale, 2) / 2));
       font-weight: 700;
       color: #111827;
       line-height: 1.2;
     }}
 
     .candidate-title {{
-      font-size: 11pt;
+      font-size: calc(var(--asu-font-size) * 11 / {base_pt:g});
       color: var(--text-muted);
       font-weight: 600;
       margin-top: 4px;
@@ -825,7 +980,7 @@ def _build_styles(template_id: str, primary_color: str, print_background: bool) 
       align-items: center;
       gap: 6px 14px;
       margin-top: 6px;
-      font-size: 9pt;
+      font-size: calc(var(--asu-font-size) * 9 / {base_pt:g});
       color: var(--text-muted);
     }}
 
@@ -865,13 +1020,15 @@ def _build_styles(template_id: str, primary_color: str, print_background: bool) 
     }}
 
     .resume-section {{
-      margin-bottom: 12px;
+      font-size: var(--section-body-size, var(--body-font-size));
+      margin-bottom: var(--section-gap, 12px);
       break-inside: avoid;
       page-break-inside: avoid;
     }}
 
     .section-title {{
-      font-size: 12pt;
+      font-family: var(--heading-font);
+      font-size: var(--section-title-size, calc(var(--asu-font-size) * {section_pt:g} / {base_pt:g} * var(--section-header-scale, 1.2) / 1.2));
       font-weight: 700;
       color: var(--primary-color);
       border-bottom: 1.5px solid var(--primary-color);
@@ -910,26 +1067,27 @@ def _build_styles(template_id: str, primary_color: str, print_background: bool) 
     }}
 
     .item-title {{
-      font-size: 10.5pt;
+      font-family: var(--heading-font);
+      font-size: var(--section-item-title-size, calc(var(--asu-font-size) * 10.5 / {base_pt:g}));
       font-weight: 700;
       color: #111827;
     }}
 
     .item-subtitle {{
-      font-size: 9.5pt;
+      font-size: var(--section-body-size, calc(var(--asu-font-size) * 9.5 / {base_pt:g}));
       color: var(--text-muted);
     }}
 
     .item-date {{
-      font-size: 9pt;
+      font-size: var(--section-body-size, calc(var(--asu-font-size) * 9 / {base_pt:g}));
       color: #6b7280;
       white-space: nowrap;
     }}
 
     .item-desc, .rich-content {{
-      font-size: 9.5pt;
+      font-size: var(--section-body-size, var(--body-font-size));
       color: #374151;
-      line-height: 1.4;
+      line-height: var(--line-height);
     }}
 
     .item-desc ul, .rich-content ul {{
@@ -950,9 +1108,9 @@ def _build_styles(template_id: str, primary_color: str, print_background: bool) 
     }}
 
     .item-overview {{
-      font-size: 9.8pt;
+      font-size: var(--section-body-size, {"var(--body-font-size)" if is_asu else "calc(var(--asu-font-size) * 9.8 / 10)"});
       color: #151515;
-      line-height: 1.36;
+      line-height: var(--overview-line-height);
       margin: 2px 0 3px;
     }}
 
@@ -987,7 +1145,6 @@ def _build_styles(template_id: str, primary_color: str, print_background: bool) 
     if template_id == "asu-tech":
         template_css = """
         .candidate-name {
-          font-size: 24pt;
           color: #151515;
         }
         .companyBar {
@@ -1011,21 +1168,21 @@ def _build_styles(template_id: str, primary_color: str, print_background: bool) 
           min-width: 0;
         }
         .institutionName {
-          font-size: 11.2pt;
+          font-family: var(--heading-font);
+          font-size: var(--section-item-title-size, calc(var(--asu-font-size) * 11.2 / 10.5));
           font-weight: 700;
           color: #151515;
         }
         .institutionSubtitle {
-          font-size: 10.2pt;
+          font-size: var(--section-body-size, calc(var(--asu-font-size) * 10.2 / 10.5));
           color: #374151;
         }
         .itemDate {
-          font-size: 9.5pt;
+          font-size: var(--section-body-size, calc(var(--asu-font-size) * 9.5 / 10.5));
           color: #202020;
           white-space: nowrap;
         }
         .section-title {
-          font-size: 18.5pt;
           font-weight: 700;
           color: var(--primary-color);
           border-bottom: 2px solid var(--primary-color);
@@ -1042,7 +1199,6 @@ def _build_styles(template_id: str, primary_color: str, print_background: bool) 
           padding: 4px 8px;
           border-radius: 3px;
           border-bottom: none;
-          font-size: 11pt;
         }
         """
     elif template_id in ("asu-03", "asu-06"):  # Timeline style
@@ -1106,11 +1262,10 @@ def _build_styles(template_id: str, primary_color: str, print_background: bool) 
           box-sizing: border-box;
         }}
         .resume-sidebar .candidate-name {{
-          font-size: 16pt;
           color: inherit;
         }}
         .resume-sidebar .candidate-title {{
-          font-size: 10pt;
+          font-size: calc(var(--asu-font-size) * 10 / {base_pt:g});
           color: inherit;
           opacity: 0.85;
         }}

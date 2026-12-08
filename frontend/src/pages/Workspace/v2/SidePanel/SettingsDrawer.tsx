@@ -996,6 +996,7 @@ export function FormatTab({
     const handleHtmlBaseFontPxChange = (px: number | undefined) => {
       updateGlobalSettings({
         baseFontSize: px ?? 16,
+        fontSize: undefined,
         builderSettings: {
           ...builderSettings,
           customBaseFontSizePx: px,
@@ -1101,6 +1102,38 @@ export function FormatTab({
               {t('ws.drawer.resetFontPx')}
             </button>
           </div>
+
+          <div className="flex items-center gap-3">
+            <div className="flex-1">
+              <label htmlFor="html-section-title-size" className={labelClass}>{t('ws.drawer.sectionTitlePx')}</label>
+              <input
+                id="html-section-title-size"
+                type="number"
+                min={10}
+                max={36}
+                step={0.5}
+                placeholder={t('ws.drawer.sectionTitleAuto')}
+                value={globalSettings.headerSize ?? ''}
+                onChange={(e) => {
+                  const value = e.target.value
+                  const size = Number(value)
+                  if (!value || (Number.isFinite(size) && size >= 10 && size <= 36)) {
+                    updateGlobalSettings({ headerSize: value ? size : undefined })
+                  }
+                }}
+                className={cn(inputBaseClass, 'py-1.5 text-xs')}
+              />
+            </div>
+            <button
+              type="button"
+              aria-label={t('ws.drawer.resetSectionTitlePx')}
+              onClick={() => updateGlobalSettings({ headerSize: undefined })}
+              className="mt-5 px-2.5 py-1.5 text-xs border border-slate-300 bg-white hover:border-black rounded-none fresh:rounded-md"
+            >
+              {t('ws.drawer.reset')}
+            </button>
+          </div>
+          <p className="text-[11px] text-slate-500">{t('ws.drawer.sectionTitleHint')}</p>
         </div>
 
         {/* 单模块样式覆盖 */}
@@ -1113,6 +1146,9 @@ export function FormatTab({
           settings={builderSettings}
           onChange={(next) => {
             const accentChanged = next.accentColor !== builderSettings.accentColor
+            const baseChanged = next.fontSize.base !== builderSettings.fontSize.base ||
+              next.customBaseFontSizePx !== builderSettings.customBaseFontSizePx
+            const headerScaleChanged = next.fontSize.headerScale !== builderSettings.fontSize.headerScale
             const fontChanged =
               next.fontSize.bodyFont !== builderSettings.fontSize.bodyFont ||
               next.fontSize.headerFont !== builderSettings.fontSize.headerFont
@@ -1121,16 +1157,15 @@ export function FormatTab({
               : next.customAccentColor
             updateGlobalSettings({
               ...(accentChanged && nextPrimary ? { themeColor: nextPrimary } : {}),
+              ...(baseChanged ? { baseFontSize: undefined, fontSize: undefined } : {}),
+              ...(headerScaleChanged ? { headerSize: undefined } : {}),
               builderSettings: {
                 ...next,
                 customAccentColor: accentChanged ? nextPrimary : builderSettings.customAccentColor,
                 accentCustomized: accentChanged ? true : builderSettings.accentCustomized,
                 customFontFamily: fontChanged ? undefined : builderSettings.customFontFamily,
                 fontCustomized: fontChanged ? true : builderSettings.fontCustomized,
-                customBaseFontSizePx:
-                  next.fontSize.base !== builderSettings.fontSize.base
-                    ? undefined
-                    : builderSettings.customBaseFontSizePx,
+                customBaseFontSizePx: next.customBaseFontSizePx,
                 presetMode: builderSettings.presetMode,
               } as unknown as Record<string, unknown>,
             })

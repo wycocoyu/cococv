@@ -581,7 +581,7 @@ def test_cococv_local_falls_back_when_global_cli_lacks_png_flags(tmp_path: Path)
         f"import argparse, sys; sys.path.insert(0, {str(scripts_dst)!r}); "
         "import cococv_local; "
         "ns = argparse.Namespace(file='r.json', output='out.pdf', template='asu-tech', engine=None, "
-        "png=True, dpi=150, no_print_background=False, force=False); "
+        "png=True, dpi=150, no_print_background=False, force=False, font_size=None, section_title_size=None); "
         "print('DELEGATED:', cococv_local._delegate_render_if_available(ns))"
     )
     res = subprocess.run(
@@ -727,3 +727,111 @@ def test_cococv_local_probes_tinytex_and_user_bin_without_path(
     assert json.loads(probe_res.stdout)["found"] == str(fake_xelatex)
 
 
+@pytest.fixture
+def current_local_script(tmp_path: Path) -> Path:
+    """Stage source scripts only in pytest's temp dir, without rebuilding the skill tree."""
+    import shutil
+
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    shutil.copyfile(REPO_ROOT / "backend" / "html_generator.py", scripts / "html_generator.py")
+    shutil.copyfile(templates_root() / "core" / "scripts" / "cococv_local.py", scripts / "cococv_local.py")
+    shutil.copyfile(REPO_ROOT / "backend" / "agent" / "application" / "resume_diagnosis.py", scripts / "resume_diagnosis.py")
+    return scripts / "cococv_local.py"
+
+
+def test_local_typography_stdlib_flags_and_source_immutability(tmp_path: Path, current_local_script: Path) -> None:
+    def run(*args: str):
+        return subprocess.run(
+            [sys.executable, "-S", str(current_local_script), *args],
+            cwd=tmp_path, env={"PATH": "", "HOME": str(tmp_path)},
+            capture_output=True, text=True, check=False,
+        )
+
+    source = tmp_path / "resume.json"
+    result = run("init", "-o", str(source), "--json")
+    assert result.returncode == 0, result.stderr
+    data = json.loads(source.read_text(encoding="utf-8"))
+    data["skillContent"] = "Standalone body"
+    data["globalSettings"].update({
+        "fontSize": 18,
+        "builderSettings": {"customBaseFontSizePx": 22, "fontSize": {"base": 5, "headerScale": 5}},
+        "sectionStyles": {"skills": {"titleFontSize": 23}},
+    })
+    source.write_text(json.dumps(data), encoding="utf-8")
+    original = source.read_bytes()
+    for index, (body, title, expected_body, expected_title) in enumerate([
+        ("14", "18.5", "14px", "18.5px"),
+        ("14.5px", "13.5pt", "14.5px", "18px"),
+        ("10.5pt", "20px", "14px", "20px"),
+    ]):
+        output = tmp_path / f"resume-{index}.html"
+        result = run("render", str(source), "-o", str(output), "--font-size", body, "--section-title-size", title, "--json")
+        assert result.returncode == 0, result.stdout + result.stderr
+        rendered = output.read_text(encoding="utf-8")
+        root = re.search(r":root\s*\{([^}]+)\}", rendered)
+        assert root is not None
+        variables = dict(re.findall(r"(--[\w-]+):\s*([^;]+);", root.group(1)))
+        assert variables["--asu-font-size"] == expected_body
+        assert variables["--section-title-size"] == expected_title
+        assert 'data-section-id="skills" style="--section-title-size: 23px;"' in rendered
+        assert source.read_bytes() == original
+
+    for flag, value in [("--font-size", "0"), ("--section-title-size", "-2pt"),
+                        ("--font-size", "nan"), ("--section-title-size", "inf"),
+                        ("--font-size", "1e309"), ("--section-title-size", "20em")]:
+        output = tmp_path / "invalid.html"
+        result = run("render", str(source), "-o", str(output), f"{flag}={value}", "--json")
+        assert result.returncode != 0
+        assert json.loads(result.stdout)["error"]["code"] == "invalid_argument"
+        assert not output.exists()
+
+    for flag in ("--font-size", "--section-title-size"):
+        result = run("render", str(source), "-o", str(tmp_path / "latex.pdf"), "--engine", "latex", flag, "14", "--json")
+        assert result.returncode != 0
+        assert json.loads(result.stdout)["error"]["code"] == "engine_mismatch"
+    assert source.read_bytes() == original
+
+
+def test_local_typography_forwards_flags_to_installed_cli(tmp_path: Path, current_local_script: Path) -> None:
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    log = tmp_path / "forwarded.json"
+    fake_cli = fake_bin / "cococv"
+    fake_cli.write_text(
+        f"#!{sys.executable} -S\n"
+        "import json, sys\n"
+        "from pathlib import Path\n"
+        f"Path({str(log)!r}).write_text(json.dumps(sys.argv[1:]))\n"
+        "print(json.dumps({'ok': True, 'engine': 'html', 'bytes': 1}))\n",
+        encoding="utf-8",
+    )
+    fake_cli.chmod(0o755)
+    source = tmp_path / "resume.json"
+    from backend.cli.schema import build_initial_resume
+
+    source.write_text(json.dumps(build_initial_resume()), encoding="utf-8")
+    original = source.read_bytes()
+    result = subprocess.run(
+        [sys.executable, "-S", str(current_local_script), "render", str(source),
+         "-o", str(tmp_path / "delegated.pdf"), "--template", "asu-tech",
+         "--font-size", "10.5pt", "--section-title-size", "19.5px", "--json"],
+        cwd=tmp_path, env={"PATH": str(fake_bin), "HOME": str(tmp_path)},
+        capture_output=True, text=True, check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    forwarded = json.loads(log.read_text(encoding="utf-8"))
+    assert forwarded[forwarded.index("--font-size") + 1] == "10.5pt"
+    assert forwarded[forwarded.index("--section-title-size") + 1] == "19.5px"
+    assert forwarded[forwarded.index("render") + 1] == str(source)
+    assert source.read_bytes() == original
+
+
+def test_schema_documents_html_typography_contract() -> None:
+    schema = render_schema_markdown(templates_root())
+    for key in ("baseFontSize", "headerSize", "subheaderSize", "lineHeight", "fontFamily", "sectionSpacing", "sectionStyles",
+                "fontSize.base", "fontSize.headerScale", "customBaseFontSizePx", "--font-size", "--section-title-size"):
+        assert f"`{key}`" in schema
+    assert "1pt = 4/3px" in schema
+    assert "never the input JSON" in schema
+    assert "LaTeX engine rejects these flags" in schema

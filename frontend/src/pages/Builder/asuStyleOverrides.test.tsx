@@ -8,6 +8,8 @@ import {
   PLAIN_BLACK_COLOR,
   applyTemplatePreset,
   createCustomizableBaseSettings,
+  buildAsuContainerCssVars,
+  resolveSectionStyleVars,
   normalizeCssColor,
   resolveFontFamilyCss,
   settingsToCssVars,
@@ -144,6 +146,45 @@ function createSampleResumeData(overrides?: Partial<ResumeData>): ResumeData {
 }
 
 describe('ASu-Tech & ASu-01..18 样式解锁、纯黑配色、字号与 HTML 导出测试', () => {
+  it('global heading sizes inherit into sections while module overrides remain exact', () => {
+    const ctx = buildStyleContextFromGlobalSettings({
+      headerSize: 18.5,
+      subheaderSize: 15,
+      sectionStyles: { education: { titleFontSize: 22, itemTitleFontSize: 17 } },
+    })
+    expect(buildAsuContainerCssVars(ctx)).toMatchObject({
+      '--section-title-size': '18.5px',
+      '--section-item-title-size': '15px',
+    })
+    expect(resolveSectionStyleVars(ctx?.sectionStyles?.education)).toMatchObject({
+      '--section-title-size': '22px',
+      '--section-item-title-size': '17px',
+    })
+    expect(buildAsuContainerCssVars(buildStyleContextFromGlobalSettings({
+      headerSize: Number.NaN, subheaderSize: 99,
+    }))).toBeUndefined()
+  })
+
+  it.each(['asu-tech', ...Array.from({ length: 18 }, (_, i) => `asu-${String(i + 1).padStart(2, '0')}`)])(
+    '%s inherits global heading sizes without replacing per-module sizes', (template) => {
+      const data = toBuilderResumeData(createSampleResumeData({
+        globalSettings: {
+          headerSize: 18,
+          subheaderSize: 15,
+          sectionStyles: { education: { titleFontSize: 21, bodyFontSize: 12 } },
+        },
+      }))
+      const markup = renderToStaticMarkup(template === 'asu-tech'
+        ? <ResumeAsuTech data={data} />
+        : <ResumeAsuVariant data={data} variantId={template as AsuVariantId} />)
+      const doc = new DOMParser().parseFromString(markup, 'text/html')
+      expect(doc.body.firstElementChild?.getAttribute('style')).toContain('--section-title-size:18px')
+      expect(doc.body.firstElementChild?.getAttribute('style')).toContain('--section-item-title-size:15px')
+      expect(doc.querySelector('[data-section-id="education"]')?.getAttribute('style')).toContain('--section-title-size:21px')
+      expect(doc.querySelector('[data-section-id="projects"]')?.getAttribute('style')).toBeNull()
+    },
+  )
+
   it('默认未修改设置下不强行注入 ASu 覆盖变量（零回归保护）', () => {
     const vars = settingsToCssVars(DEFAULT_TEMPLATE_SETTINGS) as Record<string, unknown>
     expect(vars['--asu-accent-override']).toBeUndefined()

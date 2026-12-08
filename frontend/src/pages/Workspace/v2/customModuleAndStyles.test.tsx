@@ -11,7 +11,8 @@ import { TemplateTab, FormatTab } from './SidePanel/SettingsDrawer'
 import { useResumeData } from './hooks/useResumeData'
 import { convertToBackendFormat } from './utils/convertToBackend'
 import { DEFAULT_MENU_SECTIONS, type CustomItem, type CustomSectionConfig, type GlobalSettings, type MenuSection, type ResumeData, type SectionStyleOverride } from './types'
-import { PLAIN_BLACK_COLOR } from '../../Builder/settings'
+import { PLAIN_BLACK_COLOR, withSettingsDefaults } from '../../Builder/settings'
+import { buildStyleContextFromGlobalSettings } from '../../Builder/adapter'
 
 vi.mock('./shared/RichEditor', () => ({
   default: ({
@@ -237,6 +238,64 @@ describe('Workspace v2 模块重命名、自定义模块配置、排版设置抽
       ;(moveDownBtns[0] as HTMLButtonElement).click()
     })
     expect(onReorder).toHaveBeenCalledWith('custom_certs', [items[1], items[0]])
+  })
+
+  it.each([
+    ['zh', '全局模块标题字号 (px)', '恢复自动标题字号'],
+    ['en', 'Section Title Size (px)', 'Reset title size to auto'],
+  ])('FormatTab exposes global section sizing and reset in %s', async (locale, label, resetLabel) => {
+    localStorage.setItem('app-language', locale)
+    let settings: GlobalSettings = { sectionStyles: { education: { titleFontSize: 22 } } }
+    const renderTab = async () => {
+      await act(async () => {
+        root = root || createRoot(container)
+        root.render(<FormatTab templateType="html" globalSettings={settings}
+          updateGlobalSettings={(patch) => { settings = { ...settings, ...patch } }} />)
+      })
+    }
+    await renderTab()
+    expect(container.querySelector('label[for="html-section-title-size"]')?.textContent).toBe(label)
+    const input = container.querySelector('#html-section-title-size') as HTMLInputElement
+    await act(async () => setNativeInputValue(input, '18.5'))
+    expect(settings.headerSize).toBe(18.5)
+    await renderTab()
+    await act(async () => setNativeInputValue(input, '99'))
+    expect(settings.headerSize).toBe(18.5)
+    await act(async () => (container.querySelector(`button[aria-label="${resetLabel}"]`) as HTMLButtonElement).click())
+    expect(settings.headerSize).toBeUndefined()
+    expect(settings.sectionStyles?.education.titleFontSize).toBe(22)
+  })
+
+  it('FormattingControls replaces stale global sizes when selecting base and heading scales', async () => {
+    let settings: GlobalSettings = {
+      baseFontSize: 15, fontSize: 11, headerSize: 18,
+      builderSettings: { ...withSettingsDefaults({}), customBaseFontSizePx: 15 },
+      sectionStyles: { education: { titleFontSize: 22 } },
+    }
+    const renderTab = async () => {
+      await act(async () => {
+        root = root || createRoot(container)
+        root.render(<FormatTab templateType="html" globalSettings={settings}
+          updateGlobalSettings={(patch) => { settings = { ...settings, ...patch } }} />)
+      })
+    }
+    const chooseLevel = async (label: string, level: string) => {
+      const row = Array.from(container.querySelectorAll('span')).find(node => node.textContent === `${label}:`)!.parentElement!
+      const button = Array.from(row.querySelectorAll('button')).find(node => node.textContent === level)!
+      await act(async () => button.click())
+      await renderTab()
+    }
+    await renderTab()
+    await chooseLevel('正文', '5')
+    expect(buildStyleContextFromGlobalSettings(settings)?.baseFontSizePx).toBe(16)
+    expect(settings.baseFontSize).toBeUndefined()
+    expect(settings.fontSize).toBeUndefined()
+    await chooseLevel('正文', '3')
+    expect(buildStyleContextFromGlobalSettings(settings)?.baseFontSizePx).toBeUndefined()
+    await chooseLevel('标题', '5')
+    expect(withSettingsDefaults(settings.builderSettings).fontSize.headerScale).toBe(5)
+    expect(settings.headerSize).toBeUndefined()
+    expect(settings.sectionStyles?.education.titleFontSize).toBe(22)
   })
 
   it('SettingsDrawer TemplateTab 自由基础模板 与 FormatTab HTML/LaTeX 纯黑及单模块样式覆盖', async () => {
