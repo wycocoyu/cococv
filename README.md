@@ -4,7 +4,7 @@
 
 # CocoCV
 
-### AI 简历工作室 · 对话成稿、可解释诊断与 XeLaTeX 一页纸高清直出
+### AI 简历工作室 · 本地 Skill 成稿、离线诊断与 XeLaTeX 一页纸高清直出
 
 **免登录免费 · 27 套真实模板 · 本地隐私脱敏 · 无限次 PDF 导出**
 
@@ -37,12 +37,12 @@ https://github.com/user-attachments/assets/4422d417-f957-4c53-acce-8214cd19273f
 
 ## ✨ 核心亮点
 
+- **Skill-First · CLI & Agent Skill**：优先在本地 AI 宿主使用宿主无关的 `skills/resume-agent/`（纯标准库脚本，仅需 Python 3.10+），也提供 `cococv` / `resume-agent` 命令行，适配 Codex、Claude Code、Cursor、OpenCode、Antigravity、Pi、WorkBuddy（详见 [Skills & CLI 指南](docs/skills-and-cli.md)）
 - **免登录 · 零限额 · 隐私优先**：无注册门槛、无限次免费导出 PDF，支持自带 API Key（BYOK）与客户端本地敏感信息自动脱敏
 - **XeLaTeX + HTML 双渲染引擎**：服务端 XeLaTeX 精排内置中文 `/ToUnicode` CMap（文字 100% 可复制检索），一键切换 27 套实时 HTML 模板
-- **AI 助手左聊右看**：支持一句话从零成稿、PDF/图片解析导入、逐字引用的 ATS 诊断与单条建议一键改写
+- **可选网页 AI 助手左聊右看**：没有本地 AI 宿主也能免登录开始，支持一句话从零成稿、PDF/图片解析导入、逐字引用的 ATS 诊断与单条建议一键改写
 - **离线内置大厂与高校资产库**：仓库内置 30 枚一线科技公司 Logo 与 33 枚高校校徽，零外部对象存储依赖
 - **5 套皮肤与中英双语**：纸白 / 新拟物 / 草稿 / 墨黑 / 极光 5 套皮肤，支持中英自动切换与 10 大板块 + 自定义模块
-- **CLI & Agent Skill**：提供零依赖 `skills/resume-agent/`（仅需 Python 3.10+）与 `cococv` / `resume-agent` 命令行，主推经典 **XeLaTeX** 高清成稿（本地 HTML 零依赖为辅），适配 Codex、Claude Code、Cursor、OpenCode、Antigravity、Pi、WorkBuddy（详见 [Skills & CLI 指南](docs/skills-and-cli.md)）
 
 ---
 
@@ -123,33 +123,39 @@ https://github.com/user-attachments/assets/4422d417-f957-4c53-acce-8214cd19273f
 
 ---
 
-## 🧠 自研简历优化 Agent（Pi-Core）
-
-我们在产品内从零自研了一套专职**简历生成、诊断与精修的流式 Agent（Pi-Core）**，免登录即可在 [**cococv.cn/agent/new**](https://cococv.cn/agent/new) 左聊右看使用：
-
-- **专职工具链闭环**：串联 **读档解析（`cv_reader`）→ 可解释诊断与 JD / ATS 对齐（`cv_analyzer`）→ 结构化建议卡片（`cv_suggestions`）→ 精准局部改写（`cv_editor`）**，每条建议支持独立点击「帮我改这条」或弹窗补齐缺失的真实业务指标，绝不整篇重写丢失细节
-- **左聊右看实时预览**：Agent 每次增删改直接同步驱动右侧简历渲染，改完一键导入双栏工作区继续精调版式
-- **免登录 · BYOK · 隐私脱敏**：支持直接免费体验或填入自有 API Key（BYOK），对话历史存留在本地浏览器；开启隐私模式后，发给大模型前会自动匿名化姓名、手机号、邮箱与证件号，返回后再于本地无感还原
-
----
-
 ## 🧩 官方 Agent Skills & CLI（`skills/resume-agent/` · 免登录零依赖）
 
-不想打开网页填表？我们把整套简历工作流打包成了标准 **Agent Skill**（内置 `.codex-plugin/`、`.claude-plugin/` 插件清单与纯标准库脚本 `cococv_local.py`），**无需登录、无需 `pip install`、无需安装数 GB 的本地 TeX Live**（仅需 Python 3.10+）即可在本地编码助手里直读旧简历、匹配大厂 Logo 与校徽，以**经典 XeLaTeX 高清一页纸为主、本地 HTML 为辅**完成交付。
+推荐从 **Skill-First v2** 开始：在熟悉的本地 AI 宿主中加载宿主无关的 `skills/resume-agent/`，无需登录或 `pip install`，仅需 Python 3.10+ 即可运行内置纯标准库脚本 `cococv_local.py`。仓库另提供 `.codex-plugin/`、`.claude-plugin/` 插件清单。
 
-> 📖 **详细安装教程、4 大实战场景与完整 CLI 8 组命令速查**：请查看 [**Agent Skills & CLI 完整使用指南 (`docs/skills-and-cli.md`)**](docs/skills-and-cli.md)
+**主流程：本地 AI 宿主 + Skill 整理材料 → `validate` 校验与离线 `diagnose` → 明确同意后 `handoff` 生成 60 分钟云端链接 → 可视化工作台（Visual Workspace）精调与导出。** 主推经典 **XeLaTeX** 高清一页纸，云端编译无需本机安装 TeX Live，也保留本地 HTML 离线路线。
+
+> 📖 **详细安装教程、4 大实战场景与完整命令速查**：请查看 [**Agent Skills & CLI 完整使用指南 (`docs/skills-and-cli.md`)**](docs/skills-and-cli.md)
 
 | 宿主 | 免装 CLI 快速启用（推荐） | CLI 托管安装（需先 `pip install`） | 触发方式 |
 | :--- | :--- | :--- | :--- |
 | **Codex（CLI / Desktop）** | 复制 `skills/resume-agent/` 到 `~/.codex/skills/`（或加载 `.codex-plugin/`） | `cococv skill install --harness codex` | 输入 `$resume-agent` |
 | **Claude Code** | 复制 `skills/resume-agent/` 到 `~/.claude/skills/`（或添加 `.claude-plugin/`） | `cococv skill install --harness claude` | 直接说「用 resume-agent 做简历」 |
 | **Pi / WorkBuddy** | 复制到 `~/.pi/agent/skills/` 或 `~/.codebuddy/skills/` | `cococv skill install --harness pi\|workbuddy` | `/skill:resume-agent` 或对话触发 |
-| **Cursor / OpenCode / Antigravity** | 复制 `skills/resume-agent/` 到 `~/.agents/skills/` | `cococv skill install --harness codex --path ~/.agents/skills/resume-agent` | 直接说「用 resume-agent 做简历」 |
+| **Cursor / OpenCode / Antigravity** | 复制 `skills/resume-agent/` 到 `~/.agents/skills/` | `cococv skill install --harness universal` | 直接说「用 resume-agent 做简历」 |
 
-- **本地直读，省云端 OCR**：直接给本地 `.pdf / .docx / .md / .html / .json` 或截图路径即可用本地 Agent 额度解析整理，自动匹配 30 枚大厂 Logo 与 33 枚高校校徽；没有现成简历也会分轮问答引导成稿
-- **零幻觉防杜撰**：严格忠实候选人真实经历，缺失数据标为 `【待补】` 追问核实，从不编造指标
-- **经典 XeLaTeX 为主 + 本地 HTML 为辅**：本机整理校验完成后，经明确确认通过 60 分钟专属链接直通 [cococv.cn](https://cococv.cn) 云端一键编译高清 XeLaTeX PDF（本机已装 `xelatex` 时离线直出）；完全不想上传资料时也支持纯离线本地秒出 20 套 HTML / PDF 与同屏对比画廊
+- **本地直读，省云端 OCR**：直接给本地 `.pdf / .docx / .md / .html / .json` 或截图路径，由宿主模型解析整理，自动匹配 30 枚大厂 Logo 与 33 枚高校校徽。没有现成简历也会分轮问答引导成稿
+- **只读 Git 掘金**：先确认本人 Git 姓名或邮箱，再用 `git log --author` 筛选真实提交，结合源码与设计文档提炼项目亮点，不把同事或上游框架的贡献算到本人名下
+- **离线诊断与零编造改写**：`diagnose` 纯标准库离线输出结构评分、分级问题与面试风险，配套 [诊断与改写准则](skills/resume-agent/references/diagnosis-and-rewrite.md)。缺失数据统一标 `【待补】` 追问核实，认可真实定性成果，不编造指标或承诺录用
+- **经典 XeLaTeX 为主 + 本地 HTML 为辅**：经明确确认，通过 60 分钟专属链接直通 [cococv.cn](https://cococv.cn) 云端编译与双栏工作台。本机已有完整 CLI、XeLaTeX 及所需依赖和字体时可离线编译，支持自动发现常见 TinyTeX 路径，但不会安装 TeX。也可离线生成 20 套 HTML 与同屏对比画廊，配合本机 Chrome / Edge 导出 PDF
+- **ASu 字号与预览/导出一致**：HTML 引擎支持 `--font-size` / `--section-title-size`，工作台可调全局及分模块字号，模块覆盖优先，预览与导出沿用同一套排版设置
 - **模板中心口令联动**：在 [cococv.cn/templates](https://cococv.cn/templates) 选中经典 LaTeX 或任意 ASu 模板点「复制口令」发给 Agent 即可直接套用
+
+本地工作流不产生额外 CocoCV API 费用，宿主模型仍按其订阅或 API 定价计费。脚本离线不代表宿主模型离线，材料是否发送给模型服务由宿主配置决定。
+
+---
+
+## 🧠 自研简历优化 Agent（Pi-Core · 可选网页入口）
+
+没有本地 AI 宿主，或想直接在网页里开始？可选产品内自研的**简历生成、诊断与精修流式 Agent（Pi-Core）**，免登录即可在 [**cococv.cn/agent/new**](https://cococv.cn/agent/new) 左聊右看使用：
+
+- **专职工具链闭环**：串联 **读档解析（`cv_reader`）→ 可解释诊断与 JD / ATS 对齐（`cv_analyzer`）→ 结构化建议卡片（`cv_suggestions`）→ 精准局部改写（`cv_editor`）**，每条建议支持独立点击「帮我改这条」或弹窗补齐缺失的真实业务指标，绝不整篇重写丢失细节
+- **左聊右看实时预览**：Agent 每次增删改直接同步驱动右侧简历渲染，改完一键导入双栏工作区继续精调版式
+- **免登录 · BYOK · 隐私脱敏**：支持直接免费体验或填入自有 API Key（BYOK），对话历史存留在本地浏览器；开启隐私模式后，发给大模型前会自动匿名化姓名、手机号、邮箱与证件号，返回后再于本地无感还原
 
 ---
 
