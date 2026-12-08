@@ -189,8 +189,8 @@ export interface GlobalSettings {
   paragraphSpacing?: number
   lineHeight?: number
   sectionSpacing?: number
-  headerSize?: number
-  subheaderSize?: number
+  headerSize?: number  // 全局模块标题字号（px），单模块 titleFontSize 优先
+  subheaderSize?: number  // 全局条目标题字号（px），单模块 itemTitleFontSize 优先
   useIconMode?: boolean
   centerSubtitle?: boolean
   companyNameFontSize?: number  // 公司名称字号（px），默认跟随 item-title 15px

@@ -1,6 +1,37 @@
+// @vitest-environment jsdom
 import { describe, it, expect } from 'vitest'
 import { generateHTML, generateHTMLFile, sanitizeRichText, isValidHttpUrl, formatFontFamily } from './generateHTML'
-import type { ResumeData } from '../types'
+import type { GlobalSettings, ResumeData } from '../types'
+
+const asuTypographyCases = [
+  ['asu-tech', 10.5, 20, 13.5],
+  ['asu-01', 9.8, 20, 13.5],
+  ['asu-02', 9.8, 20, 13.5],
+  ['asu-03', 9.8, 20, 13.5],
+  ['asu-04', 9.8, 20, 13.5],
+  ['asu-05', 9.8, 17, 11.5],
+  ['asu-06', 9.8, 20, 13.5],
+  ['asu-07', 9.8, 20, 13.5],
+  ['asu-08', 9.8, 20, 12.5],
+  ['asu-09', 9.8, 20, 13.5],
+  ['asu-10', 9.8, 20, 13.5],
+  ['asu-11', 9.8, 20, 13.5],
+  ['asu-12', 9.2, 20, 13.5],
+  ['asu-13', 9.2, 17, 11.5],
+  ['asu-14', 9.2, 20, 12.5],
+  ['asu-15', 9.8, 20, 13.5],
+  ['asu-16', 8.8, 20, 11.5],
+  ['asu-17', 9.2, 20, 13.5],
+  ['asu-18', 9.2, 20, 13.5],
+] as const
+
+function cssRule(html: string, selector: string): string {
+  const css = html.match(/<style>([\s\S]*?)<\/style>/)![1].replace(/\/\*[\s\S]*?\*\//g, '')
+  const rule = Array.from(css.matchAll(/([^{}]+)\{([^{}]*)\}/g))
+    .find(([, selectors]) => selectors.split(',').some(value => value.trim() === selector))
+  expect(rule, `Missing CSS rule: ${selector}`).toBeDefined()
+  return rule![2]
+}
 
 describe('generateHTML - Self-contained offline editable HTML export', () => {
   const mockResumeData: ResumeData = {
@@ -67,6 +98,150 @@ describe('generateHTML - Self-contained offline editable HTML export', () => {
       pagePadding: 32,
     },
   }
+
+  describe.each(asuTypographyCases)('%s typography', (templateId, bodyPt, namePt, sectionPt) => {
+    const denominator = templateId === 'asu-tech' ? 10.5 : 9.8
+    const sectionDenominator = templateId === 'asu-16' ? 8.8 : denominator
+    const asuSelector = `.html-template-container.${templateId === 'asu-tech' ? 'template-asu-tech' : 'template-asu-variant'}`
+    const exportWith = (settings: GlobalSettings = {}) => generateHTML(
+      { ...mockResumeData, globalSettings: settings }, templateId, { editable: false }
+    )
+
+    it('preserves the template baseline and uses scalable headings', () => {
+      const html = exportWith()
+      const root = cssRule(html, ':root')
+      expect(root).toContain(`--base-font-size: ${bodyPt}pt;`)
+      expect(root).toContain('--header-scale: 2;')
+      expect(root).toContain('--section-header-scale: 1.2;')
+      expect(root).not.toContain('--section-title-size:')
+      expect(root).not.toContain('--section-item-title-size:')
+      expect(cssRule(html, asuSelector)).toContain('--asu-font-size: var(--base-font-size);')
+      expect(cssRule(html, `${asuSelector} .candidate-name`)).toContain(
+        `font-size: var(--asu-header-size, calc(var(--asu-font-size) * ${namePt} / ${denominator} * var(--header-scale, 2) / 2));`
+      )
+      expect(cssRule(html, `${asuSelector} .section-title`)).toContain(
+        `font-size: var(--section-title-size, calc(var(--asu-font-size) * ${sectionPt} / ${sectionDenominator} * var(--section-header-scale, 1.2) / 1.2));`
+      )
+      expect(html).toContain(`template-${templateId}`)
+    })
+
+    it('serializes all five builder heading scale levels', () => {
+      for (const [level, header, section] of [[1, 1.5, 1], [2, 1.75, 1.1], [3, 2, 1.2], [4, 2.25, 1.3], [5, 2.5, 1.4]]) {
+        const root = cssRule(exportWith({ builderSettings: { fontSize: { headerScale: level } } }), ':root')
+        expect(root).toContain(`--header-scale: ${header};`)
+        expect(root).toContain(`--section-header-scale: ${section};`)
+        expect(root).toContain(`--base-font-size: ${bodyPt}pt;`)
+      }
+    })
+
+    it('honors builder and global body sizes without fixed descendant sizes', () => {
+      const settingsCases: [GlobalSettings, string][] = [
+        [{ builderSettings: { fontSize: { base: 1 } } }, '11px'],
+        [{ builderSettings: { fontSize: { base: 3 } } }, `${bodyPt}pt`],
+        [{ builderSettings: { fontSize: { base: 5 } } }, '16px'],
+        [{ baseFontSize: 16 }, `${bodyPt}pt`],
+        [{ builderSettings: { customBaseFontSizePx: 16 } }, '16px'],
+        [{ builderSettings: { customBaseFontSizePx: 18, fontSize: { base: 1 } }, fontSize: 10 }, '18px'],
+        [{ fontSize: 11 }, '11pt'],
+        [{ baseFontSize: 18 }, '18px'],
+      ]
+      for (const [settings, size] of settingsCases) {
+        const html = exportWith(settings)
+        expect(cssRule(html, ':root')).toContain(`--base-font-size: ${size};`)
+        expect(cssRule(html, 'body')).toContain('font-size: var(--base-font-size);')
+        expect(cssRule(html, '.template-section .item-description')).toContain('font-size: var(--section-body-size, inherit);')
+        for (const selector of ['.contact-row', '.key-value-grid', '.item-dept', '.item-description', '.item-overview']) {
+          expect(cssRule(html, selector)).toContain('font-size: var(--section-body-size, calc(var(--base-font-size) * 0.95));')
+        }
+        expect(cssRule(html, '.item-title')).toContain('font-size: var(--section-item-title-size, calc(var(--base-font-size) * 1.05));')
+        expect(html).not.toContain('font-size: 9.5pt;')
+      }
+    })
+
+    it('keeps exact global titles unscaled and lets a scoped title win', () => {
+      for (const headerSize of [10, 20, 36]) {
+        const html = exportWith({
+          headerSize,
+          builderSettings: { customBaseFontSizePx: 18, fontSize: { headerScale: 5 } },
+          sectionStyles: { education: { titleFontSize: 19, bodyFontSize: 17 } },
+        })
+        expect(cssRule(html, ':root')).toContain(`--section-title-size: ${headerSize}px;`)
+        expect(cssRule(html, `${asuSelector} .section-title`)).toContain('font-size: var(--section-title-size, calc(')
+        const doc = new DOMParser().parseFromString(html, 'text/html')
+        expect(doc.querySelector('[data-section-id="education"]')?.getAttribute('style')).toContain('--section-title-size:19px')
+        expect(doc.querySelector('[data-section-id="education"]')?.getAttribute('style')).toContain('--section-body-size:17px')
+        expect(doc.querySelector('[data-section-id="projects"]')?.hasAttribute('style')).toBe(false)
+      }
+    })
+
+    it('honors subheaders while preserving item, scoped and field-specific precedence', () => {
+      const settings: GlobalSettings = {
+        subheaderSize: 15,
+        companyNameFontSize: 18,
+        projectNameFontSize: 19,
+        builderSettings: { fontSize: { headerScale: 5 } },
+        sectionStyles: { experience: { itemTitleFontSize: 20 } },
+      }
+      const html = generateHTML({
+        ...mockResumeData,
+        experience: [
+          { ...mockResumeData.experience[0], companyNameFontSize: 25 },
+          { ...mockResumeData.experience[0], id: 'exp-2' },
+        ],
+        globalSettings: settings,
+      }, templateId)
+      expect(cssRule(html, ':root')).toContain('--section-item-title-size: 15px;')
+      const doc = new DOMParser().parseFromString(html, 'text/html')
+      const titles = doc.querySelectorAll('[data-section-id="experience"] .item-title')
+      expect(titles[0].getAttribute('style')).toBe('font-size:25px')
+      expect(titles[1].getAttribute('style')).toBe('font-size:20px')
+      expect(doc.querySelector('[data-section-id="experience"]')?.getAttribute('style')).toContain('--section-item-title-size:20px')
+      expect(doc.querySelector('[data-section-id="education"] .item-title')?.hasAttribute('style')).toBe(false)
+      expect(doc.querySelector('[data-section-id="projects"] .item-title')?.getAttribute('style')).toBe('font-size:19px')
+      const unscopedDoc = new DOMParser().parseFromString(exportWith({ ...settings, sectionStyles: {} }), 'text/html')
+      expect(unscopedDoc.querySelector('[data-section-id="experience"] .item-title')?.getAttribute('style')).toBe('font-size:18px')
+    })
+  })
+
+  it('keeps classic default typography and honors explicit global sizes', () => {
+    const html = generateHTML({ ...mockResumeData, globalSettings: {} }, 'html-classic')
+    expect(cssRule(html, ':root')).toContain('--base-font-size: 10pt;')
+    expect(cssRule(html, '.candidate-name')).toContain('font-size: calc(var(--base-font-size) * 2.4 * var(--header-scale, 2) / 2);')
+    expect(cssRule(html, '.section-title')).toContain('font-size: var(--section-title-size, calc(var(--base-font-size) * 1.25 * var(--section-header-scale, 1.2) / 1.2));')
+    expect(cssRule(html, '.item-title')).toContain('font-size: var(--section-item-title-size, calc(var(--base-font-size) * 1.05));')
+    expect(html).toContain('class="html-template-container"')
+    const customHtml = generateHTML({
+      ...mockResumeData,
+      globalSettings: { baseFontSize: 18, headerSize: 24, subheaderSize: 16 },
+    }, 'html-classic')
+    const root = cssRule(customHtml, ':root')
+    expect(root).toContain('--base-font-size: 18px;')
+    expect(root).toContain('--section-title-size: 24px;')
+    expect(root).toContain('--section-item-title-size: 16px;')
+  })
+
+  it.each([9, 99, Number.NaN, Number.POSITIVE_INFINITY, '18px;--injected:1'])('rejects invalid typography input %s via shared resolvers', (invalid) => {
+    const html = generateHTML({
+      ...mockResumeData,
+      globalSettings: {
+        headerSize: invalid,
+        subheaderSize: invalid,
+        builderSettings: {
+          customBaseFontSizePx: invalid,
+          fontSize: { base: '18px;--injected:1', headerScale: '18px;--injected:1' },
+        },
+        sectionStyles: { education: { titleFontSize: invalid, bodyFontSize: invalid, itemTitleFontSize: invalid } },
+      } as unknown as GlobalSettings,
+    }, 'asu-tech')
+    const root = cssRule(html, ':root')
+    expect(root).toContain('--base-font-size: 10.5pt;')
+    expect(root).not.toContain('--section-title-size:')
+    expect(root).not.toContain('--section-item-title-size:')
+    expect(html).not.toContain('--injected:')
+    const doc = new DOMParser().parseFromString(html, 'text/html')
+    expect(doc.querySelector('[data-section-id="education"]')?.hasAttribute('style')).toBe(false)
+    expect(doc.querySelector('[data-section-id="education"] .item-title')?.hasAttribute('style')).toBe(false)
+  })
 
   it('outputs complete self-contained HTML document', () => {
     const html = generateHTML(mockResumeData, 'asu-tech', { editable: true })

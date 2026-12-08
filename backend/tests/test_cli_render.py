@@ -2,7 +2,10 @@
 from __future__ import annotations
 
 import base64
+from copy import deepcopy
+import html
 import json
+import re
 import socket
 import urllib.request
 import zlib
@@ -887,5 +890,276 @@ def test_cli_render_latex_png_and_missing_xelatex_hint(
     assert "handoff" in err_payload.get("fallback_hint", "")
 
 
+def _root_css_variables(rendered: str) -> dict[str, str]:
+    root = re.search(r":root\s*\{([^}]+)\}", rendered)
+    assert root is not None
+    return dict(re.findall(r"(--[\w-]+):\s*([^;]+);", root.group(1)))
 
 
+HTML_TYPOGRAPHY_TEMPLATES = ["asu-tech", *[f"asu-{i:02d}" for i in range(1, 19)], "html-classic"]
+
+
+@pytest.mark.parametrize("template", HTML_TYPOGRAPHY_TEMPLATES)
+def test_html_typography_defaults_globals_and_scoped_overrides(template: str) -> None:
+    data = {
+        "basic": {"name": "Typography Candidate"},
+        "projects": [{"name": "Project", "description": "Project body"}],
+        "skillContent": "Skills body",
+        "customData": {"custom_research": [{"title": "Paper", "description": "Research body"}]},
+        "menuSections": [{"id": section, "title": section} for section in ("projects", "skills", "custom_research")],
+    }
+    default = generate_html_resume(data, template=template)
+    variables = _root_css_variables(default)
+    base = "10.5" if template == "asu-tech" else "10" if template == "html-classic" else "9.8"
+    section = "12" if template == "html-classic" else "13.5"
+    assert variables["--asu-font-size"] == f"{base}pt"
+    assert f"font-size: var(--asu-header-size, calc(var(--asu-font-size) * 20 / {base} * var(--header-scale, 2) / 2));" in default
+    assert f"font-size: var(--section-title-size, calc(var(--asu-font-size) * {section} / {base} * var(--section-header-scale, 1.2) / 1.2));" in default
+    assert "font-size: 24pt" not in default and "font-size: 18.5pt" not in default
+    assert not re.search(r"(?<!-)font-size:\s*\d+[.]?\d*pt", default), "Template rules must not shadow typography variables"
+    if template == "html-classic":
+        assert variables["--body-font-size"] == "calc(var(--asu-font-size) * 9.5 / 10)"
+    else:
+        assert variables["--body-font-size"] == "var(--asu-font-size)"
+
+    data["globalSettings"] = {
+        "baseFontSize": 16, "headerSize": 20, "subheaderSize": 17.5,
+        "lineHeight": 1.5, "sectionSpacing": 20,
+        "fontFamily": '"PingFang SC", Arial, sans-serif',
+        "builderSettings": {"fontSize": {"base": 3, "headerScale": 5}},
+        "sectionStyles": {
+            "projects": {"titleFontSize": 21, "itemTitleFontSize": 18, "bodyFontSize": 13},
+            "custom_research": {"titleFontSize": 19, "itemTitleFontSize": 15, "bodyFontSize": 12},
+        },
+    }
+    original = deepcopy(data)
+    rendered = generate_html_resume(data, template=template)
+    assert data == original
+    variables = _root_css_variables(rendered)
+    for key, value in {
+        "--asu-font-size": "16px", "--body-font-size": "16px",
+        "--section-title-size": "20px", "--section-item-title-size": "17.5px",
+        "--line-height": "1.5", "--section-gap": "20px",
+        "--body-font": '"PingFang SC", "Arial", sans-serif',
+        "--header-scale": "2.5", "--section-header-scale": "1.4",
+    }.items():
+        assert variables[key] == value
+    assert 'data-section-id="projects" style="--section-title-size: 21px; --section-item-title-size: 18px; --section-body-size: 13px;"' in rendered
+    assert 'data-section-id="custom_research" style="--section-title-size: 19px; --section-item-title-size: 15px; --section-body-size: 12px;"' in rendered
+    assert 'data-section-id="skills">' in rendered, "A module override must not leak to its sibling"
+    assert "font-size: var(--section-item-title-size, calc(" in rendered
+    assert "font-size: var(--section-body-size, var(--body-font-size));" in rendered
+    assert "margin-bottom: var(--section-gap, 12px);" in rendered
+    assert "line-height: var(--line-height);" in rendered
+    assert "font-family: var(--body-font);" in rendered
+
+
+@pytest.mark.parametrize("level,base,name_scale,section_scale", [
+    (1, 11, 1.5, 1), (2, 12, 1.75, 1.1), (3, 17, 2, 1.2), (4, 15, 2.25, 1.3), (5, 16, 2.5, 1.4),
+])
+def test_html_typography_builder_levels_and_custom_precedence(level, base, name_scale, section_scale) -> None:
+    settings = {
+        "baseFontSize": 17,
+        "lineHeight": 1.6,
+        "fontFamily": "Arial",
+        "builderSettings": {"fontSize": {"base": level, "headerScale": level}},
+    }
+    for template in ("asu-tech", "asu-01", "html-classic"):
+        variables = _root_css_variables(generate_html_resume({"globalSettings": settings}, template=template))
+        assert variables["--asu-font-size"] == f"{base}px"
+        assert variables["--header-scale"] == f"{name_scale:g}"
+        assert variables["--section-header-scale"] == f"{section_scale:g}"
+        assert "--section-title-size" not in variables
+
+    settings["builderSettings"].update({
+        "customBaseFontSizePx": 14.5, "customLineHeight": 1.42, "customFontFamily": "Source Serif 4",
+        "spacing": {"lineHeight": 1},
+    })
+    variables = _root_css_variables(generate_html_resume({"globalSettings": settings}, template="asu-tech"))
+    assert variables["--asu-font-size"] == "14.5px"
+    assert variables["--line-height"] == "1.42"
+    assert variables["--body-font"] == '"Source Serif 4"'
+    assert variables["--heading-font"] == '"Source Serif 4"'
+
+
+def test_html_typography_legacy_size_and_builder_line_height() -> None:
+    settings = {"fontSize": 12, "baseFontSize": 17, "lineHeight": 1.6,
+                "builderSettings": {"spacing": {"lineHeight": 2}}}
+    variables = _root_css_variables(generate_html_resume({"globalSettings": settings}, template="asu-tech"))
+    assert variables["--asu-font-size"] == "16px"
+    assert variables["--line-height"] == "1.25"
+    settings["fontSize"] = 18
+    assert _root_css_variables(generate_html_resume({"globalSettings": settings}))["--asu-font-size"] == "18px"
+    settings["builderSettings"]["fontSize"] = {"base": 4}
+    assert _root_css_variables(generate_html_resume({"globalSettings": settings}))["--asu-font-size"] == "15px"
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf"), -float("inf"), -1, True, "14px; color: red", {"size": 14}])
+def test_html_typography_rejects_unsafe_settings_and_escapes_section_ids(bad) -> None:
+    section_id = 'custom_\"><style>body{color:red}</style>'
+    unsafe_font = '</style><script>alert(1)</script>'
+    data = {
+        "menuSections": [{"id": section_id, "title": "Research"}],
+        "customData": {section_id: [{"title": "Paper"}]},
+        "globalSettings": {
+            "baseFontSize": bad, "headerSize": bad, "subheaderSize": bad, "lineHeight": bad,
+            "sectionSpacing": bad, "fontFamily": unsafe_font,
+            "builderSettings": {"customBaseFontSizePx": bad, "customLineHeight": bad,
+                                "customFontFamily": 'Arial; color: red', "fontSize": {"base": bad, "headerScale": bad}},
+            "sectionStyles": {section_id: {"titleFontSize": bad, "itemTitleFontSize": bad, "bodyFontSize": bad}},
+        },
+    }
+    rendered = generate_html_resume(data, template="asu-tech")
+    variables = _root_css_variables(rendered)
+    assert variables["--asu-font-size"] == "10.5pt"
+    assert variables["--header-scale"] == "2"
+    assert variables["--line-height"] == "1.34"
+    assert "--section-title-size" not in variables
+    assert "--section-item-title-size" not in variables
+    assert "--section-gap" not in variables
+    assert f'data-section-id="{html.escape(section_id, quote=True)}">' in rendered
+    stylesheet = rendered.split("<style>", 1)[1].split("</style>", 1)[0]
+    assert section_id not in stylesheet and "color: red" not in stylesheet
+    assert unsafe_font not in rendered
+    assert rendered.count("<style>") == 1 and rendered.count("</style>") == 1
+
+
+@pytest.mark.parametrize("body,title,expected_body,expected_title", [
+    ("14", "18", "14px", "18px"),
+    ("14.5", "18.5", "14.5px", "18.5px"),
+    ("15.25px", "19px", "15.25px", "19px"),
+    ("10.5pt", "13.5pt", "14px", "18px"),
+])
+def test_cli_html_typography_flags_render_without_mutating_source(tmp_path, capsys, body, title, expected_body, expected_title) -> None:
+    resume = build_initial_resume()
+    resume["skillContent"] = "Content"
+    resume["globalSettings"].update({
+        "fontSize": 18,
+        "builderSettings": {"customBaseFontSizePx": 22, "fontSize": {"base": 5, "headerScale": 5}},
+        "sectionStyles": {"skills": {"titleFontSize": 23}},
+    })
+    source = _write_resume(tmp_path / "resume.json", resume)
+    original = source.read_bytes()
+    output = tmp_path / "resume.html"
+    code = run_cli(["render", str(source), "-o", str(output), "--template", "asu-tech",
+                    "--font-size", body, "--section-title-size", title, "--json"])
+    payload = json.loads(capsys.readouterr().out)
+    assert code == 0, payload
+    rendered = output.read_text(encoding="utf-8")
+    variables = _root_css_variables(rendered)
+    assert variables["--asu-font-size"] == expected_body
+    assert variables["--section-title-size"] == expected_title
+    assert 'data-section-id="skills" style="--section-title-size: 23px;"' in rendered
+    assert source.read_bytes() == original
+
+
+@pytest.mark.parametrize("flag,value", [
+    ("--font-size", "0"), ("--section-title-size", "-1"), ("--font-size", "NaN"),
+    ("--section-title-size", "inf"), ("--font-size", "1e309pt"), ("--section-title-size", "12em"),
+    ("--font-size", "14px; color:red"),
+])
+def test_cli_html_typography_invalid_sizes_fail(tmp_path, capsys, flag, value) -> None:
+    source = _write_resume(tmp_path / "resume.json", build_initial_resume())
+    original = source.read_bytes()
+    output = tmp_path / "resume.html"
+    code = run_cli(["render", str(source), "-o", str(output), f"{flag}={value}", "--json"])
+    payload = json.loads(capsys.readouterr().out)
+    assert code != 0
+    assert payload["error"]["code"] == "invalid_argument"
+    assert flag in payload["error"]["message"]
+    assert not output.exists()
+    assert source.read_bytes() == original
+
+
+@pytest.mark.parametrize("flag", ["--font-size", "--section-title-size"])
+def test_cli_typography_flags_reject_latex(tmp_path, capsys, flag) -> None:
+    source = _write_resume(tmp_path / "resume.json", build_initial_resume())
+    output = tmp_path / "resume.pdf"
+    code = run_cli(["render", str(source), "-o", str(output), flag, "14", "--json"])
+    payload = json.loads(capsys.readouterr().out)
+    assert code != 0
+    assert payload["error"]["code"] == "engine_mismatch"
+    assert "HTML/ASu" in payload["error"]["message"]
+    assert not output.exists()
+
+
+@pytest.mark.parametrize("extension", ["pdf", "png"])
+def test_cli_html_typography_reaches_pdf_and_png_routes(tmp_path, monkeypatch, capsys, extension) -> None:
+    source = _write_resume(tmp_path / "resume.json", build_initial_resume())
+    original = source.read_bytes()
+    output = tmp_path / f"resume.{extension}"
+    captured_html = []
+    doc = fitz.open()
+    doc.new_page()
+    pdf_bytes = doc.tobytes()
+    doc.close()
+
+    def capture(html_content, output_path, **kwargs):
+        captured_html.append(html_content)
+        output_path.write_bytes(pdf_bytes)
+        return pdf_bytes
+
+    monkeypatch.setattr("backend.cli.render_cmd.export_html_to_pdf", capture)
+    code = run_cli(["render", str(source), "-o", str(output), "--template", "asu-tech",
+                    "--font-size", "10.5pt", "--section-title-size", "21.5", "--json"])
+    payload = json.loads(capsys.readouterr().out)
+    assert code == 0, payload
+    assert output.is_file()
+    variables = _root_css_variables(captured_html[0])
+    assert variables["--asu-font-size"] == "14px"
+    assert variables["--section-title-size"] == "21.5px"
+    assert source.read_bytes() == original
+
+
+def test_cli_html_typography_pdf_has_exact_rendered_sizes(tmp_path, capsys) -> None:
+    resume = build_initial_resume()
+    resume["basic"]["name"] = "TypographyCandidate"
+    resume["projects"] = [{"id": "p1", "name": "TypographyProject", "role": "", "date": "",
+                           "description": "TypographyBody"}]
+    resume["menuSections"] = [{"id": "projects", "title": "TypographySection", "icon": "", "enabled": True, "order": 0}]
+    resume["globalSettings"] = {}
+    source = _write_resume(tmp_path / "resume.json", resume)
+    default_pdf = tmp_path / "default.pdf"
+    code = run_cli(["render", str(source), "-o", str(default_pdf), "--template", "asu-tech", "--json"])
+    assert code == 0, capsys.readouterr().out
+    capsys.readouterr()
+
+    def text_size(pdf, text):
+        with fitz.open(pdf) as document:
+            return next(line["spans"][0]["size"] for page in document for block in page.get_text("dict")["blocks"]
+                        for line in block.get("lines", []) if text in "".join(span["text"] for span in line["spans"]))
+
+    assert text_size(default_pdf, "TypographyCandidate") == pytest.approx(20, abs=0.05)
+    assert text_size(default_pdf, "TypographySection") == pytest.approx(13.5, abs=0.05)
+    assert text_size(default_pdf, "TypographyBody") == pytest.approx(10.5, abs=0.05)
+
+    resume["globalSettings"] = {
+        "builderSettings": {"customBaseFontSizePx": 22, "fontSize": {"base": 5, "headerScale": 5}},
+        "sectionStyles": {"projects": {"titleFontSize": 20, "itemTitleFontSize": 16, "bodyFontSize": 12}},
+    }
+    _write_resume(source, resume)
+    original = source.read_bytes()
+    adjusted_pdf = tmp_path / "adjusted.pdf"
+    code = run_cli(["render", str(source), "-o", str(adjusted_pdf), "--template", "asu-tech",
+                    "--font-size", "10.5pt", "--section-title-size", "24", "--json"])
+    assert code == 0, capsys.readouterr().out
+    capsys.readouterr()
+    assert text_size(adjusted_pdf, "TypographyCandidate") == pytest.approx(25, abs=0.05)
+    assert text_size(adjusted_pdf, "TypographySection") == pytest.approx(15, abs=0.05)
+    assert text_size(adjusted_pdf, "TypographyProject") == pytest.approx(12, abs=0.05)
+    assert text_size(adjusted_pdf, "TypographyBody") == pytest.approx(9, abs=0.05)
+    assert source.read_bytes() == original
+
+
+def test_typography_override_helper_does_not_mutate_nested_input() -> None:
+    from backend.html_generator import apply_typography_overrides
+
+    data = {"globalSettings": {"baseFontSize": 16, "fontSize": 12,
+                              "builderSettings": {"customBaseFontSizePx": 20},
+                              "sectionStyles": {"projects": {"titleFontSize": 22}}}}
+    original = deepcopy(data)
+    adjusted = apply_typography_overrides(data, font_size="10.5pt", section_title_size="18")
+    assert data == original
+    assert adjusted["globalSettings"]["builderSettings"]["customBaseFontSizePx"] == 14
+    assert "fontSize" not in adjusted["globalSettings"]
+    assert adjusted["globalSettings"]["sectionStyles"] == original["globalSettings"]["sectionStyles"]
