@@ -827,6 +827,102 @@ def test_local_typography_forwards_flags_to_installed_cli(tmp_path: Path, curren
     assert source.read_bytes() == original
 
 
+def _load_local_module(script_path: Path):
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("cococv_local_under_test", script_path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_stdlib_extra_forbid_constants_match_pydantic_models(current_local_script: Path) -> None:
+    """Drift guard: every stdlib allowed-key set must equal its Pydantic model's fields."""
+    from backend.cli import schema
+
+    local = _load_local_module(current_local_script)
+    pairs = [
+        ("_RESUME_DATA_KEYS", schema.ResumeDataModel),
+        ("_BASIC_INFO_KEYS", schema.BasicInfoModel),
+        ("_BASIC_FIELD_TYPE_KEYS", schema.BasicFieldTypeModel),
+        ("_CUSTOM_FIELD_TYPE_KEYS", schema.CustomFieldTypeModel),
+        ("_EDUCATION_KEYS", schema.EducationModel),
+        ("_EXPERIENCE_KEYS", schema.ExperienceModel),
+        ("_PROJECT_KEYS", schema.ProjectModel),
+        ("_OPEN_SOURCE_KEYS", schema.OpenSourceModel),
+        ("_AWARD_KEYS", schema.AwardModel),
+        ("_CUSTOM_ITEM_KEYS", schema.CustomItemModel),
+        ("_MENU_SECTION_KEYS", schema.MenuSectionModel),
+    ]
+    for const_name, model in pairs:
+        allowed = getattr(local, const_name)
+        assert isinstance(allowed, frozenset), f"{const_name} must be a frozenset"
+        assert set(allowed) == set(model.model_fields.keys()), (
+            f"{const_name} drifted from {model.__name__}: "
+            f"only-in-stdlib={sorted(set(allowed) - set(model.model_fields))}, "
+            f"only-in-pydantic={sorted(set(model.model_fields) - set(allowed))}"
+        )
+
+    # globalSettings is the one deliberate exception: extra="allow" stays permissive.
+    assert schema.GlobalSettingsModel.model_config["extra"] == "allow"
+
+    # No false positives on the skeletons the script itself ships.
+    assert local.validate_resume_dict_stdlib(local.build_initial_resume()) == []
+    assert local.validate_resume_dict_stdlib(local.build_sample_resume()) == []
+
+
+def test_stdlib_validate_rejects_extra_fields_like_pydantic(
+    tmp_path: Path, current_local_script: Path
+) -> None:
+    def run(*args: str):
+        return subprocess.run(
+            [sys.executable, "-S", str(current_local_script), *args],
+            cwd=tmp_path, env={"PATH": "", "HOME": str(tmp_path)},
+            capture_output=True, text=True, check=False,
+        )
+
+    source = tmp_path / "resume.json"
+    result = run("init", "-o", str(source), "--json")
+    assert result.returncode == 0, result.stderr
+    data = json.loads(source.read_text(encoding="utf-8"))
+
+    data["globalSettings"]["totallyCustomKey"] = {"nested": True}
+    data["basic"]["summary"] = "must be rejected"
+    data["education"] = [
+        {
+            "id": "edu_1",
+            "school": "示例大学",
+            "major": "计算机",
+            "degree": "本科",
+            "startDate": "2020.09",
+            "endDate": "2024.06",
+            "logo": "must be rejected",
+        }
+    ]
+    source.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    result = run("validate", str(source), "--json")
+    assert result.returncode == 1, result.stdout + result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["valid"] is False
+    errors = {err["path"]: err for err in payload["errors"]}
+    for path in ("basic.summary", "education[0].logo"):
+        assert path in errors, f"missing extra_forbidden issue at {path}: {payload['errors']}"
+        assert errors[path]["type"] == "extra_forbidden"
+        assert errors[path]["message"] == "Extra inputs are not permitted"
+    assert not [p for p in errors if p.startswith("globalSettings")], (
+        f"globalSettings must stay permissive: {payload['errors']}"
+    )
+
+    del data["basic"]["summary"]
+    data["education"][0].pop("logo")
+    source.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    result = run("validate", str(source), "--json")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert json.loads(result.stdout)["valid"] is True
+
+
 def test_schema_documents_html_typography_contract() -> None:
     schema = render_schema_markdown(templates_root())
     for key in ("baseFontSize", "headerSize", "subheaderSize", "lineHeight", "fontFamily", "sectionSpacing", "sectionStyles",

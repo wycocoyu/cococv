@@ -1,5 +1,5 @@
 import React from 'react'
-import { Minus, Plus, Eye, Download, Sparkles, Maximize2 } from 'lucide-react'
+import { Minus, Plus, Eye, Download, Sparkles, Maximize2, FileText } from 'lucide-react'
 import { cn } from '../../../../lib/utils'
 import { useLocale } from '@/contexts/LocaleContext'
 
@@ -15,6 +15,7 @@ export interface FloatingPreviewToolbarProps {
   onToggleMargin?: () => void
   onDownload?: () => void
   onAutoFit?: () => void
+  numPages?: number
   className?: string
 }
 
@@ -30,6 +31,7 @@ export const FloatingPreviewToolbar: React.FC<FloatingPreviewToolbarProps> = ({
   onToggleMargin,
   onDownload,
   onAutoFit,
+  numPages,
   className,
 }) => {
   const { t } = useLocale()
@@ -132,6 +134,20 @@ export const FloatingPreviewToolbar: React.FC<FloatingPreviewToolbarProps> = ({
             <Eye className="w-3.5 h-3.5" />
             <span>{t('ws.preview.margin')}</span>
           </button>
+        </>
+      )}
+
+      {/* 页数：由 PDFViewer 加载完成后通过 onNumPagesChange 上报 */}
+      {typeof numPages === 'number' && numPages > 0 && (
+        <>
+          <div className="w-px h-4 bg-hairline" />
+          <div
+            className="flex items-center gap-1 px-1.5 text-[11px] font-mono text-ink-500 whitespace-nowrap"
+            data-testid="floating-toolbar-pages"
+          >
+            <FileText className="w-3.5 h-3.5" />
+            <span>{t('ws.preview.pages', { n: numPages })}</span>
+          </div>
         </>
       )}
 
