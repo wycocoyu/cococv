@@ -3,7 +3,7 @@
  * 支持 LaTeX PDF 渲染和 HTML 模板实时预览
  */
 import { useState, useRef, useEffect, type ReactNode } from 'react'
-import { Download, RefreshCw, FileText, Sparkles, Minus, Plus, AlertTriangle, Eye } from 'lucide-react'
+import { RefreshCw, FileText, Sparkles, AlertTriangle } from 'lucide-react'
 import { cn } from '../../../../lib/utils'
 import { useLocale } from '@/contexts/LocaleContext'
 import { PDFViewerSelector } from '../../../../components/PDFEditor'
@@ -67,7 +67,6 @@ export function PreviewPanel({
   const containerRef = useRef<HTMLDivElement>(null)
   const [autoScale, setAutoScale] = useState(1.0)
   const [userScale, setUserScale] = useState<number | null>(null)
-  const [scalePercentInput, setScalePercentInput] = useState('')
   const [numPages, setNumPages] = useState(0)
   const [showMargin, setShowMargin] = useState(false)
 
@@ -127,19 +126,15 @@ export function PreviewPanel({
   const handleZoomOut = () => {
     const next = Math.max(MIN_SCALE, effectiveScale - ZOOM_STEP)
     setUserScale(next)
-    setScalePercentInput('')
   }
   const handleZoomIn = () => {
     const next = Math.min(MAX_SCALE, effectiveScale + ZOOM_STEP)
     setUserScale(next)
-    setScalePercentInput('')
   }
   const handleFitWidth = () => {
     setUserScale(null)
-    setScalePercentInput('')
   }
 
-  const displayPercent = Math.round(effectiveScale * 100)
   // 错误态来自 usePDFOperations 的独立 renderError：失败设置、渲染成功才清除（常驻），
   // 渲染中让位给进度显示，结束后若仍未成功则错误横幅回来——不会被下一次渲染永久顶掉。
   const hasRenderError = !isHTMLTemplate && !loading && !!renderError
@@ -149,14 +144,6 @@ export function PreviewPanel({
     : hasRenderError
       ? renderError!
       : t('ws.preview.debounceMsg')
-
-  const applyPercentInput = (raw: string) => {
-    const n = parseFloat(raw.replace(/[^\d.]/g, ''))
-    if (!Number.isFinite(n)) return
-    const scale = Math.max(50, Math.min(250, n)) / 100
-    setUserScale(scale)
-    setScalePercentInput('')
-  }
 
   return (
     <div className="h-full flex flex-col min-w-0">
@@ -295,7 +282,7 @@ export function PreviewPanel({
         </div>
       )}
 
-      {/* 预览区域：PDF 时仅 PDF 区域滚动，缩放栏固定在底部；HTML/空状态时整区可滚动 */}
+      {/* 预览区域：PDF 时仅 PDF 区域滚动，浮动操作栏悬浮在底部；HTML/空状态时整区可滚动 */}
       <div
         ref={isHTMLTemplate || !pdfBlob ? containerRef : undefined}
         className={cn(
@@ -329,13 +316,13 @@ export function PreviewPanel({
             )
           })()
         ) : (
-          // LaTeX 模板：PDF 预览（缩放/边距/页数在 PDF 渲染区下方的底部栏）
+          // LaTeX 模板：PDF 预览（缩放/边距/页数统一收在浮动操作栏）
           <>
             {pdfBlob ? (
               <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-paper-100 neo:bg-[#F6F3EC]">
                 <div
                   ref={containerRef}
-                  className="flex-1 min-h-0 overflow-auto p-2"
+                  className="flex-1 min-h-0 overflow-auto p-2 pb-20"
                   style={{ scrollbarGutter: 'stable' }}
                 >
                   <div className="flex justify-center w-full">
@@ -349,7 +336,7 @@ export function PreviewPanel({
                   </div>
                 </div>
 
-                {/* 浮动操作栏：支持引擎切换、缩放、边距及快速导出 */}
+                {/* 浮动操作栏：引擎切换、缩放、边距、页数及快速导出（唯一的底部控制条） */}
                 <FloatingPreviewToolbar
                   engine="latex"
                   onEngineChange={onEngineChange}
@@ -361,97 +348,8 @@ export function PreviewPanel({
                   showMargin={showMargin}
                   onToggleMargin={() => setShowMargin((s) => !s)}
                   onDownload={onDownload}
+                  numPages={numPages}
                 />
-
-                {/* 缩放 + 边距 + 页数：从顶部工具栏挪到 PDF 渲染区下方（第三列底部） */}
-                <div className="flex shrink-0 flex-wrap items-center justify-center gap-1 border-t border-hairline bg-paper-50 px-4 py-2 neo:border-black neo:bg-white dark:border-slate-700/50 dark:bg-slate-800/70">
-                  <div className="flex items-center gap-0.5">
-                    <button
-                      type="button"
-                      onClick={handleZoomOut}
-                      disabled={effectiveScale <= MIN_SCALE}
-                      className={cn(
-                        'inline-flex h-8 w-8 items-center justify-center rounded-lg',
-                        'border-none bg-transparent text-ink-500',
-                        'transition-colors hover:bg-paper-100 hover:text-ink neo:rounded-none neo:text-slate-700 neo:hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10',
-                        'disabled:opacity-50 disabled:pointer-events-none'
-                      )}
-                      title={t('ws.preview.zoomOut')}
-                    >
-                      <Minus className="w-4 h-4" />
-                    </button>
-                    <input
-                      type="text"
-                      inputMode="numeric"
-                      value={scalePercentInput !== '' ? scalePercentInput : String(displayPercent)}
-                      onChange={(e) => setScalePercentInput(e.target.value)}
-                      onBlur={() => scalePercentInput !== '' && applyPercentInput(scalePercentInput)}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.currentTarget.blur()
-                        }
-                      }}
-                      className={cn(
-                        'w-10 text-center font-mono fresh:font-sans text-xs rounded-none fresh:rounded-md bg-transparent border-none',
-                        'text-slate-500 dark:text-slate-400',
-                        'focus:outline-none focus:ring-1 focus:ring-blue-700 fresh:focus:ring-blue-200'
-                      )}
-                      title={t('ws.preview.zoomInputTitle')}
-                    />
-                    <span className="font-mono fresh:font-sans text-xs text-slate-500 dark:text-slate-400">%</span>
-                    <button
-                      type="button"
-                      onClick={handleZoomIn}
-                      disabled={effectiveScale >= MAX_SCALE}
-                      className={cn(
-                        'inline-flex items-center justify-center h-8 w-8 rounded-none fresh:rounded-md',
-                        'bg-transparent border-none text-slate-700 dark:text-slate-300',
-                        'hover:bg-slate-100 dark:hover:bg-white/10 transition-colors',
-                        'disabled:opacity-50 disabled:pointer-events-none'
-                      )}
-                      title={t('ws.preview.zoomIn')}
-                    >
-                      <Plus className="w-4 h-4" />
-                    </button>
-                    {userScale !== null && (
-                      <button
-                        type="button"
-                        onClick={handleFitWidth}
-                        className="ml-1 font-mono fresh:font-sans text-xs text-blue-700 dark:text-blue-400 hover:underline"
-                      >
-                        {t('ws.preview.fitWidth')}
-                      </button>
-                    )}
-                  </div>
-
-                  <div className="w-px h-5 bg-slate-300 dark:bg-white/20 mx-2" />
-
-                  {/* 边距：虚线框 + 四角标记叠加在 PDF 页面上，随缩放联动 */}
-                  <button
-                    type="button"
-                    onClick={() => setShowMargin((s) => !s)}
-                    className={cn(
-                      'inline-flex items-center gap-1.5 h-8 px-2.5 rounded-none fresh:rounded-md font-mono fresh:font-sans text-xs transition-colors',
-                      showMargin
-                        ? 'bg-slate-200 dark:bg-white/10 border border-black fresh:border-slate-200 dark:border-white text-black dark:text-white'
-                        : 'bg-transparent border-none text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-white/10'
-                    )}
-                    title={t('ws.preview.marginTitle')}
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                    {t('ws.preview.margin')}
-                  </button>
-
-                  <div className="w-px h-5 bg-slate-300 dark:bg-white/20 mx-2" />
-
-                  {/* 页数：由 PDFViewer 加载完成后通过 onNumPagesChange 上报 */}
-                  <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
-                    <FileText className="w-3.5 h-3.5" />
-                    <span className="font-mono fresh:font-sans text-xs whitespace-nowrap">
-                      {numPages > 0 ? t('ws.preview.pages', { n: numPages }) : '—'}
-                    </span>
-                  </div>
-                </div>
               </div>
             ) : (
               <div className="h-full flex items-center justify-center">

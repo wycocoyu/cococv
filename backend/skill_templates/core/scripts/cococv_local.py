@@ -302,6 +302,117 @@ _REQUIRED_TOP_KEYS = (
     "globalSettings",
 )
 
+# Allowed-key sets mirroring every `ConfigDict(extra="forbid")` model in
+# backend/cli/schema.py. `GlobalSettingsModel` uses `extra="allow"`, so
+# globalSettings deliberately has no constant and stays permissive.
+_RESUME_DATA_KEYS = frozenset(
+    {
+        "id",
+        "title",
+        "createdAt",
+        "updatedAt",
+        "templateId",
+        "basic",
+        "education",
+        "experience",
+        "projects",
+        "openSource",
+        "awards",
+        "customData",
+        "selfEvaluation",
+        "skillContent",
+        "activeSection",
+        "draggingProjectId",
+        "menuSections",
+        "globalSettings",
+        "templateType",
+        "alias",
+        "workExperience",
+    }
+)
+_BASIC_INFO_KEYS = frozenset(
+    {
+        "name",
+        "title",
+        "email",
+        "phone",
+        "location",
+        "birthDate",
+        "workYears",
+        "employementStatus",
+        "blog",
+        "photo",
+        "photoOffsetX",
+        "photoOffsetY",
+        "photoWidthCm",
+        "photoHeightCm",
+        "icons",
+        "layout",
+        "customFields",
+        "fieldOrder",
+    }
+)
+_BASIC_FIELD_TYPE_KEYS = frozenset({"id", "key", "label", "type", "visible", "custom"})
+_CUSTOM_FIELD_TYPE_KEYS = frozenset({"id", "label", "value", "icon", "visible", "custom"})
+_EDUCATION_KEYS = frozenset(
+    {
+        "id",
+        "school",
+        "major",
+        "degree",
+        "startDate",
+        "endDate",
+        "gpa",
+        "description",
+        "visible",
+        "schoolNameFontSize",
+        "schoolLogo",
+        "schoolLogoSize",
+    }
+)
+_EXPERIENCE_KEYS = frozenset(
+    {
+        "id",
+        "company",
+        "position",
+        "date",
+        "details",
+        "visible",
+        "companyNameFontSize",
+        "companyLogo",
+        "companyLogoSize",
+    }
+)
+_PROJECT_KEYS = frozenset(
+    {
+        "id",
+        "name",
+        "projectNameFontSize",
+        "projectLinkFontSize",
+        "role",
+        "date",
+        "description",
+        "visible",
+        "link",
+    }
+)
+_OPEN_SOURCE_KEYS = frozenset(
+    {
+        "id",
+        "name",
+        "projectNameFontSize",
+        "repo",
+        "repoUrlFontSize",
+        "role",
+        "date",
+        "description",
+        "visible",
+    }
+)
+_AWARD_KEYS = frozenset({"id", "title", "issuer", "date", "description", "visible"})
+_CUSTOM_ITEM_KEYS = frozenset({"id", "title", "subtitle", "dateRange", "description", "visible"})
+_MENU_SECTION_KEYS = frozenset({"id", "title", "icon", "enabled", "order"})
+
 
 class LocalToolError(Exception):
     def __init__(self, message: str, *, code: str, exit_code: int = 1, extra: dict[str, Any] | None = None) -> None:
@@ -485,6 +596,26 @@ def _issue(path: str, message: str, err_type: str) -> dict[str, str]:
     return {"path": path, "message": message, "type": err_type}
 
 
+def _extra_key_issues(obj: Any, allowed: frozenset[str], prefix: str) -> list[dict[str, str]]:
+    """Mirror Pydantic `extra="forbid"` for one object level."""
+    if not isinstance(obj, dict):
+        return []
+    return [
+        _issue(f"{prefix}.{key}" if prefix else str(key), "Extra inputs are not permitted", "extra_forbidden")
+        for key in obj
+        if key not in allowed
+    ]
+
+
+def _list_extra_issues(items: Any, allowed: frozenset[str], list_key: str) -> list[dict[str, str]]:
+    if not isinstance(items, list):
+        return []
+    out: list[dict[str, str]] = []
+    for idx, item in enumerate(items):
+        out.extend(_extra_key_issues(item, allowed, f"{list_key}[{idx}]"))
+    return out
+
+
 def validate_resume_dict_stdlib(raw: Any) -> list[dict[str, str]]:
     if not isinstance(raw, dict):
         return [_issue("<root>", "Resume JSON root must be an object", "dict_type")]
@@ -493,6 +624,8 @@ def validate_resume_dict_stdlib(raw: Any) -> list[dict[str, str]]:
     for key in _REQUIRED_TOP_KEYS:
         if key not in raw:
             issues.append(_issue(key, "Field required", "missing"))
+
+    issues.extend(_extra_key_issues(raw, _RESUME_DATA_KEYS, ""))
 
     for str_key in ("id", "title"):
         val = raw.get(str_key)
@@ -509,6 +642,11 @@ def validate_resume_dict_stdlib(raw: Any) -> list[dict[str, str]]:
                     issues.append(_issue(f"basic.{field}", "Field required", "missing"))
                 elif not isinstance(basic[field], str):
                     issues.append(_issue(f"basic.{field}", "Input should be a valid string", "string_type"))
+            issues.extend(_extra_key_issues(basic, _BASIC_INFO_KEYS, "basic"))
+            issues.extend(
+                _list_extra_issues(basic.get("customFields"), _CUSTOM_FIELD_TYPE_KEYS, "basic.customFields")
+            )
+            issues.extend(_list_extra_issues(basic.get("fieldOrder"), _BASIC_FIELD_TYPE_KEYS, "basic.fieldOrder"))
 
     for list_key in ("education", "experience", "projects", "openSource", "awards", "menuSections"):
         val = raw.get(list_key)
@@ -517,6 +655,13 @@ def validate_resume_dict_stdlib(raw: Any) -> list[dict[str, str]]:
 
     if "workExperience" in raw and raw["workExperience"] is not None and not isinstance(raw["workExperience"], list):
         issues.append(_issue("workExperience", "Input should be a valid list", "list_type"))
+
+    issues.extend(_list_extra_issues(raw.get("education"), _EDUCATION_KEYS, "education"))
+    issues.extend(_list_extra_issues(raw.get("experience"), _EXPERIENCE_KEYS, "experience"))
+    issues.extend(_list_extra_issues(raw.get("workExperience"), _EXPERIENCE_KEYS, "workExperience"))
+    issues.extend(_list_extra_issues(raw.get("projects"), _PROJECT_KEYS, "projects"))
+    issues.extend(_list_extra_issues(raw.get("openSource"), _OPEN_SOURCE_KEYS, "openSource"))
+    issues.extend(_list_extra_issues(raw.get("awards"), _AWARD_KEYS, "awards"))
 
     menu_sections = raw.get("menuSections")
     enabled_menu_ids: set[str] = set()
@@ -529,6 +674,7 @@ def validate_resume_dict_stdlib(raw: Any) -> list[dict[str, str]]:
             for req in ("id", "title", "icon", "enabled", "order"):
                 if req not in item:
                     issues.append(_issue(f"{prefix}.{req}", "Field required", "missing"))
+            issues.extend(_extra_key_issues(item, _MENU_SECTION_KEYS, prefix))
             sec_id = item.get("id")
             if isinstance(sec_id, str) and sec_id.strip():
                 if item.get("enabled") is True:
@@ -558,10 +704,11 @@ def validate_resume_dict_stdlib(raw: Any) -> list[dict[str, str]]:
     if custom_data is not None:
         if not isinstance(custom_data, dict):
             issues.append(_issue("customData", "Input should be a valid dictionary", "dict_type"))
-        elif isinstance(menu_sections, list):
+        else:
             for ckey, cval in custom_data.items():
+                issues.extend(_list_extra_issues(cval, _CUSTOM_ITEM_KEYS, f"customData.{ckey}"))
                 if isinstance(ckey, str) and ckey.startswith("custom_") and isinstance(cval, list) and cval:
-                    if ckey not in enabled_menu_ids:
+                    if isinstance(menu_sections, list) and ckey not in enabled_menu_ids:
                         issues.append(
                             _issue(
                                 f"customData.{ckey}",
