@@ -1,6 +1,6 @@
 # CocoCV Agent Skills & CLI 完整使用指南
 
-> 在 Codex、Claude Code、Cursor、OpenCode、Antigravity、Pi、WorkBuddy 等本地 AI 助手里直接制作、诊断并导出简历，或通过 `cococv` / `resume-agent` 命令行完成自动化校验、离线渲染与云端同步。
+> Skill-First v2：在 Codex、Claude Code、Cursor、OpenCode、Antigravity、Pi、WorkBuddy 等本地 AI 宿主中加载宿主无关的 `skills/resume-agent/`，先整理材料、`validate` 校验与离线 `diagnose`，明确同意后再用 60 分钟 `handoff` 链接进入可视化工作台（Visual Workspace）精调导出。也可通过 `cococv` / `resume-agent` 命令行完成自动化校验、离线渲染与云端同步。
 
 ## 实战演示（Codex 桌面端 · XeLaTeX 为主 / HTML 为辅）
 
@@ -14,8 +14,10 @@ https://github.com/user-attachments/assets/4422d417-f957-4c53-acce-8214cd19273f
 
 | 路线 | 适合人群 | 所需环境 | 解锁能力 |
 | :--- | :--- | :--- | :--- |
-| **路线 A：只装 Agent Skill（推荐 90% 用户）** | 想在 AI 对话里直接导入旧简历、问答成稿并主出经典 XeLaTeX PDF | **仅需 Python 3.10+**（零依赖，无需 `pip install`、无需本地装 TeX Live、无需登录） | 本地直读 PDF/Word/MD/HTML/截图、自动配大厂 Logo 与高校校徽、零幻觉标 `【待补】`、确认后 60 分钟链接直出云端 **XeLaTeX** 高清一页纸，并附带 20 套本地 HTML 零依赖离线辅助 |
+| **路线 A：只装 Agent Skill（推荐）** | 想在 AI 对话里直接导入旧简历、问答成稿并主出经典 XeLaTeX PDF | **仅需 Python 3.10+**（脚本零依赖，无需 `pip install`、无需本地装 TeX Live、无需登录） | 本地直读 PDF/Word/MD/HTML/截图、只读 Git 掘金、离线校验与诊断、自动配大厂 Logo 与高校校徽、缺项标 `【待补】`，确认后 60 分钟链接直出云端 **XeLaTeX** 高清一页纸，并附带 20 套本地 HTML 离线辅助 |
 | **路线 B：安装完整 `cococv` CLI** | 开发者、CI/自动化脚本、希望本机离线编译 XeLaTeX 或同步云端工作台 | Python 3.10+ + `pip/uv`（可选本机 XeLaTeX） | 包含路线 A 全部能力，额外提供本机离线 `xelatex` 编译、`schema`、`sync`（工作台拉取/推送）以及 `skill` 多宿主托管安装 |
+
+没有本地 AI 宿主时，可选免登录的 [网页 AI 助手（Pi-Core）](https://cococv.cn/agent/new)，再进入工作台调整版式。本地 Skill 工作流不产生额外 CocoCV API 费用，宿主模型仍按其订阅或 API 定价计费。
 
 ---
 
@@ -63,21 +65,27 @@ uv pip install -e .
 cococv --help
 ```
 
-安装完成后，即可用 CLI 管理内置的 4 个官方宿主适配器（`codex`、`claude`、`pi`、`workbuddy`）：
+安装完成后，可使用 5 个适配目标：宿主无关的 `universal`，以及 `codex`、`claude`、`pi`、`workbuddy` 四个专用适配器。Cursor / OpenCode / Antigravity 等通用宿主直接使用 `universal`，无需借用 Codex 适配器改路径。
+
+| 用途 | 命令 | 默认位置 / 产物 |
+| :--- | :--- | :--- |
+| 用户级通用安装 | `cococv skill install --harness universal` | `~/.agents/skills/resume-agent` |
+| 项目级通用安装 | `cococv skill install --harness universal --scope project` | `.agents/skills/resume-agent` |
+| 构建通用版 | `cococv skill build --harness universal` | `dist/skills/universal/resume-agent/` |
+| 更新仓库通用包 | `cococv skill build --harness universal --layout flat --out skills` | `skills/resume-agent/` |
+
+`build` 默认使用 `--harness all --layout nested --out dist/skills`，产物为 `<out>/<harness>/resume-agent/`。当前 `skill list` 与 `--harness all` 只覆盖四个专用适配器，通用版需显式指定 `--harness universal`。`--path` 可指定完整目标目录，但不能与 `--harness all` 同用。
 
 ```bash
-# 查看内置宿主适配器与默认探测路径
+# 查看专用宿主适配器与默认探测路径
 cococv skill list
 
-# 先预览安装计划（不写盘）
-cococv skill install --harness codex --dry-run
+# 先预览通用安装计划（不写盘）
+cococv skill install --harness universal --dry-run
 
-# 安装到指定宿主，或一次安装全部 4 个内置宿主
+# 安装到指定宿主，或一次安装四个专用适配器
 cococv skill install --harness codex
 cococv skill install --harness all
-
-# 安装到自定义目录（如通用的 ~/.agents/skills 或 Cursor/OpenCode 目录）
-cococv skill install --harness codex --path ~/.agents/skills/resume-agent
 
 # 检查已安装 Skill 的版本与文件漂移状态（只读）
 cococv skill status
@@ -94,9 +102,9 @@ cococv skill uninstall --harness codex
 
 普通电脑通常没有安装数 GB 的 TeX Live 环境。CocoCV Skill 把「本地隐私解析」和「云端 XeLaTeX 精排」接成顺滑闭环：
 
-1. 直接在对话里发本地旧简历路径（PDF / Word / Markdown / HTML / 截图），Agent 静默调用 `cococv_local.py read-source` 离线提取文字（macOS 无 PyMuPDF 时也会无弹窗逐页转图），用本机 AI 额度完成解析、匹配大厂 Logo 与高校校徽，缺数据统一标 `【待补】`，完全省掉网站云端 OCR
-2. 校验通过后，Agent 停下来征求你的明确同意，绝不擅自上传
-3. 回复 **「确认上云」** 后，后台调用 `handoff` 生成一条 60 分钟专属链接，点开 [**cococv.cn**](https://cococv.cn) 即可一键编译并下载带校徽、大厂 Logo 与中文可复制检索的 **经典 XeLaTeX 高清 PDF**，也能免登录存到网页双栏工作台继续微调（若你本机已装好 `cococv` CLI 与 `xelatex`，则会直接离线编译出 PDF）
+1. 直接在对话里发本地旧简历路径（PDF / Word / Markdown / HTML / 截图），Agent 静默调用 `cococv_local.py read-source` 离线提取文字（macOS 无 PyMuPDF 时也会无弹窗逐页转图），用宿主模型完成解析、匹配大厂 Logo 与高校校徽，缺数据统一标 `【待补】`，省掉网站云端 OCR
+2. 在本地运行 `validate` 与纯标准库离线 `diagnose`，结合内置的 [诊断与改写准则](../skills/resume-agent/references/diagnosis-and-rewrite.md) 检查证据缺口。校验通过后，Agent 停下来征求你的明确同意，绝不擅自上传
+3. 回复 **「确认上云」** 后，后台调用 `handoff` 生成一条 60 分钟专属链接，点开 [**cococv.cn**](https://cococv.cn) 即可一键编译并下载带校徽、大厂 Logo 与中文可复制检索的 **经典 XeLaTeX 高清 PDF**，也能免登录存到网页双栏可视化工作台继续微调（若本机已装好完整 `cococv` CLI、XeLaTeX 及所需依赖和字体，也可直接离线编译）
 
 ```text
 用 $resume-agent 按模板 default 做一份简历，读取我本地的 ~/Downloads/我的旧简历.pdf，自动匹配校徽和大厂 Logo，缺失指标标【待补】绝不编造，整理好后给我生成 60 分钟链接去 CocoCV 编译经典 LaTeX PDF。
@@ -104,7 +112,9 @@ cococv skill uninstall --harness codex
 
 ### 场景 2：没有现成简历，分轮问答与本地代码仓掘金成稿
 
-不知道怎么写简历时，直接说从零开始。Agent 不会一次性甩十几项长表单，而是每轮最多追问 3 个关键问题；同时支持只读扫描你本机的 Git 代码仓库（读取 `README`、`git log --author`、核心模块与设计文档），从真实提交与技术取舍中提炼经得起面试追问的项目亮点，缺失的线上指标统一标为 `【待补】` 绝不编造，整理完毕后再一键出经典 XeLaTeX 或本地 HTML：
+不知道怎么写简历时，直接说从零开始。Agent 每轮最多追问 3 个关键问题，也支持只读扫描本机 Git 仓库的 `README`、核心模块与设计文档。先确认你的 Git 姓名或邮箱，再用 `git log --author="<姓名或邮箱>" --no-merges --stat -n 50` 筛选本人提交，不把同事或上游框架的贡献算到你名下。
+
+扫描不修改文件、不切分支、不提交，也不运行未知构建脚本。项目描述遵循内置 [诊断与改写准则](../skills/resume-agent/references/diagnosis-and-rewrite.md)，保留真实技术取舍与可核验成果，缺失的线上指标标 `【待补】`，绝不推算或编造：
 
 ```text
 用 $resume-agent 从零开始帮我做一份 AI Agent / 全栈工程师单页简历（经典 LaTeX 版式），我把本地代码仓库路径和几段零散笔记发你，只读提炼我的真实提交贡献，缺失数据标【待补】。
@@ -118,7 +128,7 @@ cococv skill uninstall --harness codex
 
 ### 场景 4（纯离线辅助）：完全不上云，用本地 HTML 模板秒出与 21 套画廊对比
 
-如果你希望整份简历 100% 不离开本机、或者想先一次性看多种版式风格对比，随时可切到零依赖本地 HTML 辅助路线（仅需 Python 3.10+）：
+如果不想把资料上传 CocoCV，或想先比较多种版式，可切到本地 HTML 辅助路线。渲染脚本只需 Python 3.10+，PDF / PNG 导出另需本机 Chrome / Edge。渲染可以离线，但 AI 对话是否向模型服务发送材料仍由宿主配置决定：
 
 ```bash
 # 本地秒出可编辑 HTML 与 A4 PDF（通过本机 Headless Chrome CDP）
@@ -177,10 +187,12 @@ cococv schema
 # 严格校验（不修改原文件；awards[*].description 含 HTML 标签会被拦截）
 cococv validate resume.json --json
 
-# 离线诊断（纯标准库即可运行：输出评分、must_fix / should_fix / optional 与面试风险）
+# 离线诊断（不调用模型，脚本仅需标准库：输出评分、分级问题与面试风险）
 cococv diagnose resume.json --json
 python3 skills/resume-agent/scripts/cococv_local.py diagnose resume.json --json
 ```
+
+`diagnose` 只读输出确定性基线（`must_fix` / `should_fix` / `optional`），不自动改写简历。评分仅作材料完整性与表达匹配度参考，不代表初筛通过率或录用承诺。宿主按随包提供的 [`references/diagnosis-and-rewrite.md`](../skills/resume-agent/references/diagnosis-and-rewrite.md) 继续核实与改写，认可真实定性成果，缺失指标标 `【待补】`。
 
 #### 2. 渲染导出（经典 XeLaTeX 为主 · 本地 HTML 为辅）
 
@@ -194,7 +206,16 @@ cococv handoff resume.json --ttl-minutes 60 --json
 # 辅助 3：纯离线零依赖生成可编辑 HTML，或通过本机 Headless Chrome CDP 导出 A4 PDF + 逐页 PNG
 cococv render resume.json -o resume.html --template asu-tech --json
 cococv render resume.json -o resume.pdf --template asu-tech --png --dpi 150 --json
+
+# HTML / ASu 字号覆盖：完整 CLI 与零依赖脚本使用相同参数（二选一）
+cococv render resume.json -o resume-sized.html --template asu-tech --font-size 14px --section-title-size 12pt --json
+python3 skills/resume-agent/scripts/cococv_local.py render resume.json -o resume-sized.html --template asu-tech --font-size 14px --section-title-size 12pt --json
 ```
+
+- `--font-size` 设置全局正文字号，`--section-title-size` 设置全局模块标题字号（不是姓名）。裸数字按 px 解释，也接受 `px` / `pt`，`1pt = 4/3px`，必须是正数且有限，非法值会报错。
+- 两个参数仅适用于 **HTML 引擎**（含 HTML 引擎的 PDF / PNG 导出），LaTeX 引擎会拒绝，不能用来覆盖 `latexFontSize`。
+- 覆盖只作用于内存副本，输入 JSON 不变。`--font-size` 优先于已有全局正文设置，`globalSettings.sectionStyles` 中的分模块字号仍优先于全局参数。
+- 可视化工作台提供全局与分模块字号控制，ASu 预览与导出沿用相同设置和优先级，完整字段约定见 [Schema 中的 HTML / ASu typography](../skills/resume-agent/references/schema.md#html--asu-typography)。
 
 #### 3. 离线大厂 Logo / 高校校徽与本地图片优化
 
@@ -231,19 +252,21 @@ cococv sync push resume.json --json
 
 ### 隐私与联网边界
 
-- **默认 100% 离线**：`env`、`templates`、`read-source`、`init`、`schema`、`validate`、`assets` 以及默认 `render` 均不产生任何外网请求，简历数据全部保留在你的本机目录。
-- **仅三种显式场景会联网**：
-  1. 你明确确认执行 `handoff` 生成临时网页链接
+- **CLI / 脚本操作默认离线**：`env`、`templates`、`read-source`、`init`、`schema`（完整 CLI）、`validate`、`diagnose`、`assets` 以及默认 `render` 均不主动发起外网请求，文件处理与诊断在本机完成。
+- **工具的显式联网场景**：
+  1. 你明确确认执行 `handoff` 上传临时草稿，生成 60 分钟网页链接
   2. 你主动携带凭据执行 `sync`
   3. 你在 `render` 中显式加上 `--online` 拉取外部 URL 图片
+- **宿主模型另算**：上述离线边界针对 CLI / 脚本，不保证整个 AI 对话离线。宿主可能将读取的简历、代码或诊断结果发往其模型服务，受其配置、隐私政策与模型定价约束。不额外产生 CocoCV API 费用，不等于宿主模型免费或不联网。
 
 ### 常见问题（FAQ）
 
 1. **导出 `.pdf` 或 `.png` 时提示找不到 Chrome / Edge 怎么办？**
    - 可通过环境变量手动指定本机浏览器路径：`export CHROME_BIN="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"`。
    - 也可以直接生成 `.html` 后用任意浏览器打开，按 `Cmd/Ctrl + P`（勾选「背景图形」、关闭「页眉和页脚」）存成一页纸矢量 PDF。
-2. **为什么默认建议经典 LaTeX（`default`）走云端编译？**
-   - XeLaTeX 需要安装数 GB 的 TeX Live / MacTeX 与中文字体包。如果你本机已装好 `cococv` CLI 与 `xelatex`，`cococv_local.py env --json` 会自动返回 `capabilities.local_latex_pdf: true`，届时 Skill 会直接纯本地离线编译。
+2. **为什么默认建议经典 LaTeX（`default`）走云端编译？TinyTeX 能用吗？**
+   - 本地 LaTeX 仍需要完整 `cococv` CLI、XeLaTeX 及模板所需宏包和中文字体。`cococv_local.py env --json` 会探测环境变量、PATH 与常见 TeX 路径，包括 macOS 的 `~/Library/TinyTeX/bin/universal-darwin/xelatex` 和 `x86_64-darwin/xelatex`，**只发现已有安装，不会自动安装 TeX 或补齐宏包、字体**。
+   - 同时找到 CLI 与 XeLaTeX 时，`capabilities.local_latex_pdf` 为 `true`，但不代表模板依赖和字体已齐全。缺少本地环境时，可在明确同意后走 60 分钟云端链接，或使用离线 HTML。
 3. **`validate` 报错 `awards[0].description` 不能包含 HTML 标签怎么办？**
    - `awards[*].description` 与姓名、学校、公司、职位、日期属于纯文本字段，若写入 `<p>` 标签会被 LaTeX 原样印出。请仅在 8 个指定富文本字段中使用 HTML 标签，完整字段规范见 [`skills/resume-agent/references/schema.md`](../skills/resume-agent/references/schema.md)。
 4. **贡献者如何修改 Skill 文本或脚本？**

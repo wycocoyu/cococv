@@ -22,6 +22,9 @@ import {
   ScanSearch,
   SlidersHorizontal,
   Terminal,
+  Copy,
+  Check,
+  GitBranch,
 } from 'lucide-react'
 import { useEffect, useState, useRef, useMemo } from 'react'
 import type { ReactNode } from 'react'
@@ -225,6 +228,158 @@ function RewriteExample({
         <span>{note}</span>
       </p>
     </article>
+  )
+}
+
+const SKILL_HOSTS = [
+  { id: 'universal', directory: '~/.agents/skills' },
+  { id: 'claude', directory: '~/.claude/skills' },
+  { id: 'codex', directory: '~/.codex/skills' },
+  { id: 'cli', directory: null },
+] as const
+
+function SkillCopyButton({ text, label }: { text: string; label: string }) {
+  const { t } = useLocale()
+  const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle')
+
+  useEffect(() => {
+    if (status !== 'copied') return
+    const timer = window.setTimeout(() => setStatus('idle'), 2000)
+    return () => window.clearTimeout(timer)
+  }, [status])
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setStatus('copied')
+      return
+    } catch {
+      const focused = document.activeElement as HTMLElement | null
+      const textarea = document.createElement('textarea')
+      textarea.value = text
+      textarea.style.position = 'fixed'
+      textarea.style.left = '-9999px'
+      document.body.appendChild(textarea)
+      try {
+        textarea.select()
+        setStatus(document.execCommand('copy') ? 'copied' : 'failed')
+      } catch {
+        setStatus('failed')
+      } finally {
+        textarea.remove()
+        focused?.focus({ preventScroll: true })
+      }
+    }
+  }
+
+  return (
+    <div className="flex flex-col items-start gap-2">
+      <button
+        type="button"
+        onClick={copy}
+        aria-label={label}
+        className="inline-flex items-center gap-2 rounded-lg border border-hairline bg-paper-50 px-3 py-2 text-xs font-medium text-ink transition-colors hover:border-brand hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand neo:rounded-none neo:border-2 neo:border-black"
+      >
+        {status === 'copied' ? <Check aria-hidden="true" className="h-3.5 w-3.5" /> : <Copy aria-hidden="true" className="h-3.5 w-3.5" />}
+        <span aria-live="polite">{status === 'copied' ? t('skills.copied') : label}</span>
+      </button>
+      {status === 'failed' && <p role="status" className="max-w-xs text-xs text-ink-500">{t('skills.copyFailed')}</p>}
+    </div>
+  )
+}
+
+function SkillQuickstart() {
+  const { t } = useLocale()
+  const [hostIndex, setHostIndex] = useState(0)
+  const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
+  const host = SKILL_HOSTS[hostIndex]
+  const command = host.directory
+    ? `mkdir -p ${host.directory} && git clone --depth 1 ${REPO_URL}.git /tmp/cococv && cp -R /tmp/cococv/skills/resume-agent ${host.directory}/`
+    : `pip install "git+${REPO_URL}.git" && cococv skill install --harness universal`
+  const prompt = t('skills.prompt')
+
+  return (
+    <section id="skills-quickstart" aria-labelledby="skills-title" className="scroll-mt-20 border-t border-hairline px-6 py-20 sm:py-24">
+      <div className="mx-auto max-w-6xl">
+        <div className="max-w-3xl">
+          <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-brand">
+            <Terminal aria-hidden="true" className="h-4 w-4" />
+            {t('skills.eyebrow')}
+          </p>
+          <h2 id="skills-title" className="mt-3 font-serif text-2xl font-bold tracking-tight text-ink sm:text-3xl">{t('skills.title')}</h2>
+          <p className="mt-4 text-base leading-relaxed text-ink-500">{t('skills.desc')}</p>
+        </div>
+
+        <div className="mt-10 overflow-hidden rounded-2xl border border-hairline bg-paper-50 shadow-elev-xs neo:rounded-none neo:border-2 neo:border-black">
+          <div role="tablist" aria-label={t('skills.hostLabel')} className="flex flex-wrap gap-2 border-b border-hairline bg-paper-100/65 p-3">
+            {SKILL_HOSTS.map(({ id }, index) => (
+              <button
+                key={id}
+                ref={(el) => { tabRefs.current[index] = el }}
+                id={`skills-tab-${id}`}
+                type="button"
+                role="tab"
+                aria-selected={index === hostIndex}
+                aria-controls="skills-install-panel"
+                tabIndex={index === hostIndex ? 0 : -1}
+                onClick={() => setHostIndex(index)}
+                onKeyDown={(event) => {
+                  let next = index
+                  if (event.key === 'ArrowRight') next = (index + 1) % SKILL_HOSTS.length
+                  else if (event.key === 'ArrowLeft') next = (index + SKILL_HOSTS.length - 1) % SKILL_HOSTS.length
+                  else if (event.key === 'Home') next = 0
+                  else if (event.key === 'End') next = SKILL_HOSTS.length - 1
+                  else return
+                  event.preventDefault()
+                  setHostIndex(next)
+                  tabRefs.current[next]?.focus()
+                }}
+                className={`rounded-lg px-3 py-2.5 text-left text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:text-sm neo:rounded-none ${index === hostIndex ? 'bg-brand-soft text-brand-deep ring-1 ring-brand/30' : 'text-ink-500 hover:bg-paper-50 hover:text-ink'}`}
+              >
+                {t(`skills.host.${id}`)}
+              </button>
+            ))}
+          </div>
+          <div className="grid lg:grid-cols-2">
+            <div id="skills-install-panel" role="tabpanel" aria-labelledby={`skills-tab-${host.id}`} tabIndex={0} className="min-w-0 p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand sm:p-7">
+              <h3 className="text-sm font-semibold text-ink">{t('skills.installTitle')}</h3>
+              <pre className="my-4 whitespace-pre-wrap break-words rounded-xl border border-hairline bg-paper-100/80 p-4 font-mono text-xs leading-7 text-ink sm:text-sm neo:rounded-none"><code>{command}</code></pre>
+              <SkillCopyButton key={command} text={command} label={t('skills.copyCommand')} />
+              <p className="mt-4 text-xs leading-relaxed text-ink-500">{t('skills.installHint')}</p>
+            </div>
+            <div className="min-w-0 border-t border-hairline bg-paper-100/35 p-5 sm:p-7 lg:border-l lg:border-t-0">
+              <h3 className="text-sm font-semibold text-ink">{t('skills.promptTitle')}</h3>
+              <p className="my-4 select-text text-sm leading-7 text-ink-700">{prompt}</p>
+              <SkillCopyButton key={prompt} text={prompt} label={t('skills.copyPrompt')} />
+              <p className="mt-4 text-xs leading-relaxed text-ink-500">{t('skills.promptHint')}</p>
+            </div>
+          </div>
+        </div>
+
+        <ol className="mt-6 grid gap-4 md:grid-cols-3">
+          {([
+            { step: '1', Icon: GitBranch },
+            { step: '2', Icon: ScanSearch },
+            { step: '3', Icon: SlidersHorizontal },
+          ] as const).map(({ step, Icon }) => (
+            <li key={step} className="rounded-2xl border border-hairline bg-paper-50 p-5 neo:rounded-none neo:border-2 neo:border-black">
+              <div className="flex items-center justify-between text-brand">
+                <Icon aria-hidden="true" className="h-5 w-5" />
+                <span className="font-mono text-xs text-ink-400">0{step}</span>
+              </div>
+              <h3 className="mt-4 text-sm font-semibold text-ink">{t(`skills.step${step}.title`)}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-ink-500">{t(`skills.step${step}.desc`)}</p>
+              {step === '3' && (
+                <div className="mt-4 flex flex-wrap gap-x-4 gap-y-3 text-xs font-medium text-brand-deep">
+                  <Link to="/templates" className="rounded-sm underline underline-offset-4 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">{t('skills.templates')}</Link>
+                  <Link to="/workspace/new" className="inline-flex items-center gap-1 rounded-sm hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">{t('skills.workspace')}<ArrowRight aria-hidden="true" className="h-3.5 w-3.5" /></Link>
+                </div>
+              )}
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
   )
 }
 
@@ -621,8 +776,14 @@ export default function LandingPage() {
                   </button>
                 </form>
 
-                {/* 横向轻盈能力快捷条（单行居中不折行） */}
-                <div className="mt-5 -mx-20 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-[13px] text-ink-500 sm:flex-nowrap sm:gap-x-4">
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-[13px] text-ink-500 lg:-mx-20">
+                  <a
+                    href="#skills-quickstart"
+                    className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-1 text-brand transition-colors hover:bg-paper-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                  >
+                    <Terminal aria-hidden="true" className="h-3.5 w-3.5 shrink-0" />
+                    <span>{t('skills.jump')}</span>
+                  </a>
                   <button
                     type="button"
                     onClick={() => startWithText(heroChips[0]?.label || t('landing.chipFreshman'))}
@@ -674,7 +835,11 @@ export default function LandingPage() {
                 </div>
               </div>
             ) : (
-              <div className="mt-8 flex justify-center">
+              <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
+                <a href="#skills-quickstart" className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium text-brand hover:bg-paper-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
+                  <Terminal aria-hidden="true" className="h-4 w-4" />
+                  {t('skills.jump')}
+                </a>
                 <button
                   onClick={() => navigate('/create-new')}
                   className="inline-flex h-11 items-center rounded-full bg-[#4454E8] px-7 text-sm font-medium text-white transition-colors hover:bg-[#3544D6]"
@@ -919,6 +1084,8 @@ export default function LandingPage() {
         </div>
       </section>
 
+      <SkillQuickstart />
+
       {/* 「改」：三组真实原句 → 改后，柔和灰底三列卡片对比 */}
       <section className="border-y border-hairline bg-paper-100/65 px-6 py-20 sm:py-24">
         <div className="mx-auto max-w-6xl">
@@ -959,12 +1126,12 @@ export default function LandingPage() {
 
           <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {([
+              { key: '6', Icon: Terminal },
               { key: '1', Icon: Sparkles },
               { key: '2', Icon: MessageSquareText },
               { key: '3', Icon: ScanSearch },
               { key: '4', Icon: Wand2 },
               { key: '5', Icon: SlidersHorizontal },
-              { key: '6', Icon: Terminal },
             ] as const).map(({ key, Icon }) => (
               <div
                 key={key}
