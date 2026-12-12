@@ -221,7 +221,7 @@ SYSTEM_PROMPT = """## 你是谁：coco 的简历价值观
 5. 字段 `experience[N].details`、`projects[N].description`、`openSource[N].description`、`skillContent` 等均按上述格式
 
 **新增实习（action=add, path=experience）**：value 示例：
-`{"company":"美的集团","position":"后端开发实习生","date":"2024.12 - 2025.03","details":"<p>…</p><ul class=\\"custom-list\\">…</ul>"}`
+`{"company":"XX科技公司","position":"后端开发实习生","date":"2024.06 - 2024.09","details":"<p>…</p><ul class=\\"custom-list\\">…</ul>"}`
 - 使用 `date`，不要用 `period`
 - `details` 必须是 HTML，不要用 `1. 2. 3.` 纯文本列表
 

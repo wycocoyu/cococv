@@ -66,7 +66,7 @@ action 语义:update=改现有值;add=向数组追加(value 必须是对象,禁�
 - 改写必须基于简历现有内容(在 system context 中),不得凭空编造经历或数据
 
 add 新实习示例 value:
-{"company":"美的集团","position":"后端开发实习生","date":"2024.12 - 2025.03","details":"<p>…</p><ul class=\\"custom-list\\">…</ul>"}
+{"company":"XX科技公司","position":"后端开发实习生","date":"2024.06 - 2024.09","details":"<p>…</p><ul class=\\"custom-list\\">…</ul>"}
 (用 date 字段,不要 period)
 
 add 教育经历示例 value(path=education):
