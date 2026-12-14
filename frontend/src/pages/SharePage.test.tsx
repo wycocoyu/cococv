@@ -69,6 +69,7 @@ vi.mock('../services/api', () => ({
   renderPDFStream: (...args: unknown[]) => mockRenderPDFStream(...args),
 }))
 
+import './Workspace/v2/utils/convertToBackend'
 import SharePage from './SharePage'
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true
@@ -424,20 +425,24 @@ describe('SharePage auth toggle & workspace continuation', () => {
 
     const pdfBlob = new Blob(['%PDF-1.4-cached'], { type: 'application/pdf' })
     await act(async () => {
-      pending.get(pdfUrl)!({
-        ok: true,
-        status: 200,
-        blob: async () => pdfBlob,
-      })
       pending.get(jsonUrl)!({
         ok: true,
         status: 200,
         json: async () => SHARED_PAYLOAD,
       })
+      await Promise.resolve()
+    })
+    await act(async () => {
+      pending.get(pdfUrl)!({
+        ok: true,
+        status: 200,
+        blob: async () => pdfBlob,
+      })
       await vi.advanceTimersByTimeAsync(0)
     })
 
-    // /pdf 命中缓存：不走 SSE 流式渲染
+    // /pdf 命中缓存：复用在途 prefetch，不重复发第二次 /pdf，也不走 SSE 流式渲染
+    expect(callOrder.filter((x) => x === 'pdf')).toHaveLength(1)
     expect(mockRenderPDFStream).not.toHaveBeenCalled()
     expect(container.querySelector('[data-testid="pdf-viewer"]')).not.toBeNull()
   })

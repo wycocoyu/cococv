@@ -4,7 +4,6 @@ import { Download, Copy, Check, ZoomIn, ZoomOut, Maximize2, FileText, Eye, Calen
 import { cn } from '../lib/utils'
 import { PDFViewerSelector } from '../components/PDFEditor/PDFViewerSelector'
 import { renderPDFStream } from '../services/api'
-import { convertToBackendFormat } from './Workspace/v2/utils/convertToBackend'
 import { saveAs } from 'file-saver'
 import type { ResumeData } from './Workspace/v2/types'
 import { getDirectApiBaseUrl, useRuntimeFeatures } from '@/lib/runtimeEnv'
@@ -48,6 +47,7 @@ export default function SharePage() {
   // 导致 useEffect 无限重入；手动点击按钮（handleRenderPDF）不走此闸，仍可重试。
   const autoRenderTriedRef = useRef<string | null>(null)
   const pdfPrefetchTriedRef = useRef<string | null>(null)
+  const pdfPrefetchPromiseRef = useRef<{ shareId: string; promise: Promise<Blob | null> } | null>(null)
 
   useEffect(() => {
     const fetchSharedResume = async () => {
@@ -99,6 +99,7 @@ export default function SharePage() {
 
   const renderPdfViaStream = useCallback(async () => {
     if (!resume?.data) return
+    const { convertToBackendFormat } = await import('./Workspace/v2/utils/convertToBackend')
     const backendData = convertToBackendFormat(resume.data)
     setPdfProgress(t('share.rendering'))
     const blob = await renderPDFStream(
@@ -113,9 +114,6 @@ export default function SharePage() {
     setPdfProgress('')
   }, [resume?.data, t])
 
-  // 并行直连预热：shareId 就绪且无需登录门控时，/pdf 与元数据 JSON 同时发起。
-  // 命中缓存则秒回二进制；未命中由后端同步编译（严格优于 SSE 流式，不重复编译）；
-  // 失败（404/编译失败/网络错误）返回 null，由下方自动加载 effect 回退流式渲染。
   useEffect(() => {
     if (!shareId) return
     if (authEnabled && authLoading) return
@@ -123,7 +121,9 @@ export default function SharePage() {
     if (pdfPrefetchTriedRef.current === shareId) return
     pdfPrefetchTriedRef.current = shareId
     let cancelled = false
-    void fetchCachedSharePdf().then((blob) => {
+    const promise = fetchCachedSharePdf()
+    pdfPrefetchPromiseRef.current = { shareId, promise }
+    void promise.then((blob) => {
       if (!cancelled && blob) {
         setPdfBlob(blob)
         setPdfProgress('')
@@ -134,8 +134,7 @@ export default function SharePage() {
     }
   }, [shareId, authEnabled, authLoading, isAuthenticated, fetchCachedSharePdf])
 
-  // 使用正确的 API 渲染 PDF
-  const handleRenderPDF = useCallback(async () => {
+  const resolveAndRenderPdf = useCallback(async (cachedPromise: Promise<Blob | null>) => {
     if (!resume?.data) return
     if (authEnabled && !isAuthenticated) {
       setPdfProgress(t('share.loginPrompt'))
@@ -147,7 +146,7 @@ export default function SharePage() {
     setPdfProgress(t('share.preparing'))
 
     try {
-      const cached = await fetchCachedSharePdf()
+      const cached = await cachedPromise
       if (cached) {
         setPdfBlob(cached)
         setPdfProgress('')
@@ -160,11 +159,13 @@ export default function SharePage() {
     } finally {
       setPdfLoading(false)
     }
-  }, [authEnabled, fetchCachedSharePdf, isAuthenticated, openModal, renderPdfViaStream, resume?.data, t])
+  }, [authEnabled, isAuthenticated, openModal, renderPdfViaStream, resume?.data, t])
 
-  // 页面加载时自动补一次流式渲染：/pdf 直连探测未命中（失败）时兜底。
-  // 关闭 auth 的运行环境不被 authLoading 阻塞；每个 shareId 只自动尝试一次，
-  // 失败后不再无限重入，用户可点 PDF 按钮手动重试。
+  const handleRenderPDF = useCallback(async () => {
+    pdfPrefetchPromiseRef.current = null
+    await resolveAndRenderPdf(fetchCachedSharePdf())
+  }, [fetchCachedSharePdf, resolveAndRenderPdf])
+
   useEffect(() => {
     if (!shareId) return
     if (authEnabled && authLoading) return
@@ -175,8 +176,12 @@ export default function SharePage() {
     if (!resume?.data || pdfBlob || pdfLoading) return
     if (autoRenderTriedRef.current === shareId) return
     autoRenderTriedRef.current = shareId
-    void handleRenderPDF()
-  }, [shareId, authEnabled, authLoading, handleRenderPDF, isAuthenticated, pdfBlob, pdfLoading, resume?.data, t])
+    const inFlight =
+      pdfPrefetchPromiseRef.current?.shareId === shareId
+        ? pdfPrefetchPromiseRef.current.promise
+        : fetchCachedSharePdf()
+    void resolveAndRenderPdf(inFlight)
+  }, [shareId, authEnabled, authLoading, fetchCachedSharePdf, isAuthenticated, pdfBlob, pdfLoading, resolveAndRenderPdf, resume?.data, t])
 
   // 清理文件名：去除首尾空格，将多个连续空格替换为单个空格
   const cleanFileName = (name: string | undefined): string => {
