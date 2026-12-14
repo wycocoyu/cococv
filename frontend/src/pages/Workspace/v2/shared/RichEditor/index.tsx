@@ -14,7 +14,6 @@ import Color from '@tiptap/extension-color'
 import Highlight from '@tiptap/extension-highlight'
 import BulletList from '@tiptap/extension-bullet-list'
 import OrderedList from '@tiptap/extension-ordered-list'
-import ListItem from '@tiptap/extension-list-item'
 import {
   Bold,
   Italic,
@@ -35,6 +34,11 @@ import {
 import { toast } from '@/lib/toast'
 import { cn } from '../../../../../lib/utils'
 import { BetterSpace } from './BetterSpace'
+import {
+  LimitedListItem,
+  indentListItem,
+  isListIndentDisabled,
+} from './listIndent'
 import PolishChatDialog from '../PolishChatDialog'
 import { ensureSkillBulletList } from '../../utils/ensureBulletList'
 import GrammarCheckDialog from '../GrammarCheckDialog'
@@ -71,30 +75,6 @@ const logBoldDebugSnapshot = (editor: Editor, phase: 'before' | 'after') => {
     console.error(`[BOLD DEBUG][${phase}] snapshot failed`, error)
   }
 }
-
-const getListItemNestingLevel = (editor: Editor): number => {
-  const { $from } = editor.state.selection
-  let level = 0
-  for (let depth = 0; depth <= $from.depth; depth++) {
-    if ($from.node(depth).type.name === 'listItem') level += 1
-  }
-  return level
-}
-
-const LimitedListItem = ListItem.extend({
-  addKeyboardShortcuts() {
-    const parentShortcuts = this.parent?.() ?? {}
-    return {
-      ...parentShortcuts,
-      Tab: () => {
-        if (!this.editor.isActive('listItem')) return false
-        if (getListItemNestingLevel(this.editor) >= 2) return true
-        return this.editor.commands.sinkListItem(this.name)
-      },
-      'Shift-Tab': () => this.editor.commands.liftListItem(this.name),
-    }
-  },
-})
 
 interface RichEditorProps {
   content?: string
@@ -273,6 +253,8 @@ const RichEditor = ({
       },
     },
     immediatelyRender: false,
+    // 让工具栏激活/禁用态随选区与文档变化实时刷新（issue #124 缩进禁用态依赖于此）
+    shouldRerenderOnTransaction: true,
   })
 
   // 内容变化时更新编辑器（false = 不触发 onUpdate，避免 programmatic 写回覆盖其他字段）
@@ -407,79 +389,16 @@ const RichEditor = ({
           </MenuButton>
           <MenuButton
             onClick={() => {
-              // 优先确保选区在列表中，不在则先切换为无序列表再缩进
-              const isBullet = editor.isActive('bulletList')
-              const isOrdered = editor.isActive('orderedList')
-              if (!isBullet && !isOrdered) {
+              // 不在列表中则先切换为无序列表；在列表中与 Tab 共用同一缩进逻辑（issue #124）
+              if (!editor.isActive('listItem')) {
                 const didToggle = editor.chain().focus().toggleBulletList().run()
                 logDebug('indent-toggle-bullet', { didToggle })
                 return
               }
-
-              const nestingLevel = getListItemNestingLevel(editor)
-              if (nestingLevel >= 2) {
-                logDebug('indent-max-depth-reached', { nestingLevel })
-                return
-              }
-
-              const canSink = editor.can().sinkListItem('listItem')
-              logDebug('indent-increase-click', {
-                canSink,
-                isBullet: editor.isActive('bulletList'),
-                isOrdered: editor.isActive('orderedList'),
-              })
-
-              if (canSink) {
-                // 正常情况：可以直接 sink
-                const didSink = editor.chain().focus().sinkListItem('listItem').run()
-                logDebug('indent-increase-result', { didSink })
-              } else {
-                // 首行情况：无法 sink，需要在前面插入一个空白父级列表项
-                logDebug('indent-first-item-detected', { canSink: false })
-                
-                editor.chain()
-                  .focus()
-                  .command(({ tr, state }) => {
-                    const { $from } = state.selection
-                    const listItemType = state.schema.nodes.listItem
-                    const paragraphType = state.schema.nodes.paragraph
-                    
-                    // 找到最近的 listItem
-                    let depth = $from.depth
-                    while (depth > 0) {
-                      const node = $from.node(depth)
-                      if (node.type === listItemType) {
-                        const pos = $from.before(depth)
-                        
-                        // 创建一个新的空白 listItem（包含一个空段落）
-                        const newListItem = listItemType.create(null, paragraphType.create())
-                        tr.insert(pos, newListItem)
-                        
-                        logDebug('indent-insert-parent', { pos, depth })
-                        return true
-                      }
-                      depth--
-                    }
-                    logDebug('indent-no-listitem-found', { depth: $from.depth })
-                    return false
-                  })
-                  .run()
-                
-                // 插入后，再次尝试 sink
-                setTimeout(() => {
-                  if (getListItemNestingLevel(editor) >= 2) {
-                    logDebug('indent-max-depth-reached-post-insert')
-                    return
-                  }
-                  const canSinkNow = editor.can().sinkListItem('listItem')
-                  logDebug('indent-after-insert', { canSinkNow })
-                  if (canSinkNow) {
-                    editor.chain().focus().sinkListItem('listItem').run()
-                    logDebug('indent-sink-after-insert', { success: true })
-                  }
-                }, 10)
-              }
+              const result = indentListItem(editor)
+              logDebug('indent-increase-result', { result })
             }}
+            disabled={isListIndentDisabled(editor)}
             tooltip="增加缩进 (Tab)"
           >
             <IndentIncrease className="h-5 w-5" />
