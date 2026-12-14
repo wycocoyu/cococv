@@ -1146,6 +1146,89 @@ def _normalize_share_url(api_url: str | None) -> str:
     return f"{raw}/api/resume/share"
 
 
+def _handoff_state_path(file_path: Path) -> Path:
+    """Local sidecar next to the resume JSON remembering the reusable share link."""
+    return file_path.parent / f"{file_path.stem}.handoff.json"
+
+
+def _read_handoff_state(path: Path) -> dict[str, Any] | None:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _write_handoff_state(path: Path, state: dict[str, Any]) -> None:
+    payload = (json.dumps(state, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
+    try:
+        _atomic_write_bytes(path, payload)
+        os.chmod(path, 0o600)
+    except OSError:
+        # The share itself already succeeded; losing the sidecar only means the
+        # next run creates a fresh link instead of updating in place.
+        pass
+
+
+def _resolve_handoff_reuse(
+    args: argparse.Namespace, endpoint: str, state: dict[str, Any] | None, file_path: Path
+) -> tuple[str | None, str | None]:
+    """Resolve (share_id, write_token) for an in-place update, or (None, None) to create."""
+    if getattr(args, "force_new", False):
+        return None, None
+    share_id = (getattr(args, "share_id", None) or "").strip()
+    write_token = (getattr(args, "write_token", None) or "").strip()
+    if share_id:
+        if not write_token and isinstance(state, dict) and state.get("share_id") == share_id:
+            cached = state.get("write_token")
+            if isinstance(cached, str) and cached:
+                write_token = cached
+        if not write_token:
+            raise LocalToolError(
+                "In-place update requires --write-token (or matching sidecar state beside the resume file).",
+                code="missing_write_token",
+                extra={"command": "handoff", "file": str(file_path), "share_id": share_id},
+            )
+        return share_id, write_token
+    if write_token:
+        raise LocalToolError(
+            "--write-token requires --share-id.",
+            code="missing_share_id",
+            extra={"command": "handoff", "file": str(file_path)},
+        )
+    if isinstance(state, dict) and state.get("api_endpoint") == endpoint:
+        cached_id = state.get("share_id")
+        cached_token = state.get("write_token")
+        if isinstance(cached_id, str) and cached_id and isinstance(cached_token, str) and cached_token:
+            return cached_id, cached_token
+    return None, None
+
+
+def _handoff_http(endpoint: str, payload: dict[str, Any], method: str) -> tuple[dict[str, Any], int]:
+    req_payload = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+    req = urllib.request.Request(
+        endpoint,
+        data=req_payload,
+        headers={"Content-Type": "application/json"},
+        method=method,
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20.0) as resp:
+            raw = resp.read()
+        try:
+            body = json.loads(raw.decode("utf-8"))
+        except ValueError as exc:
+            raise LocalToolError("Remote endpoint returned invalid JSON.", code="invalid_remote_payload") from exc
+        if not isinstance(body, dict):
+            raise LocalToolError("Remote endpoint returned non-object JSON.", code="invalid_remote_payload")
+        return body, 200
+    except urllib.error.HTTPError as exc:
+        detail = exc.read().decode("utf-8", errors="replace").strip()
+        return {"detail": detail or f"HTTP {exc.code}"}, exc.code
+    except urllib.error.URLError as exc:
+        raise LocalToolError(f"Network error contacting {endpoint}: {exc.reason}", code="network_error") from exc
+
+
 def cmd_handoff(args: argparse.Namespace) -> int:
     file_path = Path(args.file)
     raw_data, issues, err = load_and_validate_file(file_path)
@@ -1164,51 +1247,89 @@ def cmd_handoff(args: argparse.Namespace) -> int:
     title_name = str(raw_data.get("title") or "").strip()
     resolved_name = (args.name or "").strip() or basic_name or title_name or "未命名简历"
 
-    req_payload = json.dumps(
-        {
-            "resume_data": raw_data,
-            "resume_name": resolved_name,
-            "expire_minutes": args.ttl_minutes,
-        },
-        ensure_ascii=False,
-    ).encode("utf-8")
+    state_path = _handoff_state_path(file_path)
+    state = _read_handoff_state(state_path)
+    share_id, write_token = _resolve_handoff_reuse(args, endpoint, state, file_path)
 
-    req = urllib.request.Request(
-        endpoint,
-        data=req_payload,
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=20.0) as resp:
-            body_bytes = resp.read()
-    except urllib.error.HTTPError as exc:
-        detail = exc.read().decode("utf-8", errors="replace").strip() or f"HTTP {exc.code}"
-        raise LocalToolError(f"HTTP {exc.code}: {detail}", code=f"http_{exc.code}") from exc
-    except urllib.error.URLError as exc:
-        raise LocalToolError(f"Network error contacting {endpoint}: {exc.reason}", code="network_error") from exc
+    req_body: dict[str, Any] = {
+        "resume_data": raw_data,
+        "resume_name": resolved_name,
+        "expire_minutes": args.ttl_minutes,
+    }
 
-    try:
-        body = json.loads(body_bytes.decode("utf-8"))
-    except ValueError as exc:
-        raise LocalToolError("Remote endpoint returned invalid JSON.", code="invalid_remote_payload") from exc
+    action = "create"
+    recovered = False
+    body: dict[str, Any]
+    if share_id and write_token:
+        body, status = _handoff_http(f"{endpoint}/{share_id}", {**req_body, "write_token": write_token}, "PUT")
+        if status == 404:
+            # Share already pruned server-side: transparently fall back to a fresh link.
+            recovered = True
+        elif status == 403:
+            detail = str(body.get("detail") or "forbidden")
+            raise LocalToolError(
+                f"HTTP 403: {detail} (pass --new to force creating a separate link)",
+                code="http_403",
+                extra={"command": "handoff", "file": str(file_path), "share_id": share_id},
+            )
+        elif status >= 400:
+            detail = str(body.get("detail") or f"HTTP {status}")
+            raise LocalToolError(f"HTTP {status}: {detail}", code=f"http_{status}") from None
+        else:
+            action = "update"
+    if action == "create":
+        body, status = _handoff_http(endpoint, req_body, "POST")
+        if status >= 400:
+            detail = str(body.get("detail") or f"HTTP {status}")
+            raise LocalToolError(f"HTTP {status}: {detail}", code=f"http_{status}") from None
 
-    if not isinstance(body, dict) or not body.get("share_url"):
+    if not body.get("share_url"):
         raise LocalToolError("Remote endpoint response missing 'share_url'.", code="invalid_remote_payload")
 
-    if args.json:
-        _emit_json(
-            {
-                "ok": True,
-                "command": "handoff",
-                "share_id": body.get("share_id"),
-                "share_url": body.get("share_url"),
-                "expires_at": body.get("expires_at"),
-                "ttl_minutes": args.ttl_minutes,
-            }
-        )
+    final_share_id = str(body.get("share_id") or share_id or "")
+    if action == "create":
+        new_token = body.get("write_token")
+        final_write_token = new_token if isinstance(new_token, str) and new_token else None
     else:
-        print(f"Web handoff URL (expires in {args.ttl_minutes} min): {body['share_url']}")
+        final_write_token = write_token
+
+    state_file: str | None = None
+    if final_write_token:
+        _write_handoff_state(
+            state_path,
+            {
+                "version": 1,
+                "api_endpoint": endpoint,
+                "share_id": final_share_id,
+                "share_url": body.get("share_url"),
+                "write_token": final_write_token,
+                "updated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            },
+        )
+        state_file = str(state_path)
+
+    if args.json:
+        payload: dict[str, Any] = {
+            "ok": True,
+            "command": "handoff",
+            "action": action,
+            "share_id": body.get("share_id"),
+            "share_url": body.get("share_url"),
+            "expires_at": body.get("expires_at"),
+            "ttl_minutes": args.ttl_minutes,
+        }
+        if final_write_token:
+            payload["write_token"] = final_write_token
+        if state_file is not None:
+            payload["state_file"] = state_file
+        if recovered:
+            payload["recovered"] = True
+        _emit_json(payload)
+    else:
+        verb = "updated in place" if action == "update" else "created"
+        if recovered:
+            verb = "recreated (previous link expired server-side)"
+        print(f"Web handoff URL ({verb}, expires in {args.ttl_minutes} min): {body['share_url']}")
     return 0
 
 
@@ -2297,11 +2418,14 @@ def build_parser() -> argparse.ArgumentParser:
     p_ren.add_argument("--force", action="store_true")
     p_ren.set_defaults(func=cmd_render)
 
-    p_hand = sub.add_parser("handoff", parents=[common], help="Create an opt-in temporary Web continuation link.")
+    p_hand = sub.add_parser("handoff", parents=[common], help="Create or in-place update an opt-in temporary Web continuation link.")
     p_hand.add_argument("file")
     p_hand.add_argument("--api-url", default=None)
     p_hand.add_argument("--name", default=None)
     p_hand.add_argument("--ttl-minutes", type=int, default=60)
+    p_hand.add_argument("--share-id", default=None, help="Update this existing share in place (requires --write-token or matching sidecar state).")
+    p_hand.add_argument("--write-token", default=None, help="Creator-only token authorizing the in-place update of --share-id.")
+    p_hand.add_argument("--new", dest="force_new", action="store_true", help="Force creating a brand-new link even when a reusable one is recorded.")
     p_hand.set_defaults(func=cmd_handoff)
 
     p_assets = sub.add_parser("assets", help="Discover built-in logos and optimize local images.")

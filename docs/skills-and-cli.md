@@ -166,7 +166,7 @@ python3 skills/resume-agent/scripts/cococv_local.py templates \
 | `validate` | ✅ | ✅ | 只读严格校验 `resume.json`（含 HTML/纯文本字段边界检查） |
 | `diagnose` | ✅ | ✅ | 离线运行结构完整度、成果证据、面试风险与岗位匹配诊断 |
 | `render` | ✅ | ✅ | 渲染 `.html` / `.png` / `.pdf`（支持 Headless Chrome CDP 与本地 XeLaTeX） |
-| `handoff` | ✅ | ✅ | 显式确认后上传临时草稿，返回 `cococv.cn` 60 分钟链接 |
+| `handoff` | ✅ | ✅ | 显式确认后上传临时草稿，返回 `cococv.cn` 60 分钟链接；重复执行自动原位更新同一链接并续期 |
 | `assets list / optimize` | ✅ | ✅ | 检索内置 30 公司 Logo + 33 高校校徽，裁剪压缩证件照与自定义 Logo |
 | `sync list / pull / push` | ✅ | — | 与网页工作台进行显式单向同步 |
 | `skill list / build / path / install / status / uninstall` | ✅ | — | 构建、校验并跨宿主安装/卸载 Agent Skill |
@@ -237,6 +237,19 @@ cococv assets optimize ~/Desktop/logo.png -o custom-logo.png --kind logo --json
 # 生成 60 分钟临时网页链接，用于浏览器精修或云端 XeLaTeX 编译
 cococv handoff resume.json --ttl-minutes 60 --json
 
+# 迭代修改后再次执行：自动原位刷新同一条链接并续期，浏览器只需刷新原标签页
+cococv handoff resume.json --json
+
+# 需要另开一条全新链接时强制新建（例如分享给不同人）
+cococv handoff resume.json --new --json
+
+# 也可显式指定要原位更新的链接与创建方持有的写凭证
+cococv handoff resume.json --share-id <share_id> --write-token <write_token> --json
+```
+
+`handoff` 首次创建后会把 `share_id` / `write_token` 记录在简历 JSON 旁边的 `<文件名>.handoff.json` 本地状态文件（权限 `0600`）中：再次执行时默认原位更新同一链接并续期；链接在服务端过期被清理后，下一次执行会自动重建新链接并更新状态文件。完整 CLI 与零依赖脚本 `cococv_local.py` 行为一致。
+
+```bash
 # 单向同步已登录工作台（需指定服务地址与会话 Token）
 export RESUME_AGENT_API_URL="https://cococv.cn"
 export RESUME_AGENT_TOKEN="<your-session-token>"

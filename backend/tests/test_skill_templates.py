@@ -923,6 +923,190 @@ def test_stdlib_validate_rejects_extra_fields_like_pydantic(
     assert json.loads(result.stdout)["valid"] is True
 
 
+def test_cococv_local_handoff_reuses_same_link_across_iterations(tmp_path: Path) -> None:
+    """End-to-end stdlib handoff: create -> in-place PUT reuse -> --new -> 404 recovery -> 403 hard error."""
+    import http.server
+    import shutil
+    import threading
+
+    scripts_dst = tmp_path / "standalone_skill" / "scripts"
+    shutil.copytree(COMMITTED_SKILL / "scripts", scripts_dst)
+    local_script = scripts_dst / "cococv_local.py"
+
+    shares: dict[str, dict] = {}
+    counters = {"create": 0}
+    hits: list[tuple[str, str]] = []
+
+    class _ShareHandler(http.server.BaseHTTPRequestHandler):
+        def _read_json(self) -> dict:
+            length = int(self.headers.get("Content-Length") or 0)
+            return json.loads(self.rfile.read(length).decode("utf-8"))
+
+        def _send(self, status: int, payload: dict) -> None:
+            body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_POST(self) -> None:  # noqa: N802 (stdlib handler API)
+            payload = self._read_json()
+            hits.append(("POST", self.path))
+            if self.path != "/api/resume/share":
+                self._send(404, {"detail": "not found"})
+                return
+            counters["create"] += 1
+            sid = f"share-{counters['create']}"
+            token = f"token-{sid}"
+            shares[sid] = {"token": token, "name": payload.get("resume_name"), "data": payload.get("resume_data")}
+            self._send(
+                200,
+                {
+                    "share_id": sid,
+                    "share_url": f"http://testserver/share/{sid}",
+                    "expires_at": "2026-12-14T01:00:00",
+                    "write_token": token,
+                },
+            )
+
+        def do_PUT(self) -> None:  # noqa: N802 (stdlib handler API)
+            payload = self._read_json()
+            hits.append(("PUT", self.path))
+            prefix = "/api/resume/share/"
+            sid = self.path[len(prefix):] if self.path.startswith(prefix) else ""
+            record = shares.get(sid)
+            if record is None:
+                self._send(404, {"detail": "分享链接不存在"})
+                return
+            if payload.get("write_token") != record["token"]:
+                self._send(403, {"detail": "write_token 无效，无法原位更新该分享链接"})
+                return
+            record["name"] = payload.get("resume_name")
+            record["data"] = payload.get("resume_data")
+            self._send(
+                200,
+                {
+                    "share_id": sid,
+                    "share_url": f"http://testserver/share/{sid}",
+                    "expires_at": "2026-12-14T02:00:00",
+                },
+            )
+
+        def log_message(self, *args) -> None:
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), _ShareHandler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
+    work_dir = tmp_path / "user_work"
+    work_dir.mkdir()
+    api_url = f"http://127.0.0.1:{port}"
+    clean_env = {"PATH": "", "HOME": str(tmp_path)}
+
+    def _run_isolated(*cli_args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, "-S", str(local_script), *cli_args],
+            cwd=str(work_dir),
+            env=clean_env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    try:
+        # 1. init + edit cycle: first handoff creates a link and a sidecar state file
+        resume_path = work_dir / "resume.json"
+        res_init = _run_isolated("init", "-o", str(resume_path), "--title", "迭代测试", "--json")
+        assert res_init.returncode == 0, res_init.stderr
+        data = json.loads(resume_path.read_text(encoding="utf-8"))
+        data["basic"]["name"] = "迭代用户"
+        resume_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+        res_first = _run_isolated("handoff", str(resume_path), "--api-url", api_url, "--ttl-minutes", "45", "--json")
+        assert res_first.returncode == 0, res_first.stderr
+        first = json.loads(res_first.stdout)
+        assert first["action"] == "create"
+        assert first["share_id"] == "share-1"
+        assert first["write_token"] == "token-share-1"
+        state_path = work_dir / "resume.handoff.json"
+        assert first["state_file"] == str(state_path)
+        assert state_path.is_file()
+        if os.name != "nt":
+            assert oct(state_path.stat().st_mode & 0o777) == "0o600"
+
+        # 2. iterative edit -> second handoff PUTs in place, share URL unchanged
+        data["basic"]["title"] = "后端工程师"
+        resume_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        res_second = _run_isolated("handoff", str(resume_path), "--api-url", api_url, "--json")
+        assert res_second.returncode == 0, res_second.stderr
+        second = json.loads(res_second.stdout)
+        assert second["action"] == "update"
+        assert second["share_id"] == "share-1"
+        assert second["share_url"] == first["share_url"]
+        assert shares["share-1"]["data"]["basic"]["title"] == "后端工程师"
+        assert ("PUT", "/api/resume/share/share-1") in hits
+
+        # 3. --new forces a fresh link
+        res_new = _run_isolated("handoff", str(resume_path), "--api-url", api_url, "--new", "--json")
+        assert res_new.returncode == 0, res_new.stderr
+        third = json.loads(res_new.stdout)
+        assert third["action"] == "create"
+        assert third["share_id"] == "share-2"
+
+        # 4. server pruned the share -> PUT 404 transparently recreates and reports recovered
+        del shares["share-2"]
+        res_recover = _run_isolated("handoff", str(resume_path), "--api-url", api_url, "--json")
+        assert res_recover.returncode == 0, res_recover.stderr
+        recovered = json.loads(res_recover.stdout)
+        assert recovered["action"] == "create"
+        assert recovered["recovered"] is True
+        assert recovered["share_id"] == "share-3"
+
+        # 5. tampered sidecar token -> hard 403 error mentioning --new
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+        state["write_token"] = "tampered-token"
+        state_path.write_text(json.dumps(state), encoding="utf-8")
+        res_403 = _run_isolated("handoff", str(resume_path), "--api-url", api_url, "--json")
+        assert res_403.returncode != 0
+        err_payload = json.loads(res_403.stdout)
+        assert err_payload["error"]["code"] == "http_403"
+        assert "--new" in err_payload["error"]["message"]
+
+        # 6. --share-id without any token errors before hitting the network
+        before = len(hits)
+        res_missing = _run_isolated(
+            "handoff", str(resume_path), "--api-url", api_url, "--share-id", "share-1", "--json"
+        )
+        assert res_missing.returncode != 0
+        missing_payload = json.loads(res_missing.stdout)
+        assert missing_payload["error"]["code"] == "missing_write_token"
+        assert len(hits) == before
+
+        # 7. explicit --share-id + --write-token updates in place without sidecar
+        res_explicit = _run_isolated(
+            "handoff",
+            str(resume_path),
+            "--api-url",
+            api_url,
+            "--share-id",
+            "share-1",
+            "--write-token",
+            "token-share-1",
+            "--json",
+        )
+        assert res_explicit.returncode == 0, res_explicit.stderr
+        explicit = json.loads(res_explicit.stdout)
+        assert explicit["action"] == "update"
+        assert explicit["share_id"] == "share-1"
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
 def test_schema_documents_html_typography_contract() -> None:
     schema = render_schema_markdown(templates_root())
     for key in ("baseFontSize", "headerSize", "subheaderSize", "lineHeight", "fontFamily", "sectionSpacing", "sectionStyles",
