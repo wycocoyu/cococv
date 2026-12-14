@@ -8,7 +8,7 @@ from typing import Any, Iterable
 
 import backend
 from backend.skillkit import _toml
-from backend.skillkit.adapters import HarnessAdapter
+from backend.skillkit.adapters import HarnessAdapter, load_adapter
 from backend.skillkit.docs import SkillRenderError, render_schema_markdown
 
 _PLACEHOLDER_RE = re.compile(r"\{\{([a-z_]+)\}\}")
@@ -205,6 +205,18 @@ def compare_tree(files: dict[str, str], target: Path) -> dict[str, list[str]]:
     return {"missing": sorted(missing), "stale": sorted(stale), "extra": sorted(extra)}
 
 
+def load_universal_adapter(root: Path | None = None) -> HarnessAdapter:
+    """Load the harness-neutral portable adapter used for committed ``skills/resume-agent/``."""
+    base = root or templates_root()
+    return load_adapter(base / "core" / "universal.toml")
+
+
+def render_universal_skill(root: Path | None = None) -> dict[str, str]:
+    """Render the harness-neutral portable skill tree committed under ``skills/``."""
+    base = root or templates_root()
+    return render_harness(load_universal_adapter(base), base)
+
+
 def select_adapters(
     adapters: dict[str, HarnessAdapter], harness: str
 ) -> list[HarnessAdapter]:
@@ -216,6 +228,15 @@ def select_adapters(
             f"Unknown harness '{harness}'. Known harnesses: {', '.join(sorted(adapters))}, all"
         )
     return [adapters[harness]]
+
+
+def select_build_adapters(
+    adapters: dict[str, HarnessAdapter], harness: str, root: Path | None = None
+) -> list[HarnessAdapter]:
+    """Resolve a ``skill build --harness`` value (``all``, ``universal``, or a harness id)."""
+    if harness == "universal":
+        return [load_universal_adapter(root)]
+    return select_adapters(adapters, harness)
 
 
 def iter_targets(

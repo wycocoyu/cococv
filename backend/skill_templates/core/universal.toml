@@ -1,0 +1,61 @@
+schema_version = 1
+id = "universal"
+display_name = "AI 助手"
+status = "verified"
+invoke_syntax = "resume-agent"
+cli_min_version = "0.1.0"
+notes = "Harness-neutral portable skill bundle committed under skills/resume-agent/ (compatible with Codex, Claude Code, Cursor, OpenCode, Antigravity, Pi, and WorkBuddy)."
+
+[frontmatter]
+name = "resume-agent"
+description = "long"
+short_description = "short"
+include_metadata = true
+
+[constraints]
+description_min = 20
+description_max = 1024
+short_description_min = 25
+short_description_max = 64
+forbid_chars = ["<", ">"]
+
+[[assets]]
+from = "core/body.md"
+to = "SKILL.md"
+mode = "skill"
+
+[[assets]]
+from = "core/references/schema.md"
+to = "references/schema.md"
+mode = "schema"
+
+[[assets]]
+from = "core/references/diagnosis-and-rewrite.md"
+to = "references/diagnosis-and-rewrite.md"
+mode = "copy"
+
+[[assets]]
+from = "harnesses/codex/agents/openai.yaml"
+to = "agents/openai.yaml"
+mode = "copy"
+
+[[assets]]
+from = "html_generator.py"
+to = "scripts/html_generator.py"
+mode = "backend_copy"
+
+[[assets]]
+from = "agent/application/resume_diagnosis.py"
+to = "scripts/resume_diagnosis.py"
+mode = "backend_copy"
+
+[[assets]]
+from = "core/scripts/cococv_local.py"
+to = "scripts/cococv_local.py"
+mode = "copy"
+
+[install]
+scope_default = "user"
+strategy = "copy"
+user_paths = ["~/.agents/skills"]
+project_paths = [".agents/skills"]

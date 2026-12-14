@@ -15,7 +15,7 @@ import typer
 from backend.chrome_export import export_html_to_pdf
 from backend.cli.errors import CLIError, emit_json
 from backend.cli.schema import load_and_validate_resume_file
-from backend.html_generator import generate_html_resume
+from backend.html_generator import apply_typography_overrides, generate_html_resume
 from backend.latex_generator import (
     _convert_webp_to_xelatex_bytes,
     _detect_xelatex_image_ext,
@@ -301,6 +301,16 @@ def register_render_command(app: typer.Typer, get_output_context: Any) -> None:
             "--engine",
             help="Rendering engine ('latex' or 'html').",
         ),
+        font_size: str | None = typer.Option(
+            None,
+            "--font-size",
+            help="HTML/ASu body font size: positive number, px, or pt (bare number = px).",
+        ),
+        section_title_size: str | None = typer.Option(
+            None,
+            "--section-title-size",
+            help="HTML/ASu section-title size in px or pt. Per-section overrides still win.",
+        ),
         png: bool = typer.Option(
             False,
             "--png",
@@ -416,6 +426,20 @@ def register_render_command(app: typer.Typer, get_output_context: Any) -> None:
                     resolved_engine = "html"
                 else:
                     resolved_engine = "latex"
+
+        if font_size is not None or section_title_size is not None:
+            if resolved_engine != "html":
+                raise CLIError(
+                    "--font-size and --section-title-size require the HTML/ASu engine. Use --engine html or an ASu template.",
+                    code="engine_mismatch",
+                    extra={"command": "render", "input": str(file), "output": str(output)},
+                )
+            try:
+                raw_data = apply_typography_overrides(
+                    raw_data, font_size=font_size, section_title_size=section_title_size,
+                )
+            except ValueError as exc:
+                raise CLIError(str(exc), code="invalid_argument", extra={"command": "render"}) from exc
 
         if resolved_engine == "html":
             try:

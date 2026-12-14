@@ -1,9 +1,32 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { parseAgentStreamBlock, streamAgent } from "./agentStream";
+import { parseAgentStreamBlock, streamAgent, type AgentCardAction } from "./agentStream";
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe("streamAgent card actions", () => {
+  it.each([
+    { type: "view_suggestions" },
+    { type: "apply_all" },
+    { type: "apply_suggestion", index: 2 },
+    { type: "collect_facts", index: 3 },
+    { type: "submit_facts" },
+    undefined,
+  ] satisfies Array<AgentCardAction | undefined>)("serializes the optional action %j", async (action) => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(
+      'data: {"data":{"id":"done","type":"done","run_id":"run-1","seq":1,"data":{}}}\n\n',
+      { status: 200, headers: { "Content-Type": "text/event-stream" } },
+    ));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await streamAgent({ message: "测试", action });
+
+    const body = JSON.parse(fetchMock.mock.calls[0][1].body);
+    expect(body).toEqual(action ? { message: "测试", action } : { message: "测试" });
+    expect(Object.hasOwn(body, "action")).toBe(action !== undefined);
+  });
 });
 
 describe("parseAgentStreamBlock", () => {

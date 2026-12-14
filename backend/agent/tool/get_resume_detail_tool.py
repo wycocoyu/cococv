@@ -20,8 +20,7 @@ class GetResumeDetailTool(BaseTool):
     description: str = (
         "获取某一份简历的完整内容,加载到当前会话(右侧会展开预览)。"
         "先用 list_resumes 拿到简历 ID,再用它加载。加载后简历内容进入上下文,"
-        "可以基于它做后续优化。调用前先用一句话告诉用户你在做什么"
-        "(例:『有一份「张三_后端_应届」,我获取完整内容看看』)。"
+        "可以基于它做后续优化。"
     )
     parameters: dict = {
         "type": "object",
@@ -40,7 +39,11 @@ class GetResumeDetailTool(BaseTool):
 
     async def execute(self, resume_id: str) -> ToolResult:
         if not self.user_id:
-            return ToolResult(error="无法确定当前用户身份。")
+            return ToolResult(
+                output="当前是本地免登录会话，无法从云端加载简历详情（用户的已有简历保存在浏览器本地）。"
+                "请调用 show_resume 打开本地简历选择器，或引导用户粘贴简历内容、上传文件，"
+                "或聊聊经历从零创建。严禁向用户索要本地文件路径。",
+            )
         if not resume_id or not str(resume_id).strip():
             return ToolResult(error="缺少 resume_id,请先用 list_resumes 拿到简历 ID。")
 

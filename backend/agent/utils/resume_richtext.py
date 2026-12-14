@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from typing import List, Optional
+from typing import Any, List, Optional
 
 # cv_editor 写回的叶子字段
 RICH_TEXT_FIELD_SUFFIXES = (
@@ -25,10 +25,17 @@ BULLET_REQUIRED_FIELD_SUFFIXES = (
     "skillContent",
 )
 
-_ORDERED_LINE_RE = re.compile(r"^\d+\.\s+")
-_BULLET_LINE_RE = re.compile(r"^[-•*]\s+")
+_ORDERED_LINE_RE = re.compile(r"^\d+[.、)）]\s*")
+_BULLET_LINE_RE = re.compile(r"^(?:[-*]\s+|[•·]\s*)")
 _BOLD_TITLE_RE = re.compile(r"^\*\*(.+?)\*\*$")
 _MAX_TITLE_LEN = 48
+
+_SECTION_RICHTEXT_FIELD = {
+    "experience": "details",
+    "workExperience": "details",
+    "projects": "description",
+    "openSource": "description",
+}
 
 
 def is_richtext_path(path: str) -> bool:
@@ -164,20 +171,24 @@ def plain_text_to_resume_html(text: str) -> str:
     if not text or not isinstance(text, str):
         return text
 
-    raw = _expand_inline_numbered_items(text.strip())
-    if not raw:
-        return raw
+    stripped_text = text.strip()
+    if not stripped_text:
+        return stripped_text
 
-    # 已是带 custom-list 的 HTML，仅做 ** → strong 兜底
-    if re.search(r"<ul[^>]*class=[\"'][^\"']*custom-list", raw, re.I):
-        return re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", raw)
+    # 已是带 custom-list 的 HTML，仅做 ** → strong 兜底，避免内联切分破坏合法标签
+    if re.search(r"<ul[^>]*class=[\"'][^\"']*custom-list", stripped_text, re.I):
+        return re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", stripped_text)
 
-    # 已有 HTML 结构：保留标签，转换残留 Markdown
-    if re.search(r"</?(?:p|ul|ol|li|strong|em)\b", raw, re.I):
-        converted = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", raw)
+    # 已有 HTML 结构：保留标签，转换残留 Markdown 与 <ol>
+    if re.search(r"</?(?:p|ul|ol|li|strong|em)\b", stripped_text, re.I):
+        converted = re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", stripped_text)
         converted = re.sub(r"<ol\b", "<ul class=\"custom-list\"", converted, flags=re.I)
         converted = re.sub(r"</ol>", "</ul>", converted, flags=re.I)
         return converted
+
+    raw = _expand_inline_numbered_items(stripped_text)
+    if not raw:
+        return raw
 
     lines = raw.split("\n")
     html_parts: List[str] = []
@@ -196,8 +207,8 @@ def plain_text_to_resume_html(text: str) -> str:
     def flush_intro() -> None:
         nonlocal intro_lines
         if intro_lines:
-            para = _inline_markup(" ".join(intro_lines))
-            html_parts.append(f"<p>{para}</p>")
+            for ln in intro_lines:
+                html_parts.append(f"<p>{_inline_markup(ln)}</p>")
             intro_lines = []
 
     while i < len(lines):
@@ -293,8 +304,8 @@ def _wrap_paragraphs_as_list(html: str) -> str:
 
 
 def normalize_editor_value(value: object, path: str = "") -> object:
-    """写回前规范化富文本；非字符串或非富文本路径则原样返回。"""
-    if not isinstance(value, str):
+    """写回前规范化富文本；非字符串、空白串或非富文本路径则原样返回。"""
+    if not isinstance(value, str) or not value.strip():
         return value
     if path and not is_richtext_path(path):
         return value
@@ -305,3 +316,25 @@ def normalize_editor_value(value: object, path: str = "") -> object:
     if isinstance(html, str) and is_bullet_required_path(path):
         html = _wrap_paragraphs_as_list(html)
     return html
+
+
+def normalize_section_richtext(path: str, action: str, value: Any) -> Any:
+    """在确定性编辑层统一将经历/项目/开源的纯文本要点转为 <ul class="custom-list">。"""
+    if action not in {"update", "add"} or value is None:
+        return value
+    if isinstance(value, str):
+        if is_richtext_path(path) or (
+            "**" in value
+            or bool(re.search(r"^(?:[-*]\s+|[•·]\s*|\d+[.、)）]\s*)", value, re.M))
+        ):
+            return normalize_editor_value(value, path)
+        return value
+    if isinstance(value, dict):
+        top = (path or "").split(".")[0].split("[")[0]
+        field = _SECTION_RICHTEXT_FIELD.get(top)
+        if field and isinstance(value.get(field), str) and value[field].strip():
+            return {
+                **value,
+                field: normalize_editor_value(value[field], f"{top}[0].{field}"),
+            }
+    return value

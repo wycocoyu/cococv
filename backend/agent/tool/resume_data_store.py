@@ -19,6 +19,14 @@ from backend.core.logger import get_logger
 
 logger = get_logger(__name__)
 
+_SHARED_STATE_SNAPSHOT_KEYS = (
+    "resume_diagnosis_completed_for",
+    "resume_guidance_assessment",
+    "diagnosis_apply_pending",
+    "recent_user_context",
+    "creation_progress",
+)
+
 
 class ResumeDataStore:
     """共享的简历数据存储"""
@@ -140,13 +148,25 @@ class ResumeDataStore:
             return None
         resume_data = cls.get_data(session_id)
         progress = cls.get_progress(session_id)
-        if resume_data is None and not cls.get_session_jd(session_id) and progress is None:
+        state = cls._shared_state_by_session.get(session_id)
+        shared_state = {
+            key: deepcopy(state.get(key))
+            for key in _SHARED_STATE_SNAPSHOT_KEYS
+            if state is not None and state.has(key)
+        }
+        if (
+            resume_data is None
+            and not cls.get_session_jd(session_id)
+            and progress is None
+            and not shared_state
+        ):
             return None
         return {
             "resume_data": deepcopy(resume_data),
             "meta": deepcopy(cls._meta_by_session.get(session_id, {})),
             "jd": cls.get_session_jd(session_id),
             "progress": deepcopy(progress),
+            "shared_state": shared_state,
         }
 
     @classmethod
@@ -168,6 +188,15 @@ class ResumeDataStore:
         progress = snapshot.get("progress")
         if isinstance(progress, dict):
             cls._progress_by_session[session_id] = deepcopy(progress)
+        shared_state = snapshot.get("shared_state")
+        if isinstance(shared_state, dict) and shared_state:
+            state = cls._shared_state_by_session.get(session_id)
+            if state is None:
+                state = AgentSharedState(session_id=session_id)
+                cls.set_shared_state(session_id, state)
+            for key in _SHARED_STATE_SNAPSHOT_KEYS:
+                if key in shared_state:
+                    state.set(key, deepcopy(shared_state[key]))
 
     @classmethod
     def persist_data(cls, session_id: str) -> bool:

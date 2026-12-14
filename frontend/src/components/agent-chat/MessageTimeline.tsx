@@ -20,10 +20,12 @@ import { ParseImportTimerBadge } from "@/components/agent-chat/ParseImportTimerB
 import { ThinkingIndicator } from "@/components/agent-chat/ThinkingIndicator";
 import { ImportSuccessCard, ApplyDoneCard } from "@/components/agent-chat/ImportSuccessCard";
 import AgentProcessTimeline from "@/components/agent-chat/AgentProcessTimeline";
-import ConversationTurnView from "@/components/agent-chat/ConversationTurnView";
+import ConversationTurnView, { type ConversationAction } from "@/components/agent-chat/ConversationTurnView";
+import ConversationArtifactStack from "./ConversationArtifactStack";
 import { createHistoryConversationPresentation } from "@/agent-presentation/ConversationSnapshotAdapter";
 import type { PendingPatch } from "@/contexts/ResumeContext";
 import type { Message } from "@/types/chat";
+import type { AgentCardAction } from "@/services/agentStream";
 import type { ResumeData } from "@/pages/Workspace/v2/types";
 import {
   formatResumeDiffPreview,
@@ -71,13 +73,15 @@ interface StructuredEventEntry {
 }
 
 interface MessageTimelineProps {
+  preferWorkspaceArtifacts?: boolean;
+  onOpenArtifact?: (tab: Extract<ConversationAction, { type: "artifact.open" }>["tab"], artifactId?: string) => void;
   messages: Message[];
   loadedResumes: LoadedResumeItem[];
   searchResults: SearchResultEntry[];
   resumeEditDiffs: ResumeEditDiffEntry[];
   diagnosisToolEvents: DiagnosisToolEntry[];
   structuredEvents: StructuredEventEntry[];
-  /** 所有 patch（pending / applied / rejected / superseded）按 message_id 渲染到对应历史消息下方。 */
+  /** 所有 patch（含已撤销）按 message_id 渲染到对应历史消息下方。 */
   pendingPatches?: PendingPatch[];
   copiedId: string | null;
   stripResumeEditMarkdown: (content: string) => string;
@@ -88,7 +92,7 @@ interface MessageTimelineProps {
   /** 导入解析失败消息的「重试」（重发同一份文件） */
   onImportRetry?: (msgId: string) => void;
   /** 成功卡片等的下一步建议 chip 点击（填入输入框） */
-  onSuggestionClick?: (msg: string) => void;
+  onSuggestionClick?: (msg: string, action?: AgentCardAction) => void;
   /** 收尾卡片：下载 PDF */
   onDownloadPdf?: () => void;
   /** 收尾卡片：去编辑器精修 */
@@ -151,6 +155,8 @@ function sanitizeResumeDiffData(diff?: { before?: string; after?: string } | nul
 }
 
 export default function MessageTimeline({
+  preferWorkspaceArtifacts = false,
+  onOpenArtifact,
   messages,
   loadedResumes,
   searchResults,
@@ -170,6 +176,21 @@ export default function MessageTimeline({
   onGoEditor,
   askQuestionHandler,
 }: MessageTimelineProps) {
+  const handleAction = (action: ConversationAction) => {
+    if (action.type === "send_message") {
+      onSuggestionClick?.(action.message, action.action);
+    } else if (action.type === "artifact.open") {
+      onOpenArtifact?.(action.tab, action.artifactId);
+    } else if (action.type === "search.open") {
+      onOpenSearchPanel(action.data as unknown as SearchData);
+    } else if (action.type === "resume.open") {
+      const resume = action.data.resume as { id?: string } | undefined;
+      const target = loadedResumes.find((item) => item.id === resume?.id);
+      if (target) onOpenResume(target);
+    } else if (action.type === "resume.selector.open") {
+      onOpenResumeSelector();
+    }
+  };
   const isPlaceholderThought = (text: string) => text === "正在思考...";
   return (
     <>
@@ -348,23 +369,8 @@ export default function MessageTimeline({
               <ConversationTurnView
                 model={snapshotPresentation}
                 mode="history"
-                onAction={(action) => {
-                  if (action.type === "send_message") {
-                    onSuggestionClick?.(action.message);
-                  } else if (action.type === "search.open") {
-                    onOpenSearchPanel(action.data as unknown as SearchData);
-                  } else if (action.type === "resume.open") {
-                    const resume = action.data.resume as
-                      | { id?: string }
-                      | undefined;
-                    const target = loadedResumes.find(
-                      (item) => item.id === resume?.id,
-                    );
-                    if (target) onOpenResume(target);
-                  } else if (action.type === "resume.selector.open") {
-                    onOpenResumeSelector();
-                  }
-                }}
+                preferWorkspaceArtifacts={preferWorkspaceArtifacts}
+                onAction={handleAction}
                 onPresentationSignal={() => {}}
                 askQuestionHandler={askQuestionHandler}
               />
@@ -382,7 +388,7 @@ export default function MessageTimeline({
                 isProcessing={false}
                 className="mb-3"
               />
-            ) : cleanedThought && (
+            ) : cleanedThought.trim().length > 0 && (
               <ThoughtProcess
                 content={cleanedThought}
                 isStreaming={false}
@@ -445,7 +451,7 @@ export default function MessageTimeline({
                     </div>
                   )}
 
-                  {searchForMessage && (
+                  {!preferWorkspaceArtifacts && searchForMessage && (
                     <div className="my-4">
                       <SearchCard
                         query={searchForMessage.data.query}
@@ -461,7 +467,34 @@ export default function MessageTimeline({
                     </div>
                   )}
 
-                  {diagnosisForMessage.length > 0 && (
+                  {preferWorkspaceArtifacts && (
+                    <ConversationArtifactStack
+                      preferWorkspaceArtifacts
+                      artifacts={[
+                        ...[...diagnosisForMessage, ...structuredForMessage].map((data, index) => ({
+                          artifactId: `${msg.id}-${data.type}-${index}`,
+                          kind: data.type,
+                          payload: { ...data },
+                        })).filter((artifact) => ![
+                          "resume_patch", "search", "search_result", "resume_edit_diff",
+                        ].includes(artifact.kind)),
+                        ...patchesForMessage.map((patch) => ({
+                          artifactId: `patch:${patch.patch_id}`,
+                          kind: "resume_patch",
+                          payload: { ...patch },
+                        })),
+                        ...(searchForMessage ? [{
+                          artifactId: `${msg.id}-search`,
+                          kind: "search_result",
+                          payload: { ...searchForMessage.data },
+                        }] : []),
+                      ]}
+                      onAction={handleAction}
+                      askQuestionHandler={askQuestionHandler}
+                    />
+                  )}
+
+                  {!preferWorkspaceArtifacts && diagnosisForMessage.length > 0 && (
                     <DiagnosisToolCards
                       items={diagnosisForMessage}
                       className="mb-4 mt-2"
@@ -469,7 +502,7 @@ export default function MessageTimeline({
                     />
                   )}
 
-                  {structuredForMessage.length > 0 && (
+                  {!preferWorkspaceArtifacts && structuredForMessage.length > 0 && (
                     <StructuredCards
                       items={structuredForMessage}
                       className="mb-4 mt-2"
@@ -485,7 +518,7 @@ export default function MessageTimeline({
                     />
                   )}
 
-                  {patchesForMessage.length > 0 && (
+                  {!preferWorkspaceArtifacts && patchesForMessage.length > 0 && (
                     <div className="mb-4 space-y-2">
                       <ApplyAllPatchesBar patches={patchesForMessage} />
                       {patchesForMessage.map((patch) => (

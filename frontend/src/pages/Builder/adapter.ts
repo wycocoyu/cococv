@@ -213,6 +213,8 @@ export function buildStyleContextFromGlobalSettings(
     ...(bodyFont ? { bodyFont } : {}),
     ...(baseFontSizePx !== undefined ? { baseFontSizePx } : {}),
     ...(fontSizePt !== undefined ? { fontSizePt } : {}),
+    ...(sanitizeFontSizePx(gs.headerSize) ? { sectionTitleSizePx: sanitizeFontSizePx(gs.headerSize) } : {}),
+    ...(sanitizeFontSizePx(gs.subheaderSize) ? { itemTitleSizePx: sanitizeFontSizePx(gs.subheaderSize) } : {}),
     ...(lineHeight !== undefined ? { lineHeight } : {}),
     ...(sectionSpacingPx !== undefined ? { sectionSpacingPx } : {}),
     ...(sanitizeFontSizePx(gs.companyNameFontSize) ? { companyNameFontSize: sanitizeFontSizePx(gs.companyNameFontSize) } : {}),

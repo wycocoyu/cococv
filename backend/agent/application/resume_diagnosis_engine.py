@@ -2,19 +2,23 @@
 
 from __future__ import annotations
 
-import asyncio
 import hashlib
+import inspect
 import json
 import re
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Awaitable, Callable, Mapping
+from typing import Any, Awaitable, Callable, Mapping, Sequence
 
-from backend.agent.application.resume_diagnosis import build_resume_diagnosis
+from backend.agent.application.resume_diagnosis import (
+    _clamp_score,
+    _plain_text,
+    build_resume_diagnosis,
+)
 from backend.agent.llm import LLM
 from backend.agent.schema import ToolChoice
-from backend.agent.utils.resume_context import redact_resume_for_llm
+from backend.agent.utils.resume_context import redact_context_text, redact_resume_for_llm
 from backend.ai_phrase_blacklist import (
     build_ai_phrase_check_block,
     build_ai_phrase_rule_block,
@@ -31,7 +35,6 @@ class DiagnosisProgress:
 
 
 DiagnosisProgressCallback = Callable[[DiagnosisProgress], Awaitable[None]]
-DEFAULT_DIAGNOSIS_PROGRESS_INTERVAL_SECONDS = 1.6
 
 _EMAIL_RE = re.compile(r"[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}", re.IGNORECASE)
 _PHONE_RE = re.compile(r"(?<!\d)(?:\+?86[- ]?)?1[3-9]\d{9}(?!\d)")
@@ -40,7 +43,7 @@ _SUBMIT_DIAGNOSIS_TOOL = {
     "type": "function",
     "function": {
         "name": "submit_resume_diagnosis",
-        "description": "Submit an evidence-grounded qualitative resume diagnosis.",
+        "description": "Submit an evidence-grounded resume diagnosis with optional calibrated scores.",
         "parameters": {
             "type": "object",
             "properties": {
@@ -53,6 +56,16 @@ _SUBMIT_DIAGNOSIS_TOOL = {
                         "Four concise user-visible progress narrations in this order: "
                         "structure completeness, achievement evidence, interview risk, job matching."
                     ),
+                },
+                "scores": {
+                    "type": "object",
+                    "properties": {
+                        "content": {"type": "integer", "minimum": 0, "maximum": 100},
+                        "interview": {"type": "integer", "minimum": 0, "maximum": 100},
+                        "matching": {"type": "integer", "minimum": 0, "maximum": 100},
+                    },
+                    "required": ["content", "interview", "matching"],
+                    "additionalProperties": False,
                 },
                 "overall_evaluation": {"type": "string"},
                 "strengths": {"type": "array", "items": {"type": "string"}},
@@ -122,14 +135,14 @@ _SUBMIT_SUGGESTIONS_TOOL = {
     "type": "function",
     "function": {
         "name": "submit_resume_suggestions",
-        "description": "Submit 3-5 concrete, evidence-grounded resume improvement suggestions.",
+        "description": "Submit up to 6 concrete, evidence-grounded resume improvement suggestions without padding.",
         "parameters": {
             "type": "object",
             "properties": {
                 "suggestions": {
                     "type": "array",
-                    "minItems": 3,
-                    "maxItems": 5,
+                    "minItems": 0,
+                    "maxItems": 6,
                     "items": _SUGGESTION_ITEM_SCHEMA,
                 },
             },
@@ -139,11 +152,11 @@ _SUBMIT_SUGGESTIONS_TOOL = {
     },
 }
 
-_SUGGESTIONS_SYSTEM_PROMPT = """你是一名严谨、友善的资深招聘顾问。基于给出的诊断结论和简历正文，生成 3-5 条具体修改建议。
+_SUGGESTIONS_SYSTEM_PROMPT = """你是一名严谨、友善的资深招聘顾问。基于给出的诊断结论和简历正文，生成 0–6 条具体修改建议。有几条真实问题就给几条，不凑数，不强行改动写得好的内容。
 
 要求：
 1. 建议必须引用简历原文或明确缺口作为依据，不能套话，不得要求再次分析。
-2. 缺少院校、日期、邮箱、GPA、量化结果等事实时，requires_facts 写明需要用户补什么，proposed 留空；严禁用示例值冒充成品。
+2. 建议确需但缺少院校、日期、GPA、成果依据等事实时，requires_facts 写明需要用户补什么，proposed 留空；严禁用示例值冒充成品，不要求补充姓名或联系方式。
 3. proposed 只有在不新增事实、能直接基于原文安全改写时才填写。
 4. 不复述姓名、电话、邮箱等个人敏感信息，不虚构简历里没有的事实。
 5. 优先覆盖诊断结论中 must_fix / should_fix 指出的问题，调用 submit_resume_suggestions 提交。""" + build_ai_phrase_rule_block("zh")
@@ -156,20 +169,26 @@ _SYSTEM_PROMPT = """你是一名严谨、友善的资深招聘顾问。请基于
 3. public_trace 是给用户看的加工后诊断轨迹，不是原始思维链：每条只写“核对了什么 + 看到了什么证据/缺口 + 当前判断”，不要写自我辩论、概率猜测或内部指令。
 4. 不复述姓名、电话、邮箱等个人敏感信息，不虚构简历里没有的事实。
 5. 本轮只做诊断，不生成逐条修改建议（用户点「查看修改建议」时另行生成）。
-6. 分数由结构基线负责；你只提交有证据的定性结论，并调用 submit_resume_diagnosis。""" + build_ai_phrase_check_block()
+6. 结构基线只作评分参考，不代表内容深度或真实 JD 匹配。可在 scores 中提交 content（内容质量）、interview（面试证据）、matching（目标岗位匹配）三个 0–100 的整数分数，结合实际技术深度、个人贡献、可核验成果和会话 JD 校准，并在维度描述中说明依据；无充分依据时省略 scores，保留结构基线。不得把分数解释为初筛概率或面试通过率。
+7. 尊重已有的具体证据和自然表达，不因缺少模板、术语或数字就机械扣分。每类发现最多保留六条实质问题，不凑数，调用 submit_resume_diagnosis 提交。""" + build_ai_phrase_check_block()
+
+
+def _skill_system_prompt(base_prompt: str, skill_name: str) -> str:
+    skill_path = Path(__file__).resolve().parents[1] / "skills" / skill_name / "SKILL.md"
+    content = skill_path.read_text(encoding="utf-8").strip()
+    if not content:
+        raise RuntimeError(f"resume guidance Skill is empty: {skill_path}")
+    return f"{base_prompt}\n\n[Skill: {skill_name}]\n{content}"
 
 
 @lru_cache(maxsize=1)
 def _guidance_system_prompt() -> str:
-    skills_root = Path(__file__).resolve().parents[1] / "skills"
-    parts = [_SYSTEM_PROMPT]
-    for skill_name in ("resume-diagnosis", "resume-suggest"):
-        skill_path = skills_root / skill_name / "SKILL.md"
-        content = skill_path.read_text(encoding="utf-8").strip()
-        if not content:
-            raise RuntimeError(f"resume guidance Skill is empty: {skill_path}")
-        parts.append(f"[Skill: {skill_name}]\n{content}")
-    return "\n\n".join(parts)
+    return _skill_system_prompt(_SYSTEM_PROMPT, "resume-diagnosis")
+
+
+@lru_cache(maxsize=1)
+def _suggestions_system_prompt() -> str:
+    return _skill_system_prompt(_SUGGESTIONS_SYSTEM_PROMPT, "resume-suggest")
 
 
 def _clean_text(value: Any, *, max_length: int = 300) -> str:
@@ -184,7 +203,7 @@ def _clean_list(value: Any, fallback: list[str]) -> list[str]:
         return list(fallback)
     cleaned = [_clean_text(item) for item in value]
     cleaned = [item for item in cleaned if item]
-    return cleaned[:3] or list(fallback)
+    return cleaned[:6] or list(fallback)
 
 
 def _fallback_trace(payload: Mapping[str, Any]) -> list[str]:
@@ -215,6 +234,78 @@ def _resume_context(resume_data: Mapping[str, Any]) -> str:
     return json.dumps(redact_resume_for_llm(resume_data), ensure_ascii=False, indent=2)
 
 
+def _session_context(
+    resume_data: Mapping[str, Any], session_jd: str, conversation_context: str
+) -> str:
+    parts = []
+    if session_jd.strip():
+        parts.append(
+            "目标岗位 JD（会话级）：\n"
+            + redact_context_text(session_jd, resume_data)[:2000]
+        )
+    if conversation_context.strip():
+        parts.append(
+            "近期用户上下文：\n"
+            + redact_context_text(conversation_context, resume_data)[:1200]
+        )
+    return "\n\n" + "\n\n".join(parts) if parts else ""
+
+
+_TRAILING_COMMA_RE = re.compile(r",(\s*[}\]])")
+_CODE_FENCE_RE = re.compile(r"^\s*```[A-Za-z0-9_-]*\s*|\s*```\s*$")
+# 供应商返回的工具参数偶发不可用（截断、围栏、原始换行），一律值得再试一次。
+_RETRYABLE_TOOL_ERRORS = (
+    AttributeError,
+    TypeError,
+    ValueError,
+    json.JSONDecodeError,
+)
+
+
+def _json_object_candidates(raw: str) -> list[str]:
+    text = raw.strip()
+    candidates = [text]
+    unfenced = _CODE_FENCE_RE.sub("", text).strip()
+    if unfenced and unfenced not in candidates:
+        candidates.append(unfenced)
+    start, end = text.find("{"), text.rfind("}")
+    if start != -1 and end > start:
+        extracted = text[start : end + 1]
+        if extracted not in candidates:
+            candidates.append(extracted)
+    return candidates
+
+
+def _loads_tool_json(raw: str) -> dict[str, Any]:
+    """解析工具参数 JSON，容忍代码围栏、字符串内原始控制字符和尾随逗号。
+
+    线上 DeepSeek 偶发返回带围栏或未转义换行的参数，直接 json.loads 会抛
+    JSONDecodeError 并把整轮诊断打回结构基线。
+    """
+    for candidate in _json_object_candidates(str(raw or "")):
+        repaired = _TRAILING_COMMA_RE.sub(r"\1", candidate)
+        for text in (candidate, repaired):
+            for strict in (True, False):
+                try:
+                    parsed = json.loads(text, strict=strict)
+                except ValueError:
+                    continue
+                if isinstance(parsed, dict):
+                    return parsed
+    raise ValueError("diagnosis tool arguments are not an object")
+
+
+def _max_tokens_override(llm: Any) -> dict[str, Any]:
+    """仅当适配器显式声明 max_tokens 参数时才透传，避免与 max_completion_tokens 冲突。"""
+    try:
+        parameter = inspect.signature(llm.ask_tool).parameters.get("max_tokens")
+    except (TypeError, ValueError):
+        return {}
+    if parameter is None or parameter.kind is inspect.Parameter.VAR_KEYWORD:
+        return {}
+    return {"max_tokens": max(4096, getattr(llm, "max_tokens", 4096) or 4096)}
+
+
 def _tool_arguments(response: Any) -> dict[str, Any]:
     calls = getattr(response, "tool_calls", None) or []
     if not calls:
@@ -222,7 +313,7 @@ def _tool_arguments(response: Any) -> dict[str, Any]:
     function = getattr(calls[0], "function", None)
     arguments = getattr(function, "arguments", None)
     if isinstance(arguments, str):
-        arguments = json.loads(arguments)
+        arguments = _loads_tool_json(arguments)
     if not isinstance(arguments, dict):
         raise ValueError("diagnosis tool arguments are not an object")
     return arguments
@@ -308,9 +399,7 @@ def _baseline_suggestions(payload: Mapping[str, Any]) -> list[dict[str, Any]]:
             if len(suggestions) >= 5:
                 return suggestions
 
-    # An unusually complete or sparse baseline can expose fewer than three issue
-    # rows.  Complete the contract with dimension-grounded review advice instead
-    # of accepting an undersized model payload or padding duplicate placeholders.
+    # Keep dimension-grounded advice for empty or unusable model responses.
     dimensions = details.get("dimensions") if isinstance(details, Mapping) else {}
     supplements = (
         (
@@ -362,7 +451,7 @@ def _normalize_suggestions(
 ) -> list[dict[str, Any]]:
     source = raw if isinstance(raw, list) and raw else fallback
     normalized: list[dict[str, Any]] = []
-    for index, item in enumerate(source[:5]):
+    for index, item in enumerate(source):
         if not isinstance(item, Mapping):
             continue
         title = _clean_text(item.get("title"), max_length=80)
@@ -400,7 +489,9 @@ def _normalize_suggestions(
         if proposed and not requires_facts:
             normalized_item["proposed"] = proposed
         normalized.append(normalized_item)
-    if len(normalized) >= 3:
+        if len(normalized) == 6:
+            break
+    if normalized:
         return normalized
     if source is not fallback:
         return _normalize_suggestions(
@@ -412,87 +503,117 @@ def _normalize_suggestions(
     return []
 
 
+def _report_preview_lines(lines: Sequence[str]) -> list[str]:
+    preview = []
+    for line in lines:
+        text = _plain_text(line)
+        if not text or re.match(r"^#{1,6}(?:\s|$)", text):
+            continue
+        text = re.sub(r"^(?:[-*+]\s+|\d+[.)]\s+|>\s*)", "", text)
+        text = re.sub(r"!?\[([^\]]+)\]\([^)]*\)", r"\1", text)
+        text = re.sub(r"[*`]|__|~~", "", text).strip()
+        if text:
+            preview.append(text[:60].rstrip())
+        if len(preview) == 4:
+            break
+    return preview
+
+
+def format_diagnosis_markdown(
+    assessment: Mapping[str, Any],
+) -> tuple[str, str, list[str]]:
+    title = "简历深度诊断报告"
+    details = assessment.get("details") or {}
+    lines = [f"# {title}", "", "## 整体判断", "", details.get("overall_evaluation") or ""]
+    lines.extend(["", "## 核心短板与优先改进项", ""])
+    issues = details.get("issues") or {}
+    for key, severity in (
+        ("must_fix", "必须修改"),
+        ("should_fix", "建议修改"),
+        ("optional", "可选优化"),
+    ):
+        lines.extend(f"- **[{severity}]** {issue}" for issue in issues.get(key) or [])
+
+    strengths = details.get("strengths") or []
+    if strengths:
+        lines.extend(["", "## 已立住的优势", ""])
+        lines.extend(f"- {strength}" for strength in strengths)
+
+    lines.extend(["", "## 分维度审视"])
+    dimensions = details.get("dimensions") or {}
+    for key, label in (
+        ("content", "结构与内容"),
+        ("interview", "面试风险"),
+        ("matching", "岗位匹配"),
+    ):
+        description = (dimensions.get(key) or {}).get("description")
+        if description:
+            lines.extend(["", f"### {label}", "", description])
+    markdown = "\n".join(lines).strip()
+    return title, markdown, _report_preview_lines(markdown.splitlines())
+
+
+def format_suggestions_markdown(
+    suggestions: Sequence[Mapping[str, Any]],
+) -> tuple[str, str, list[str]]:
+    title = "简历修改建议清单"
+    lines = [f"# {title}"]
+    section_labels = {
+        "basic": "基本信息",
+        "education": "教育经历",
+        "experience": "工作与实习经历",
+        "projects": "项目经历",
+        "skills": "技能",
+        "overall": "整体简历",
+    }
+    summaries = []
+    for index, suggestion in enumerate(suggestions, start=1):
+        section = suggestion["section"]
+        label = section_labels.get(section, section)
+        heading = f"{suggestion['title']}（{label}）"
+        summaries.append(heading)
+        evidence = suggestion.get("evidence") or ""
+        current_or_gap = suggestion.get("original") or evidence or "未提供原文或缺口说明。"
+        lines.extend([
+            "", f"## {index}. {heading}", "",
+            f"- **现状与缺口**：{current_or_gap}",
+        ])
+        facts = suggestion.get("requires_facts") or []
+        if facts or suggestion.get("status") == "needs_fact":
+            required = "、".join(facts) or suggestion["recommendation"]
+            lines.append(f"- **需补充真实细节**：{required}（不编造占位数字）")
+        else:
+            proposed = suggestion.get("proposed") or suggestion["recommendation"]
+            lines.append(f"- **修改方案**：{proposed}")
+        lines.append(f"- **判断依据**：{evidence or '未提供具体依据。'}")
+    if not suggestions:
+        lines.extend(["", "当前没有需要修改的建议。"])
+        summaries.append(lines[-1])
+    return title, "\n".join(lines), _report_preview_lines(summaries)
+
+
 class ResumeGuidanceModule:
     """Deep module for one evidence-grounded diagnosis and its read-only advice."""
 
-    def __init__(
-        self,
-        llm: Any | None = None,
-        *,
-        progress_interval_seconds: float = DEFAULT_DIAGNOSIS_PROGRESS_INTERVAL_SECONDS,
-    ):
+    def __init__(self, llm: Any | None = None):
         self.llm = llm or LLM()
-        self.progress_interval_seconds = max(
-            0.001, float(progress_interval_seconds)
-        )
-
-    async def _request_diagnosis(
-        self,
-        *,
-        user_prompt: str,
-        system_prompt: str,
-        progress_messages: list[str],
-        on_progress: DiagnosisProgressCallback | None,
-    ) -> Any:
-        async def ask_llm() -> Any:
-            return await self.llm.ask_tool(
-                messages=[{"role": "user", "content": user_prompt}],
-                system_msgs=[{"role": "system", "content": system_prompt}],
-                tools=[_SUBMIT_DIAGNOSIS_TOOL],
-                tool_choice=ToolChoice.REQUIRED,
-                temperature=0.2,
-            )
-
-        if on_progress is None:
-            return await ask_llm()
-
-        request_task = asyncio.create_task(ask_llm())
-        response: Any | None = None
-        total = len(progress_messages)
-        try:
-            for index, content in enumerate(progress_messages):
-                try:
-                    await on_progress(
-                        DiagnosisProgress(
-                            content=content,
-                            index=index,
-                            total=total,
-                        )
-                    )
-                except Exception as exc:
-                    logger.warning(
-                        "Resume diagnosis progress delivery failed at stage {}: {}",
-                        index + 1,
-                        type(exc).__name__,
-                    )
-
-                if request_task.done():
-                    response = await request_task
-                    break
-                if index >= total - 1:
-                    continue
-                try:
-                    response = await asyncio.wait_for(
-                        asyncio.shield(request_task),
-                        timeout=self.progress_interval_seconds,
-                    )
-                    break
-                except asyncio.TimeoutError:
-                    continue
-
-            if response is None:
-                response = await request_task
-            return response
-        except BaseException:
-            if not request_task.done():
-                request_task.cancel()
-            await asyncio.gather(request_task, return_exceptions=True)
-            raise
 
     @staticmethod
     def resume_revision(resume_data: Mapping[str, Any]) -> str:
         """Stable revision used to reject stale cached assessments."""
         return _resume_revision(resume_data)
+
+    async def _ask_tool_arguments(self, **call_kwargs: Any) -> dict[str, Any]:
+        """调用带工具的 LLM 并解析参数；参数不可用时轻量重试一次。"""
+        call_kwargs.update(_max_tokens_override(self.llm))
+        try:
+            return _tool_arguments(await self.llm.ask_tool(**call_kwargs))
+        except _RETRYABLE_TOOL_ERRORS as exc:
+            logger.warning(
+                "LLM tool payload unusable; retrying once: {}",
+                type(exc).__name__,
+            )
+        return _tool_arguments(await self.llm.ask_tool(**call_kwargs))
 
     @staticmethod
     def present(
@@ -503,7 +624,8 @@ class ResumeGuidanceModule:
         resume_ref = dict(assessment.get("resume_ref") or {})
         if mode == "diagnosis":
             artifact_id = str(assessment.get("artifact_id") or f"diagnosis_{assessment_id}")
-            payload: Any = assessment
+            payload = dict(assessment)
+            title, markdown, preview_lines = format_diagnosis_markdown(assessment)
             kind = "resume_diagnosis"
             skill = "resume-diagnosis"
         elif mode == "suggestions":
@@ -514,11 +636,19 @@ class ResumeGuidanceModule:
                     ((assessment.get("details") or {}).get("suggestions") or [])
                 ),
             }
+            title, markdown, preview_lines = format_suggestions_markdown(payload["suggestions"])
             kind = "resume_suggestions"
             skill = "resume-suggest"
         else:
             raise ValueError(f"Unsupported resume guidance presentation: {mode}")
+        report = {
+            "report_title": title,
+            "report_markdown": markdown,
+            "preview_lines": preview_lines,
+        }
+        payload.update(report)
         return {
+            **report,
             "schema_version": str(assessment.get("schema_version") or "2.0"),
             "artifact_id": artifact_id,
             "kind": kind,
@@ -531,6 +661,9 @@ class ResumeGuidanceModule:
         self,
         resume_data: Mapping[str, Any],
         assessment: dict[str, Any],
+        *,
+        session_jd: str = "",
+        conversation_context: str = "",
     ) -> dict[str, Any]:
         """基于已有诊断结论单独生成逐条修改建议（2026-07-16 诊断/建议拆分）。
 
@@ -556,20 +689,25 @@ class ResumeGuidanceModule:
             "dimensions": details.get("dimensions") or {},
         }
         user_prompt = (
-            f"诊断结论：\n{json.dumps(grounding, ensure_ascii=False)}\n\n"
+            "诊断结论：\n"
+            + redact_context_text(json.dumps(grounding, ensure_ascii=False), resume_data)
+            + "\n\n"
             f"已屏蔽联系方式的简历正文：\n{_resume_context(resume_data)}"
+            + _session_context(resume_data, session_jd, conversation_context)
         )
 
+        system_prompt = _suggestions_system_prompt()
         raw_suggestions: Any = None
         try:
-            response = await self.llm.ask_tool(
-                messages=[{"role": "user", "content": user_prompt}],
-                system_msgs=[{"role": "system", "content": _SUGGESTIONS_SYSTEM_PROMPT}],
-                tools=[_SUBMIT_SUGGESTIONS_TOOL],
-                tool_choice=ToolChoice.REQUIRED,
-                temperature=0.2,
-            )
-            raw_suggestions = _tool_arguments(response).get("suggestions")
+            raw_suggestions = (
+                await self._ask_tool_arguments(
+                    messages=[{"role": "user", "content": user_prompt}],
+                    system_msgs=[{"role": "system", "content": system_prompt}],
+                    tools=[_SUBMIT_SUGGESTIONS_TOOL],
+                    tool_choice=ToolChoice.REQUIRED,
+                    temperature=0.2,
+                )
+            ).get("suggestions")
         except Exception as exc:
             # External AI boundary：建议生成失败时回退结构基线建议，
             # 与诊断轮的 heuristic_fallback 语义一致。
@@ -595,6 +733,8 @@ class ResumeGuidanceModule:
         question: str,
         *,
         on_progress: DiagnosisProgressCallback | None = None,
+        session_jd: str = "",
+        conversation_context: str = "",
     ) -> dict[str, Any]:
         baseline = build_resume_diagnosis(resume_data)
         revision = _resume_revision(resume_data)
@@ -622,6 +762,11 @@ class ResumeGuidanceModule:
             # release.  The artifacts keep stable IDs so a later structured
             # action transport can be added without reviving message-string routing.
             payload["details"]["actions"] = []
+            (
+                payload["report_title"],
+                payload["report_markdown"],
+                payload["preview_lines"],
+            ) = format_diagnosis_markdown(payload)
             return payload
 
         fallback_trace = _fallback_trace(baseline)
@@ -635,41 +780,39 @@ class ResumeGuidanceModule:
             f"用户诊断目标：{_clean_text(question, max_length=200)}\n\n"
             f"结构基线：\n{json.dumps(compact_baseline, ensure_ascii=False)}\n\n"
             f"已屏蔽联系方式的简历正文：\n{_resume_context(resume_data)}"
+            + _session_context(resume_data, session_jd, conversation_context)
         )
 
         system_prompt = _guidance_system_prompt()
-        progress_messages = [
-            *fallback_trace,
-            (
-                "四个维度的证据已经核对完，我正在把问题按优先级收束，"
-                "整理诊断结论。"
-            ),
-        ]
+        if on_progress is not None:
+            try:
+                await on_progress(
+                    DiagnosisProgress(
+                        content="正在结合简历正文做深度诊断…",
+                        index=0,
+                        total=1,
+                    )
+                )
+            except Exception as exc:
+                logger.warning(
+                    "Resume diagnosis progress delivery failed: {}",
+                    type(exc).__name__,
+                )
+
         try:
-            response = await self._request_diagnosis(
-                user_prompt=user_prompt,
-                system_prompt=system_prompt,
-                progress_messages=progress_messages,
-                on_progress=on_progress,
+            diagnosis = await self._ask_tool_arguments(
+                messages=[{"role": "user", "content": user_prompt}],
+                system_msgs=[{"role": "system", "content": system_prompt}],
+                tools=[_SUBMIT_DIAGNOSIS_TOOL],
+                tool_choice=ToolChoice.REQUIRED,
+                temperature=0.2,
             )
         except Exception as exc:
             # External AI boundary: the product explicitly keeps the structural
-            # baseline available when the provider is down or times out.
+            # baseline available when the provider is down, times out, or keeps
+            # returning an unusable tool payload.
             logger.warning(
                 "LLM resume diagnosis request failed; using structural fallback: {}",
-                type(exc).__name__,
-            )
-            baseline["details"]["public_trace"] = fallback_trace
-            baseline["details"]["diagnosis_source"] = "heuristic_fallback"
-            return finish(baseline)
-
-        try:
-            diagnosis = _tool_arguments(response)
-        except (AttributeError, TypeError, ValueError) as exc:
-            # Invalid provider payload is an external-boundary validation failure,
-            # not a reason to hide bugs in the local merge logic below.
-            logger.warning(
-                "LLM resume diagnosis payload invalid; using structural fallback: {}",
                 type(exc).__name__,
             )
             baseline["details"]["public_trace"] = fallback_trace
@@ -688,6 +831,30 @@ class ResumeGuidanceModule:
             trace_source = "llm"
 
         details = baseline["details"]
+        scores = diagnosis.get("scores")
+        if isinstance(scores, Mapping) and all(
+            type(scores.get(key)) is int for key in ("content", "interview", "matching")
+        ):
+            content, interview, matching = (
+                _clamp_score(scores[key]) for key in ("content", "interview", "matching")
+            )
+            baseline["summary"].update(
+                content_score=content,
+                quality_score=content,
+                interview_score=interview,
+                competitiveness_score=interview,
+                matching_score=matching,
+                overall_score=_clamp_score(
+                    content * 0.4 + interview * 0.3 + matching * 0.3
+                ),
+                screening_score=_clamp_score(
+                    content * 0.45 + interview * 0.35 + matching * 0.2
+                ),
+            )
+            for key, score in zip(
+                ("content", "interview", "matching"), (content, interview, matching)
+            ):
+                details["dimensions"][key]["score"] = score
         details["overall_evaluation"] = _clean_text(
             diagnosis.get("overall_evaluation"), max_length=500
         ) or details["overall_evaluation"]

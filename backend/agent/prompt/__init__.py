@@ -18,7 +18,6 @@ __all__ = [
 from backend.agent.prompt.manus import (
     SYSTEM_PROMPT as MANUS_SYSTEM_PROMPT,
     NEXT_STEP_PROMPT as MANUS_NEXT_STEP_PROMPT,
-    GREETING_TEMPLATE,
     RESUME_ANALYSIS_SUMMARY,
     ERROR_REMINDER,
 )
@@ -45,7 +44,6 @@ from backend.agent.prompt.pdf_parser import (
 __all__.extend([
     "MANUS_SYSTEM_PROMPT",
     "MANUS_NEXT_STEP_PROMPT",
-    "GREETING_TEMPLATE",
     "RESUME_ANALYSIS_SUMMARY",
     "ERROR_REMINDER",
     "TOOLCALL_SYSTEM_PROMPT",

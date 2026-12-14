@@ -47,6 +47,8 @@ _VALUE_TAKING_OPTIONS = frozenset(
         "--scope",
         "--strategy",
         "--path",
+        "--share-id",
+        "--write-token",
     }
 )
 

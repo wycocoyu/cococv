@@ -74,10 +74,11 @@ def test_prompt_output_matches_golden(case, golden):
         # golden 录制于 /Users/mac/开源工具/ResumeAgent,本地可能是任意路径
         # 统一把不同机器上的仓库 docs 绝对路径归一
         import re
+        _docs_dir = str(Path(__file__).resolve().parents[2] / "docs")
         _norm = lambda s: re.sub(
-            r"[^\s]*(?:ResumeAgent|Resume-Agent)[^\s/\\]*[\\/]+docs",
+            r"[^\s]*(?:ResumeAgent|Resume-Agent)[^\s]*[\\/]+docs",
             "<WORKSPACE_ROOT>",
-            s,
+            s.replace(_docs_dir, "<WORKSPACE_ROOT>"),
         )
         assert _norm(system_prompt) == _norm(expected["system"]), f"{case['key']} system prompt 漂移"
         assert _norm(next_step) == _norm(expected["next_step"]), f"{case['key']} next_step 漂移"
@@ -85,15 +86,50 @@ def test_prompt_output_matches_golden(case, golden):
         ResumeDataStore.clear_data(SESSION)
 
 
-def test_broad_optimize_loads_full_resume_guidance_skills():
+def test_broad_optimize_injects_compact_orchestrator_guidance():
     agent = ResumeDomainRuntime(session_id="resume-guidance-skills")
 
     guidance = agent._prompt_builder.build_skill_addendum("我要优化简历")
 
-    assert "[Skill: resume-diagnosis]" in guidance
-    assert "[Skill: resume-suggest]" in guidance
-    assert "一次诊断同时产出诊断结论和只读修改建议" in guidance
-    assert "缺少真实事实时不得生成示例值" in guidance
+    assert len(guidance) <= 300
+    assert "cv_analyzer_agent" in guidance
+    assert "cv_suggestions_agent" in guidance
+    assert "[Skill: resume-diagnosis]" not in guidance
+    assert "[Skill: resume-suggest]" not in guidance
+
+
+def test_broad_optimize_system_prompt_drops_sub_agent_skill_rubrics():
+    session_id = "broad-optimize-prompt-size"
+    ResumeDataStore.clear_data(session_id)
+    agent = ResumeDomainRuntime(session_id=session_id)
+    ResumeDataStore.set_data(dict(RESUME), session_id=session_id)
+    agent._conversation_state.update_resume_loaded(True)
+
+    system_prompt, _ = asyncio.run(
+        agent._generate_dynamic_prompts("我要优化简历", Intent.UNKNOWN)
+    )
+
+    assert "[Skill: resume-diagnosis]" not in system_prompt
+    assert "[Skill: resume-suggest]" not in system_prompt
+    assert "一次诊断同时产出诊断结论和只读修改建议" not in system_prompt
+    # 迁移前同一组合为 10096 字符：完整 SKILL.md 重复注入主 prompt
+    assert len(system_prompt) <= 7100
+    ResumeDataStore.clear_data(session_id)
+
+
+def test_guidance_prompts_request_grounded_natural_summaries():
+    from backend.agent.prompt.manus import SYSTEM_PROMPT, VIEW_SUGGESTIONS_PROMPT
+
+    for prompt in (SYSTEM_PROMPT, VIEW_SUGGESTIONS_PROMPT):
+        assert "2-3 句自然中文" in prompt
+        assert "实际建议" in prompt
+        assert "不重复卡片全文" in prompt
+        assert "不声称已修改" in prompt
+        assert "没有建议时如实说明，不编造要点" in prompt
+    assert "基于工具实际返回的证据" in SYSTEM_PROMPT
+    assert "同一轮不重复调用诊断工具" in SYSTEM_PROMPT
+    assert "heuristic_fallback" in SYSTEM_PROMPT
+    assert "不冒充完整深度诊断" in SYSTEM_PROMPT
 
 
 def test_specific_field_edit_does_not_load_diagnosis_skills():
@@ -103,8 +139,7 @@ def test_specific_field_edit_does_not_load_diagnosis_skills():
         "把邮箱改成 new@example.com"
     )
 
-    assert "resume-diagnosis" not in guidance
-    assert "resume-suggest" not in guidance
+    assert guidance == ""
 
 
 def test_required_resume_skill_missing_fails_fast(tmp_path: Path):
@@ -114,17 +149,59 @@ def test_required_resume_skill_missing_fails_fast(tmp_path: Path):
         agent._prompt_builder.read_skill(tmp_path / "missing" / "SKILL.md")
 
 
-def test_broad_optimize_does_not_resume_an_existing_write_progress():
-    session_id = "broad-diagnosis-does-not-resume-write-progress"
-    ResumeDataStore.clear_data(session_id)
-    agent = ResumeDomainRuntime(session_id=session_id)
-    ResumeDataStore.set_data(dict(RESUME), session_id=session_id)
-    ResumeDataStore.init_progress(session_id, RESUME)
+@pytest.mark.parametrize(
+    "query",
+    [
+        "帮我把简历处理成 pdf 文档",
+        "我上传了 Word(.docx) 和 Excel(.xlsx) 表格，帮我看看项目经历",
+        "制作一份求职 PPT 演示文稿",
+    ],
+)
+def test_office_keywords_never_inject_office_files_skills(query):
+    agent = ResumeDomainRuntime(session_id="no-office-skill-pollution")
 
+    guidance = agent._prompt_builder.build_skill_addendum(query)
     system_prompt, _ = asyncio.run(
-        agent._generate_dynamic_prompts("我要优化简历", Intent.UNKNOWN)
+        agent._generate_dynamic_prompts(query, Intent.UNKNOWN)
     )
 
-    assert "## 整份优化进度" not in system_prompt
-    assert "## Work Experience" in system_prompt
+    assert guidance == ""
+    for forbidden in ("[Skill: office-files]", "[Sub-Skill: pdf]", "[Sub-Skill: docx]", "pypdf", "pandoc"):
+        assert forbidden not in system_prompt
+
+
+def test_diagnosis_and_optimize_mask_pii_without_progress_slicing():
+    session_id = "pii-mask-no-slicing"
+    ResumeDataStore.clear_data(session_id)
+    agent = ResumeDomainRuntime(session_id=session_id)
+    ResumeDataStore.set_data(
+        {
+            "basic": {
+                "name": "张三",
+                "email": "secret@example.com",
+                "phone": "13912345678",
+                "location": "上海市徐汇区",
+            },
+            "experience": RESUME["experience"],
+            "projects": [{"name": "分布式网关", "description": "高可用转发"}],
+        },
+        session_id=session_id,
+    )
+
+    for query in ("我要优化简历", "帮我诊断一下简历", "按照诊断建议帮我修改简历"):
+        system_prompt, _ = asyncio.run(
+            agent._generate_dynamic_prompts(query, Intent.UNKNOWN)
+        )
+        assert "secret@example.com" not in system_prompt
+        assert "13912345678" not in system_prompt
+        assert "上海市徐汇区" not in system_prompt
+        assert "## 整份优化进度" not in system_prompt
+        assert "延后发送" not in system_prompt
+        assert "## Work Experience" in system_prompt
+        assert "## Projects" in system_prompt
+
+    readonly_prompt, _ = asyncio.run(
+        agent._generate_dynamic_prompts("查看我的简历内容", Intent.UNKNOWN)
+    )
+    assert "secret@example.com" in readonly_prompt
     ResumeDataStore.clear_data(session_id)

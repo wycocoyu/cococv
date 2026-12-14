@@ -5,6 +5,7 @@ LaTeX 工具函数模块
 import os
 import re
 import shutil
+import sys
 from pathlib import Path
 from typing import Dict, Any, List, Optional
 
@@ -219,11 +220,14 @@ def resolve_xelatex_executable() -> Optional[str]:
         return found
 
     if os.name != "nt":
-        # macOS：枚举常见 TeX 安装位置（BasicTeX / MacTeX）
+        # macOS：枚举常见 TeX 安装位置（BasicTeX / MacTeX / 用户态 TinyTeX）
+        home = Path.home()
         mac_candidates = [
             Path("/Library/TeX/texbin/xelatex"),
             Path("/usr/local/texlive/bin/universal-apple/xelatex"),
             Path("/usr/local/texlive/bin/x86_64-darwin/xelatex"),
+            home / "Library" / "TinyTeX" / "bin" / "universal-darwin" / "xelatex",
+            home / ".local" / "bin" / "xelatex",
         ]
         for p in mac_candidates:
             try:
@@ -267,7 +271,7 @@ def resolve_xelatex_executable() -> Optional[str]:
 
 def xelatex_install_hint() -> str:
     """返回当前操作系统可直接执行的 XeLaTeX 安装提示。"""
-    if os.name == "nt":
+    if sys.platform.startswith("win") or os.name == "nt":
         return (
             "\n\nWindows 未检测到 XeLaTeX。请先安装 MiKTeX：\n"
             "  winget install --id MiKTeX.MiKTeX --exact\n"
@@ -275,7 +279,7 @@ def xelatex_install_hint() -> str:
             "  XELATEX_PATH=C:\\\\Program Files\\\\MiKTeX\\\\miktex\\\\bin\\\\x64\\\\xelatex.exe\n"
             "也可以在 MiKTeX Console 中启用“自动安装缺失宏包”。"
         )
-    if os.name == "darwin":
+    if sys.platform == "darwin":
         return (
             "\n\nmacOS 未检测到 XeLaTeX。可安装 BasicTeX：\n"
             "  brew install --cask basictex\n"

@@ -105,8 +105,13 @@ export interface AgentStreamEvent {
   seq?: number;
 }
 
+export type AgentCardAction =
+  | { type: "view_suggestions" | "apply_all" | "submit_facts" }
+  | { type: "apply_suggestion" | "collect_facts"; index: number };
+
 export interface AgentStreamPayload {
   message: string;
+  action?: AgentCardAction;
   conversation_id?: string | null;
   resume_data?: any;
   model?: string;

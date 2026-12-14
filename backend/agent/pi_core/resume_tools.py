@@ -157,9 +157,8 @@ def build_resume_tool_collection(
         Terminate,
         ToolCollection,
     )
-    from backend.agent.tool.ask_human import AskHuman
 
-    base_tools = [AskHuman(), Terminate()]
+    base_tools = [Terminate()]
     domain_tools = [
         CVReaderAgentTool(),
         ListResumesTool(),

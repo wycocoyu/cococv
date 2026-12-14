@@ -12,6 +12,7 @@ import {
 
 import { AgentSpecialCard } from "@/components/agent-chat/AgentSpecialCard";
 import { useLocale } from "@/contexts/LocaleContext";
+import type { AgentCardAction } from "@/services/agentStream";
 import type {
   ResumeSuggestion,
   ResumeSuggestionSeverity,
@@ -55,11 +56,11 @@ export default function ResumeSuggestionsCard({
 }: {
   suggestions: ResumeSuggestion[];
   /** 传入则显示「全部按建议修改」，点击触发按诊断建议整体改简历 */
-  onApply?: () => void;
+  onApply?: (action?: AgentCardAction) => void;
   /** 传入则在 proposed 条显示「帮我改这条」，点击只改当前这一条（1-based 序号 + 标题） */
-  onApplyOne?: (index: number, title: string) => void;
+  onApplyOne?: (index: number, title: string, action?: AgentCardAction) => void;
   /** 传入则在 needs_fact 条显示「补充信息并修改」，点击弹选择框收集该条缺口后只改这一条（P2） */
-  onCollectFacts?: (index: number, title: string) => void;
+  onCollectFacts?: (index: number, title: string, action?: AgentCardAction) => void;
 }) {
   const { t, locale } = useLocale();
   const [activeIndex, setActiveIndex] = useState(0);
@@ -135,7 +136,7 @@ export default function ResumeSuggestionsCard({
               {onApplyOne && active.status === "proposed" && (
                 <button
                   type="button"
-                  onClick={() => onApplyOne(safeIndex + 1, active.title)}
+                  onClick={() => onApplyOne(safeIndex + 1, active.title, { type: "apply_suggestion", index: safeIndex + 1 })}
                   className="flex-1 inline-flex items-center justify-center gap-1.5 border-2 fresh:border border-black fresh:border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-chat-ink transition-all hover:bg-blue-50 active:translate-x-[1px] active:translate-y-[1px] dark:border-white dark:bg-slate-900 dark:text-slate-100"
                 >
                   <PencilLine className="size-4" />
@@ -145,7 +146,7 @@ export default function ResumeSuggestionsCard({
               {onCollectFacts && active.status === "needs_fact" && (
                 <button
                   type="button"
-                  onClick={() => onCollectFacts(safeIndex + 1, active.title)}
+                  onClick={() => onCollectFacts(safeIndex + 1, active.title, { type: "collect_facts", index: safeIndex + 1 })}
                   className="flex-1 inline-flex items-center justify-center gap-1.5 border-2 fresh:border border-black fresh:border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-chat-ink transition-all hover:bg-amber-50 active:translate-x-[1px] active:translate-y-[1px] dark:border-white dark:bg-slate-900 dark:text-slate-100"
                 >
                   <PencilLine className="size-4" />
@@ -155,7 +156,7 @@ export default function ResumeSuggestionsCard({
               {onApply && (
                 <button
                   type="button"
-                  onClick={onApply}
+                  onClick={() => onApply({ type: "apply_all" })}
                   className="flex-1 inline-flex items-center justify-center gap-1.5 border-2 fresh:border border-black fresh:border-slate-200 bg-blue-600 px-3 py-2 text-sm font-semibold text-white transition-all hover:bg-blue-700 active:translate-x-[1px] active:translate-y-[1px] dark:border-white"
                 >
                   <Sparkles className="size-4" />

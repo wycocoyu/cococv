@@ -4,6 +4,8 @@
 """
 from collections.abc import MutableMapping
 from datetime import datetime, timedelta
+import hashlib
+import hmac
 import json
 import os
 from pathlib import Path
@@ -147,11 +149,41 @@ class ShareResumeRequest(BaseModel):
     expire_minutes: Optional[int] = Field(default=None, ge=1, le=10080)
 
 
+class ShareResumeUpdateRequest(BaseModel):
+    """原位更新分享简历请求（保持 share_id / share_url 不变）"""
+    resume_data: Dict[str, Any]
+    resume_name: str
+    write_token: str = Field(min_length=1, max_length=256)
+    expire_minutes: Optional[int] = Field(default=None, ge=1, le=10080)
+
+
 class ShareResumeResponse(BaseModel):
-    """分享简历响应"""
+    """分享简历响应（write_token 仅在创建时返回给创建方）"""
     share_url: str
     share_id: str
     expires_at: str
+    write_token: Optional[str] = None
+
+
+def _hash_write_token(token: str) -> str:
+    """存储层只保留 write_token 的 SHA256 摘要，原文不落盘。"""
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def _verify_write_token(stored_hash: Any, provided_token: str) -> bool:
+    if not isinstance(stored_hash, str) or not stored_hash:
+        return False
+    return hmac.compare_digest(stored_hash, _hash_write_token(provided_token))
+
+
+def _resolve_expire_delta(expire_minutes: Optional[int], expire_days: int) -> timedelta:
+    return timedelta(minutes=expire_minutes) if expire_minutes is not None else timedelta(days=expire_days)
+
+
+def _assert_payload_size(resume_data: Dict[str, Any]) -> None:
+    payload_bytes = len(json.dumps(resume_data, ensure_ascii=False).encode("utf-8"))
+    if payload_bytes > MAX_SHARE_PAYLOAD_BYTES:
+        raise HTTPException(status_code=413, detail="简历体积超出临时同步上限（512KB）")
 
 
 @router.post("/share", response_model=ShareResumeResponse)
@@ -159,21 +191,16 @@ async def create_share_link(request: ShareResumeRequest):
     """
     生成分享链接
     """
-    payload_bytes = len(json.dumps(request.resume_data, ensure_ascii=False).encode("utf-8"))
-    if payload_bytes > MAX_SHARE_PAYLOAD_BYTES:
-        raise HTTPException(status_code=413, detail="简历体积超出临时同步上限（512KB）")
+    _assert_payload_size(request.resume_data)
 
     _prune_expired_shares(share_store)
 
-    # 生成高熵 URL 安全 ID
+    # 生成高熵 URL 安全 ID 与仅创建方持有的原位更新凭证（存储层只留哈希）
     share_id = secrets.token_urlsafe(9)
+    write_token = secrets.token_urlsafe(24)
 
     # 计算过期时间（CLI handoff 可传分钟级 TTL）
-    delta = (
-        timedelta(minutes=request.expire_minutes)
-        if request.expire_minutes is not None
-        else timedelta(days=request.expire_days)
-    )
+    delta = _resolve_expire_delta(request.expire_minutes, request.expire_days)
     expires_at = datetime.now() + delta
 
     # 存储分享数据
@@ -183,6 +210,7 @@ async def create_share_link(request: ShareResumeRequest):
         "created_at": datetime.now().isoformat(),
         "expires_at": expires_at.isoformat(),
         "views": 0,
+        "write_token_hash": _hash_write_token(write_token),
     }
 
     frontend_base = (os.getenv("FRONTEND_URL") or FRONTEND_URL).rstrip("/")
@@ -190,6 +218,46 @@ async def create_share_link(request: ShareResumeRequest):
 
     logger.info(f"[Share] 创建分享链接: share_id={share_id}, name={request.resume_name}")
     logger.info(f"[Share] 生成的链接: {share_url}")
+
+    return ShareResumeResponse(
+        share_url=share_url,
+        share_id=share_id,
+        expires_at=expires_at.isoformat(),
+        write_token=write_token,
+    )
+
+
+@router.put("/share/{share_id}", response_model=ShareResumeResponse)
+async def update_share_link(share_id: str, request: ShareResumeUpdateRequest):
+    """
+    原位更新分享简历：覆盖内容与续期，share_id / share_url 保持不变。
+    只读预览接口与列表接口永不返回 write_token，更新需校验创建方持有的凭证。
+    """
+    _assert_payload_size(request.resume_data)
+
+    try:
+        share_data = share_store[share_id]
+    except KeyError:
+        raise HTTPException(status_code=404, detail="分享链接不存在")
+
+    if not _verify_write_token(share_data.get("write_token_hash"), request.write_token):
+        logger.warning(f"[Share] 原位更新凭证校验失败: share_id={share_id}")
+        raise HTTPException(status_code=403, detail="write_token 无效，无法原位更新该分享链接")
+
+    # 续期：只要磁盘记录还在（未过期被清理），原位更新即重新激活同一链接
+    delta = _resolve_expire_delta(request.expire_minutes, 30)
+    expires_at = datetime.now() + delta
+
+    share_data["resume_data"] = request.resume_data
+    share_data["resume_name"] = request.resume_name
+    share_data["expires_at"] = expires_at.isoformat()
+    share_data.pop("write_token", None)  # 历史脏数据防御：原文凭证绝不持久化
+    share_store[share_id] = share_data
+
+    frontend_base = (os.getenv("FRONTEND_URL") or FRONTEND_URL).rstrip("/")
+    share_url = f"{frontend_base}/share/{share_id}"
+
+    logger.info(f"[Share] 原位更新分享链接: share_id={share_id}, name={request.resume_name}")
 
     return ShareResumeResponse(
         share_url=share_url,

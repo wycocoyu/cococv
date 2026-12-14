@@ -18,6 +18,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useEnvironment } from "@/contexts/EnvironmentContext";
 import { useLocale } from "@/contexts/LocaleContext";
 import { useCLTP } from "@/hooks/useCLTP";
+import type { AgentCardAction } from "@/services/agentStream";
 import { useRuntimeFeatures } from "@/lib/runtimeEnv";
 import { uploadResumeImageStream } from "@/lib/uploadResumeImageStream";
 import { getAuthHeaders as buildAuthHeaders } from "@/lib/authHeaders";
@@ -27,7 +28,7 @@ import {
   getSessionLimitMessage,
   isSessionLimitExceededResponse,
 } from "@/utils/sessionLimits";
-import AgentPdfPreviewPanel from "@/components/agent-chat/AgentPdfPreviewPanel";
+import AgentPdfPreviewPanel, { type WorkspaceArtifact, type WorkspaceArtifactKind } from "@/components/agent-chat/AgentPdfPreviewPanel";
 import { convertToBackendFormat } from "@/pages/Workspace/v2/utils/convertToBackend";
 import {
   DEFAULT_MENU_SECTIONS,
@@ -84,12 +85,11 @@ import EnhancedMarkdown from "@/components/chat/EnhancedMarkdown";
 import Composer from "@/components/agent-chat/Composer";
 import MessageTimeline from "@/components/agent-chat/MessageTimeline";
 import ConversationFeedbackBar from "@/components/agent-chat/ConversationFeedbackBar";
-import { buildApplyDecisionCopy, buildRejectDecisionCopy } from "@/pages/AgentChat/applyDecisionCopy";
 import StreamingLane, {
   buildVisibleConversationRun,
 } from "@/components/agent-chat/StreamingLane";
 import type { StructuredEventData } from "@/components/agent-chat/StructuredCardRegistry";
-import type { DiagnosisToolStructuredData } from "@/types/resumeDiagnosis";
+import { isResumeDiagnosisStructuredData, type DiagnosisToolStructuredData } from "@/types/resumeDiagnosis";
 import type { AskQuestionAnswer } from "@/components/agent-chat/AskQuestionContext";
 import { useTextStream } from "@/hooks/useTextStream";
 import { useToolEventRouter } from "@/hooks/agent-chat/useToolEventRouter";
@@ -98,6 +98,7 @@ import { useMessageTimeline } from "@/hooks/agent-chat/useMessageTimeline";
 import {
   extractResumeEditDiff as extractResumeEditDiffFromMarkdown,
   normalizeResumePatchValue,
+  looksLikeHtml,
   stripResumeEditMarkdown,
 } from "@/utils/resumePatch";
 import { classifyStructuredToolPresentation } from "@/utils/toolPresentation";
@@ -243,23 +244,29 @@ function normalizeImportedResumeToCanonical(
     };
   });
 
-  const experience = workList.map((item: any, index: number) => {
+  const normalizeExperiences = (items: any[], prefix: string) => items.map((item: any, index: number) => {
     const company = toText(item?.title || item?.company || item?.organization);
     const position = toText(item?.subtitle || item?.position || item?.role);
     const date = toText(item?.date || item?.duration);
     const highlights = toStringList(item?.highlights || item?.details);
+    const details = toText(item?.details);
     return {
-      id: item?.id || `exp_${opts.resumeId}_${index}`,
+      id: item?.id || `${prefix}_${opts.resumeId}_${index}`,
       company,
       position,
       date,
-      details: highlightsToHtml(highlights),
+      details: looksLikeHtml(details) ? details : highlightsToHtml(highlights),
       visible: true,
       companyLogo: toText(item?.logo) || undefined,
       companyLogoSize:
         typeof item?.logoSize === "number" ? item.logoSize : undefined,
     };
   });
+  const experience = normalizeExperiences(workList, "exp");
+  const workExperience = normalizeExperiences(
+    Array.isArray(source.workExperience) ? source.workExperience : [],
+    "work",
+  );
 
   const projects = projectsRaw.map((item: any, index: number) => {
     const name = toText(item?.title || item?.name);
@@ -268,7 +275,7 @@ function normalizeImportedResumeToCanonical(
     const highlights = toStringList(item?.highlights);
     const description = toText(item?.description);
     const htmlParts = [
-      description ? `<p>${description}</p>` : "",
+      description ? (looksLikeHtml(description) ? description : `<p>${description}</p>`) : "",
       highlights.length ? highlightsToHtml(highlights) : "",
     ].filter(Boolean);
     return {
@@ -286,7 +293,7 @@ function normalizeImportedResumeToCanonical(
     const repoItems = toStringList(item?.items || item?.highlights);
     const baseDescription = toText(item?.description);
     const description = [
-      baseDescription ? `<p>${baseDescription}</p>` : "",
+      baseDescription ? (looksLikeHtml(baseDescription) ? baseDescription : `<p>${baseDescription}</p>`) : "",
       repoItems.length ? groupedHighlightsToHtml(repoItems) : "",
     ]
       .filter(Boolean)
@@ -344,6 +351,7 @@ function normalizeImportedResumeToCanonical(
       location: toText(source.basic?.location || contact.location),
     },
     education,
+    workExperience,
     experience,
     projects,
     openSource,
@@ -486,16 +494,6 @@ function resolveImportedResumeDisplayName(data: Record<string, unknown>): string
   );
 }
 
-const CREATE_RESUME_GUIDE_TEXT = `好，把你的情况说给我就行 👇 这几个方面想说哪个说哪个（不用全说）：
-
-- **教育经历**：学校、专业、学历、时间
-- **实习经历**：公司、岗位、做了什么
-- **项目经历**：项目名、你的角色、成果
-- **个人经历**：竞赛、开源、社团等
-- **自我评价**：技能亮点、求职意向
-
-可以**一次性全发**给我、也可以**一段段拆开**给、或者先说一项（比如「我的教育经历是……」）。有现成的简历文字、直接粘进来也行。`;
-
 interface SearchResultItem {
   position?: number;
   url?: string;
@@ -546,15 +544,6 @@ interface ResumeEditDiffStructuredData {
     value?: unknown;
   };
 }
-
-// 简历导入/解析成功卡片下方的「下一步」建议 chip（点击即发送）。
-// 首位放整份优化：导入 → 一键整份优化 → 全部应用，是最短的价值闭环。
-const IMPORT_NEXT_STEP_SUGGESTIONS = [
-  "优化我的整份简历",
-  // 暂时下掉这两个入口（前端先不展示），代码保留方便以后恢复
-  // "按目标岗位 JD 帮我改简历",
-  // "帮我把经历写得更专业",
-];
 
 // 历史消息的稳定 ID：基于 (role, content, index) 的确定性哈希（FNV-1a 变体）。
 // 保存 ui_state 和恢复会话两侧必须用同一实现，meta / patch 卡才能按 id 挂回历史消息。
@@ -635,6 +624,7 @@ function CocoChatContent() {
   }, []);
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
+  const composerRef = useRef<HTMLTextAreaElement>(null);
   const [sessionsRefreshKey, setSessionsRefreshKey] = useState(0);
   const [isDesktop, setIsDesktop] = useState(true);
   const [isLoadingSession, setIsLoadingSession] = useState(false);
@@ -664,6 +654,11 @@ function CocoChatContent() {
   // 对话，PDF/缩放/滚动状态全保留，展开零等待。入口：面板头部「收起预览」，
   // 恢复：输入框工具条的低调眼睛图标。
   const [previewConcealed, setPreviewConcealed] = useState(false);
+  const [activeArtifactId, setActiveArtifactId] = useState<string>();
+  useEffect(() => {
+    setActiveArtifactId(undefined);
+    setPreviewConcealed(false);
+  }, [conversationId]);
   const previewPulseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // 简历卡片相关状态
@@ -682,6 +677,10 @@ function CocoChatContent() {
   const [resumePdfPreview, setResumePdfPreview] = useState<
     Record<string, ResumePdfPreviewState>
   >({});
+  const resumePdfPreviewRef = useRef(resumePdfPreview);
+  useEffect(() => {
+    resumePdfPreviewRef.current = resumePdfPreview;
+  }, [resumePdfPreview]);
 
   // 搜索结果相关状态
   const [searchResults, setSearchResults] = useState<
@@ -703,7 +702,7 @@ function CocoChatContent() {
   const {
     resume: contextResume,
     pendingPatches,
-    pushPatch,
+    receiveAppliedPatch,
     patchAppliedAt,
     supersedePendingPatches,
     restorePatches,
@@ -717,24 +716,6 @@ function CocoChatContent() {
   const currentAssistantMessageIdRef = useRef<string | null>(null);
   // When resume_patch events are received, skip the old cv_editor_agent edit diff path
   const hasPatchInCurrentStreamRef = useRef(false);
-  // 整份优化任务：后端在本请求收尾时发 auto_continue（还有模块没处理完）。
-  // 只记下待续跑的 next_user_input，真正发起要等当前这轮完全 finalize
-  // 完（见下方 messages 变化触发的 effect）——finalize 期间还在读
-  // currentAnswerRef/typewriter，这时候调 sendMessage 会 disconnect 当前
-  // 流、把还没读完的内容截断。next_user_input 已经带了 AUTO_CONTINUE_PREFIX
-  // 协议前缀（见 optimize_progress.py），必须原样传给 sendMessage，不能再
-  // 包一层"系统内部提示"文案——后端靠 startswith 精确匹配这个前缀。
-  const pendingAutoContinueRef = useRef<string | null>(null);
-  // 防御性上限：后端 ResumeDataStore.MAX_CONTINUE_COUNT 已经会在到顶后停发
-  // auto_continue，这里只是兜底，防止后端出 bug 时前端把自己打成死循环。
-  const autoContinueFiredCountRef = useRef(0);
-  const AUTO_CONTINUE_FRONTEND_CAP = 12;
-  // isProcessing 的实时镜像：独立review发现，如果同一次 React commit 里
-  // pendingPatches 静默轮 effect 和 auto_continue 续跑 effect 都判定
-  // "isProcessing===false"该发，两个都会调 sendMessage——后发的那个会把
-  // 先发的流 disconnect 掉。auto_continue 触发时用这个 ref（而不是闭包里的
-  // isProcessing）做二次确认，见下方 effect。
-  const isProcessingRef = useRef(false);
 
   const [activeRunId, setActiveRunId] = useState(0);
   const [activeSearchPanel, setActiveSearchPanel] =
@@ -808,6 +789,10 @@ function CocoChatContent() {
   >("entry");
   const [aiImportModalOpen, setAiImportModalOpen] = useState(false);
   const currentRunUserInputRef = useRef("");
+  const currentRunCardActionRef = useRef<AgentCardAction>();
+  useEffect(() => {
+    currentRunCardActionRef.current = undefined;
+  }, [conversationId]);
   // show_resume 触发的"弹选择面板"请求:流式中只标记,回复完整落地后再弹(Bug:提前弹卡)
   const pendingSelectorOpenRef = useRef(false);
   const [pendingResumeInput, setPendingResumeInput] = useState<string>(""); // 暂存用户输入，选择简历后继续处理
@@ -880,23 +865,26 @@ function CocoChatContent() {
   const selectedResumePdfState = selectedResumeId
     ? resumePdfPreview[selectedResumeId] || EMPTY_RESUME_PDF_STATE
     : EMPTY_RESUME_PDF_STATE;
-  const isResumePreviewActive = Boolean(selectedResumeId);
 
   const updateResumePdfState = useCallback(
     (id: string, patch: Partial<ResumePdfPreviewState>) => {
-      setResumePdfPreview((prev) => ({
-        ...prev,
+      const next = {
+        ...resumePdfPreviewRef.current,
         [id]: {
-          ...(prev[id] || EMPTY_RESUME_PDF_STATE),
+          ...(resumePdfPreviewRef.current[id] || EMPTY_RESUME_PDF_STATE),
           ...patch,
         },
-      }));
+      };
+      resumePdfPreviewRef.current = next;
+      setResumePdfPreview(next);
     },
     [],
   );
 
   const pdfRenderAbortRef = useRef<AbortController | null>(null);
-  const pdfLoadingRef = useRef<Set<string>>(new Set());
+  const pdfRenderAttemptsRef = useRef<
+    Record<string, { fingerprint: string; controller: AbortController }>
+  >({});
 
   const renderResumePdfPreview = useCallback(
     async (
@@ -906,34 +894,32 @@ function CocoChatContent() {
       },
       force = false,
     ) => {
-      console.log(
-        "[DEBUG] renderResumePdfPreview called for:",
-        resumeEntry.id,
-        "force:",
-        force,
-        "stack:",
-        new Error().stack?.split("\n").slice(2, 5).join(" <- "),
-      );
       if (!resumeEntry.resumeData) return;
       const resumeId = resumeEntry.id;
-
-      if (!force && pdfLoadingRef.current.has(resumeId)) {
-        console.log(
-          "[DEBUG] renderResumePdfPreview skipped (already loading via ref)",
-        );
+      // Saving unchanged content updates timestamps without changing the PDF.
+      const fingerprint = JSON.stringify({
+        ...resumeEntry.resumeData,
+        createdAt: undefined,
+        updatedAt: undefined,
+      });
+      const preview = resumePdfPreviewRef.current[resumeId];
+      if (
+        !force &&
+        pdfRenderAttemptsRef.current[resumeId]?.fingerprint === fingerprint &&
+        (preview?.loading || preview?.blob || preview?.error)
+      ) {
         return;
       }
-      if (!force && resumePdfPreview[resumeId]?.blob) {
-        console.log(
-          "[DEBUG] renderResumePdfPreview skipped (already has blob)",
-        );
-        return;
-      }
 
-      pdfLoadingRef.current.add(resumeId);
       pdfRenderAbortRef.current?.abort();
       const abortController = new AbortController();
+      pdfRenderAttemptsRef.current[resumeId] = { fingerprint, controller: abortController };
       pdfRenderAbortRef.current = abortController;
+      const updatePreview = (patch: Partial<ResumePdfPreviewState>) => {
+        if (pdfRenderAttemptsRef.current[resumeId]?.controller === abortController) {
+          updateResumePdfState(resumeId, patch);
+        }
+      };
       const renderTimeoutMs = 120_000;
       const timeoutId = window.setTimeout(() => {
         abortController.abort();
@@ -950,7 +936,7 @@ function CocoChatContent() {
         "我的简历",
       );
       if (!isWorkspaceResumeData(canonicalData)) {
-        updateResumePdfState(resumeEntry.id, {
+        updatePreview({
           blob: null,
           loading: false,
           progress: "",
@@ -959,7 +945,7 @@ function CocoChatContent() {
         return;
       }
 
-      updateResumePdfState(resumeEntry.id, {
+      updatePreview({
         loading: true,
         progress: "正在渲染 PDF...",
         error: null,
@@ -972,20 +958,18 @@ function CocoChatContent() {
           sessionId: renderSessionId,
           resumeId: resumeEntry.id,
           force,
-          selectedResumeId,
-          allowPdfAutoRender,
         });
         const blob = await renderPDFStream(
           backendData as any,
           backendData.sectionOrder,
           (progress) => {
-            updateResumePdfState(resumeEntry.id, { progress });
+            updatePreview({ progress });
           },
           () => {
-            updateResumePdfState(resumeEntry.id, { progress: "渲染完成" });
+            updatePreview({ progress: "渲染完成" });
           },
           (error) => {
-            updateResumePdfState(resumeEntry.id, { error });
+            updatePreview({ error });
           },
           {
             sessionId: renderSessionId,
@@ -997,7 +981,7 @@ function CocoChatContent() {
           },
         );
 
-        updateResumePdfState(resumeEntry.id, {
+        updatePreview({
           blob,
           loading: false,
           progress: "",
@@ -1006,7 +990,7 @@ function CocoChatContent() {
       } catch (error) {
         const aborted =
           error instanceof Error && error.name === "AbortError";
-        updateResumePdfState(resumeEntry.id, {
+        updatePreview({
           blob: null,
           loading: false,
           progress: "",
@@ -1018,7 +1002,6 @@ function CocoChatContent() {
         });
       } finally {
         window.clearTimeout(timeoutId);
-        pdfLoadingRef.current.delete(resumeId);
         if (pdfRenderAbortRef.current === abortController) {
           pdfRenderAbortRef.current = null;
         }
@@ -1026,11 +1009,8 @@ function CocoChatContent() {
     },
     [
       updateResumePdfState,
-      resumePdfPreview,
       currentSessionId,
       conversationId,
-      selectedResumeId,
-      allowPdfAutoRender,
     ],
   );
 
@@ -1426,20 +1406,6 @@ function CocoChatContent() {
       });
 
       setResumeData((prev) => (prev ? patchResume(prev) : prev));
-      setResumePdfPreview((prev) => {
-        const targetId = selectedResumeId || Object.keys(prev)[0];
-        if (!targetId) return prev;
-        return {
-          ...prev,
-          [targetId]: {
-            ...(prev[targetId] || EMPTY_RESUME_PDF_STATE),
-            blob: null,
-            loading: false,
-            progress: "",
-            error: null,
-          },
-        };
-      });
       setResumeError(null);
       setAllowPdfAutoRender(true);
     },
@@ -1461,9 +1427,6 @@ function CocoChatContent() {
     onError: (message) => setResumeError(message),
     onShowResumeSelector: () => {
       const text = currentRunUserInputRef.current.trim();
-      if (isCreateResumeIntentText(text)) {
-        return;
-      }
       // 「我要选择一份已有简历」「展示简历」这类纯"选择/看面板"意图不暂存：
       // 它的完成形态就是选择动作本身，选完 replay 重发只会再次触发
       // show_resume（Agent 答"面板已经打开了"，陷入循环）。选完后由
@@ -1505,15 +1468,6 @@ function CocoChatContent() {
               }
             : item,
         );
-      });
-      // 清空 PDF blob 以触发重新渲染
-      setResumePdfPreview((prev) => {
-        const targetId = selectedResumeId || Object.keys(prev)[0];
-        if (!targetId) return prev;
-        return {
-          ...prev,
-          [targetId]: { ...EMPTY_RESUME_PDF_STATE },
-        };
       });
       setAllowPdfAutoRender(true);
     },
@@ -1601,7 +1555,7 @@ function CocoChatContent() {
       if ((event as any).type === 'resume_patch') {
         hasPatchInCurrentStreamRef.current = true;
         const patch = (event as any).data ?? {}
-        pushPatch({
+        receiveAppliedPatch({
           patch_id:   patch.patch_id   ?? `patch-${Date.now()}`,
           // 与 resumeEditDiffs 一致，用 'current' 标记当前流式消息，
           // finalize 时再通过 rebindCurrentPatches 绑定到真实 message_id。
@@ -1622,22 +1576,105 @@ function CocoChatContent() {
       if ((event as any).type === 'suggestions') {
         return;
       }
-      if ((event as any).type === 'auto_continue') {
-        // 只记录，不在这里发——本请求的收尾内容（AgentEndEvent/answer）还没
-        // 走完，现在调 sendMessage 会 disconnect 掉当前还没读完的流。
-        // 真正触发在下面 messages 变化的 effect 里，等这轮真正 finalize 完。
-        const payload = (event as any).data ?? {}
-        const nextInput =
-          typeof payload?.next_user_input === 'string' ? payload.next_user_input : '';
-        if (nextInput) {
-          pendingAutoContinueRef.current = nextInput;
-        }
-        return;
-      }
       handleSSEEvent(event);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [handleSSEEvent, pushPatch]),
+    }, [handleSSEEvent, receiveAppliedPatch]),
   });
+  const { artifacts: workspaceArtifacts, artifactAliases } = useMemo(() => {
+    const artifacts = new Map<string, WorkspaceArtifact>();
+    const artifactAliases = new Map<string, string>();
+    for (const entry of loadedResumes) {
+      if (!entry.resumeData) continue;
+      const id = entry.id === selectedResumeId ? "resume-live" : `resume:${entry.id}`;
+      artifactAliases.set(`resume:${entry.id}`, id);
+      artifacts.set(id, {
+        id, kind: "resume", title: entry.name,
+        payload: entry.id === selectedResumeId ? resumeData ?? entry.resumeData : entry.resumeData,
+      });
+    }
+    const legacyArtifacts = (messageId: string): ConversationRunState["artifacts"] => [
+      ...[
+        ...diagnosisToolEvents.filter((item) => item.messageId === messageId).map((item) => ({ ...item.data })),
+        ...structuredEvents.filter((item) => item.messageId === messageId).map((item) => item.data),
+      ].map((payload, index) => ({ artifactId: `${messageId}-${payload.type}-${index}`, kind: payload.type, payload })),
+      ...searchResults.filter((item) => item.messageId === messageId).map((item) => ({
+        artifactId: `${messageId}-search`, kind: "search", payload: { ...item.data },
+      })),
+    ];
+    const sources = [
+      ...messages.flatMap((message) => (message.turnSnapshot?.artifacts ?? legacyArtifacts(message.id)).map((source) => ({ ...source, turnId: message.id }))),
+      ...(currentRunState.artifacts.length ? currentRunState.artifacts : legacyArtifacts("current")).map((source) => ({ ...source, turnId: "current" })),
+    ];
+    const representedPatches = new Map<string, string>();
+    const turnReviews = new Map<string, { id: string; patches: PendingPatch[] }>();
+    const addReviewPatch = (turnId: string, sourceId: string, patch: PendingPatch) => {
+      const existingId = representedPatches.get(patch.patch_id);
+      if (existingId) {
+        artifactAliases.set(sourceId, existingId);
+        return;
+      }
+      const review = turnReviews.get(turnId) ?? { id: sourceId, patches: [] };
+      review.patches.push(patch);
+      turnReviews.set(turnId, review);
+      representedPatches.set(patch.patch_id, review.id);
+      artifactAliases.set(sourceId, review.id);
+      artifactAliases.set(`patch:${patch.patch_id}`, review.id);
+    };
+    for (const source of sources) {
+      const { payload, artifactId: id } = source;
+      if (source.kind === "resume_diagnosis" || isResumeDiagnosisStructuredData(payload)) {
+        artifacts.set(id, { id, kind: "diagnosis", title: "诊断报告", payload });
+      } else if (source.kind === "resume_suggestions" || payload.type === "resume_suggestions") {
+        artifacts.set(id, { id, kind: "suggestions", title: "修改建议", payload });
+      } else if ((source.kind === "search" || source.kind === "search_result") && typeof payload.query === "string" && Array.isArray(payload.results)) {
+        artifacts.set(id, { id, kind: "search", title: payload.query, badge: `${payload.results.length}`, payload });
+      } else if (source.kind === "resume_patch" && typeof payload.patch_id === "string") {
+        const current = pendingPatches.find((item) => item.patch_id === payload.patch_id);
+        const patch = current ?? payload as unknown as PendingPatch;
+        addReviewPatch(current?.message_id ?? source.turnId, id, patch);
+      } else if (source.kind === "resume_generated" && payload.resume && typeof payload.resume === "object") {
+        // loadedResumes 已经注册了同一份简历（通常是 resume-live），再插一条会让产物列表
+        // 出现「产物 2」并在同一份简历上多出一条「← 返回简历」。能对上就只做别名。
+        const generated = payload.resume as Record<string, any>;
+        const existingResumes = [...artifacts.values()].filter((artifact) => artifact.kind === "resume");
+        const duplicate = existingResumes.find((artifact) => {
+          const data = artifact.payload as { id?: string; basic?: { name?: string } } | null | undefined;
+          return (typeof generated.id === "string" && data?.id === generated.id)
+            || (typeof generated.basic?.name === "string" && data?.basic?.name === generated.basic.name);
+        }) ?? existingResumes.find((artifact) => artifact.id === "resume-live") ?? existingResumes[0];
+        if (duplicate) {
+          artifactAliases.set(id, duplicate.id);
+        } else {
+          artifacts.set(id, {
+            id, kind: "resume", title: String(payload.summary || "生成的简历"),
+            payload: toCanonicalResumeData(generated, id, "生成的简历"),
+          });
+        }
+      }
+    }
+    for (const patch of pendingPatches) {
+      if (representedPatches.has(patch.patch_id)) continue;
+      addReviewPatch(patch.message_id, `patch:${patch.patch_id}`, patch);
+    }
+    for (const review of turnReviews.values()) {
+      artifacts.set(review.id, { id: review.id, kind: "diff", title: "本轮简历修改", payload: review.patches });
+    }
+    return { artifacts: [...artifacts.values()], artifactAliases };
+  }, [loadedResumes, selectedResumeId, resumeData, messages, diagnosisToolEvents, structuredEvents, searchResults, currentRunState.artifacts, pendingPatches]);
+  const isResumePreviewActive = workspaceArtifacts.length > 0;
+  const handleOpenArtifact = useCallback((kind: WorkspaceArtifactKind, artifactId?: string) => {
+    const targetId = artifactId ? artifactAliases.get(artifactId) ?? artifactId : undefined;
+    const artifact = targetId
+      ? workspaceArtifacts.find((item) => item.id === targetId)
+      : [...workspaceArtifacts].reverse().find((item) => item.kind === kind);
+    if (!artifact) return;
+    setPreviewConcealed(false);
+    setActiveArtifactId(artifact.id);
+    if (artifact.kind === "resume" && artifact.id.startsWith("resume:")) {
+      setSelectedResumeId(artifact.id.slice("resume:".length));
+    }
+  }, [workspaceArtifacts, artifactAliases]);
+
   const currentThought = useMemo(
     () => deriveThoughtText(currentRunState.process),
     [currentRunState.process],
@@ -1663,10 +1700,6 @@ function CocoChatContent() {
     () => currentRunStateRef.current?.response.sourceText ?? "",
     [],
   );
-
-  useEffect(() => {
-    isProcessingRef.current = isProcessing;
-  }, [isProcessing]);
 
   // 停止生成：通知后端中止当前流，并立即结束本地流式状态。
   // 必须定义在 useCLTP 之后——deps 里的 cancelStream 在其上方会触发 TDZ。
@@ -2121,11 +2154,6 @@ function CocoChatContent() {
       });
     }
 
-    setResumePdfPreview(prev => {
-      const targetId = selectedResumeId || Object.keys(prev)[0];
-      if (!targetId) return prev;
-      return { ...prev, [targetId]: { ...EMPTY_RESUME_PDF_STATE } };
-    });
     setAllowPdfAutoRender(true);
     // 结果直接可见：短暂高亮预览面板，引导视线看右侧刚更新
     setPreviewJustUpdated(true);
@@ -3522,6 +3550,7 @@ function CocoChatContent() {
       } as unknown as ResumeData;
 
       resumeDataRef.current = resumeDataWithMeta;
+      setResume(resumeDataWithMeta);
       setResumeData(resumeDataWithMeta);
 
       const linkedMessageId = messageId ?? `resume-select-${Date.now()}`;
@@ -3538,15 +3567,9 @@ function CocoChatContent() {
 
       setAllowPdfAutoRender(true);
       setSelectedResumeId(selectedResume.id);
+      setActiveArtifactId(`resume:${selectedResume.id}`);
+      setPreviewConcealed(false);
       setShowResumeSelector(false);
-
-      // 应用新简历数据后强制重渲 PDF 预览：
-      // 粘贴导入 / AI 编辑常是「更新现有简历（同 id）」，selectedResumeId 不变、旧 blob 有缓存，
-      // 不 force 的话 renderResumePdfPreview 会命中「already has blob」跳过，导致解析完右侧不刷新（要手动点刷新）。
-      void renderResumePdfPreview(
-        { id: selectedResume.id, resumeData: resumeDataWithMeta },
-        true,
-      );
 
       console.log(
         "[AgentChat] 简历已加载到对话区:",
@@ -3554,7 +3577,7 @@ function CocoChatContent() {
         selectedResume.name,
       );
     },
-    [user?.id, renderResumePdfPreview],
+    [user?.id, setResume],
   );
 
   // generate_resume 生成的简历：自动落地到右侧预览（生成即所见，复用导入链路）
@@ -3563,7 +3586,7 @@ function CocoChatContent() {
     if (!generated) return;
     void (async () => {
       try {
-        const resumeId = `resume_latex_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
+        const resumeId = selectedResumeId || `resume_latex_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
         const displayName = resolveImportedResumeDisplayName(
           generated as unknown as Record<string, unknown>,
         );
@@ -3586,18 +3609,7 @@ function CocoChatContent() {
   const handleContinueEditCarry = useCallback(() => {
     if (carryResumePrompt) {
       void applyResumeToChat(carryResumePrompt);
-      // 加一条引导消息进入对话态，避免继续停在空态卡片
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-          role: "assistant",
-          content: `已加载「${carryResumePrompt.name || "你的简历"}」，右侧可以看到。建议先一键优化整份，或点下方直接开始 👇`,
-          timestamp: new Date().toISOString(),
-          // 主动给一个主动作（首个为主 CTA），而不是让用户做「想优化哪部分」的选择题
-          meta: { suggestions: ["优化整份简历", "帮我体检一下简历", "只优化某一段"] },
-        },
-      ]);
+      toast.success(`已加载「${carryResumePrompt.name || "你的简历"}」`);
     }
     setCarryResumePrompt(null);
   }, [carryResumePrompt, applyResumeToChat]);
@@ -3638,48 +3650,15 @@ function CocoChatContent() {
         setCurrentResumeId(saved.id);
         await applyResumeToChat(saved);
 
-        const assistantMsg: Message = {
-          id: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-          role: "assistant",
-          content: `已通过 AI 智能导入简历「${saved.name}」，右侧可预览。你可以继续告诉我需要优化哪些内容。`,
-          timestamp: new Date().toISOString(),
-          meta: {
-            importSuccess: {
-              name: saved.name,
-              suggestions: IMPORT_NEXT_STEP_SUGGESTIONS,
-            },
-          },
-        };
-        setMessages((prev) => {
-          const updated = [...prev, assistantMsg];
-          const validConversationId =
-            conversationId?.trim() || currentSessionId || `conv-${Date.now()}`;
-          void persistSessionSnapshot(validConversationId, updated, false);
-          return updated;
-        });
+        toast.success(`已导入简历「${saved.name}」`);
         setResumeError(null);
       } catch (error) {
         console.error("[AgentChat] AI 导入简历失败:", error);
         setResumeError("AI 导入简历失败，请稍后重试。");
       }
     },
-    [
-      applyResumeToChat,
-      conversationId,
-      currentSessionId,
-      persistSessionSnapshot,
-    ],
+    [applyResumeToChat],
   );
-
-  // 导入失败重试：按失败消息 id 存重发闭包（图片/文件路径），点「重试」重发同一份文件
-  const importRetryMapRef = useRef<Map<string, () => void>>(new Map());
-  const handleImportRetry = useCallback((msgId: string) => {
-    const retry = importRetryMapRef.current.get(msgId);
-    if (retry) {
-      importRetryMapRef.current.delete(msgId);
-      retry();
-    }
-  }, []);
 
   const importPastedResumeInChat = useCallback(
     async (
@@ -3690,25 +3669,8 @@ function CocoChatContent() {
       isFirstMessage: boolean,
       validConversationId: string,
     ) => {
-      const parsingMsgId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-      const parseStartedAt = Date.now();
-      const parsingAssistantMsg: Message = {
-        id: parsingMsgId,
-        role: "assistant",
-        content: "正在 AI 解析简历内容、请稍候（长文本可能需要几十秒）…",
-        timestamp: new Date().toISOString(),
-        meta: {
-          pasteImportParsing: true,
-          parseStartedAt,
-        },
-      };
-      const messagesWithParsing = [...nextMessages, parsingAssistantMsg];
-      setMessages(messagesWithParsing);
-      await persistSessionSnapshot(
-        validConversationId,
-        messagesWithParsing,
-        isFirstMessage,
-      );
+      setMessages(nextMessages);
+      await persistSessionSnapshot(validConversationId, nextMessages, isFirstMessage);
 
       setIsPasteImporting(true);
       setResumeError(null);
@@ -3738,55 +3700,13 @@ function CocoChatContent() {
         setCurrentResumeId(saved.id);
         await applyResumeToChat(saved, userMessageId);
 
-        const successContent = canUpdateExisting
-          ? `已将粘贴内容解析并写入当前简历「${saved.name}」，右侧可预览。如需继续优化某段经历，直接告诉我即可。`
-          : `已通过 AI 解析导入简历「${saved.name}」，右侧可预览。你可以继续告诉我需要优化哪些内容。`;
-
-        setMessages((prev) => {
-          const updated = prev.map((msg) =>
-            msg.id === parsingMsgId
-              ? {
-                  ...msg,
-                  content: successContent,
-                  timestamp: new Date().toISOString(),
-                  meta: {
-                    pasteImportParsing: false,
-                    parseStartedAt,
-                    parseElapsedMs: Date.now() - parseStartedAt,
-                    importSuccess: {
-                      name: saved.name,
-                      suggestions: IMPORT_NEXT_STEP_SUGGESTIONS,
-                    },
-                  },
-                }
-              : msg,
-          );
-          void persistSessionSnapshot(validConversationId, updated, false);
-          return updated;
-        });
+        toast.success(`已${canUpdateExisting ? "更新" : "导入"}简历「${saved.name}」`);
       } catch (error) {
         console.error("[AgentChat] 对话粘贴导入失败:", error);
         const errText =
           error instanceof Error ? error.message : "简历解析失败，请稍后重试。";
         setResumeError(errText);
-        setMessages((prev) => {
-          const updated = prev.map((msg) =>
-            msg.id === parsingMsgId
-              ? {
-                  ...msg,
-                  content: `简历解析失败：${errText}。你也可以点击「展示简历」→「导入简历」重试。`,
-                  timestamp: new Date().toISOString(),
-                  meta: {
-                    pasteImportParsing: false,
-                    parseStartedAt,
-                    parseElapsedMs: Date.now() - parseStartedAt,
-                  },
-                }
-              : msg,
-          );
-          void persistSessionSnapshot(validConversationId, updated, false);
-          return updated;
-        });
+        toast.error(errText);
       } finally {
         setIsPasteImporting(false);
       }
@@ -3834,27 +3754,7 @@ function CocoChatContent() {
       if (!currentSessionId) {
         setCurrentSessionId(validConversationId);
       }
-      if (isFirstMessage) {
-        await persistSessionSnapshot(validConversationId, nextMessages, true);
-      }
-
-      // 解析动画消息
-      const parsingMsgId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-      const parseStartedAt = Date.now();
-      const parsingAssistantMsg: Message = {
-        id: parsingMsgId,
-        role: "assistant",
-        content: "正在识别图片中的简历内容、请稍候（约十几秒）…",
-        timestamp: new Date().toISOString(),
-        meta: { pasteImportParsing: true, parseStartedAt },
-      };
-      const messagesWithParsing = [...nextMessages, parsingAssistantMsg];
-      setMessages(messagesWithParsing);
-      await persistSessionSnapshot(
-        validConversationId,
-        messagesWithParsing,
-        isFirstMessage,
-      );
+      await persistSessionSnapshot(validConversationId, nextMessages, isFirstMessage);
 
       setIsPasteImporting(true);
       setResumeError(null);
@@ -3895,33 +3795,7 @@ function CocoChatContent() {
         setCurrentResumeId(saved.id);
         await applyResumeToChat(saved, uniqueId);
 
-        const successContent =
-          `已识别并导入简历「${saved.name}」，右侧可预览。你可以继续告诉我要优化哪些内容。` +
-          (skipped > 0
-            ? `（一次最多解析 2 张，已忽略多余 ${skipped} 张）`
-            : "");
-        setMessages((prev) => {
-          const updated = prev.map((msg) =>
-            msg.id === parsingMsgId
-              ? {
-                  ...msg,
-                  content: successContent,
-                  timestamp: new Date().toISOString(),
-                  meta: {
-                    pasteImportParsing: false,
-                    parseStartedAt,
-                    parseElapsedMs: Date.now() - parseStartedAt,
-                    importSuccess: {
-                      name: saved.name,
-                      suggestions: IMPORT_NEXT_STEP_SUGGESTIONS,
-                    },
-                  },
-                }
-              : msg,
-          );
-          void persistSessionSnapshot(validConversationId, updated, false);
-          return updated;
-        });
+        toast.success(`已识别并导入简历「${saved.name}」${skipped > 0 ? `（已忽略多余 ${skipped} 张）` : ""}`);
       } catch (error) {
         console.error("[AgentChat] 图片简历识别失败:", error);
         const errText =
@@ -3932,28 +3806,8 @@ function CocoChatContent() {
           progress: "",
           error: errText,
         });
-        // 存重试闭包：重发同一批图片，失败不静默、一键可重试
-        importRetryMapRef.current.set(parsingMsgId, () => {
-          void importResumeImagesInChat(userMessage, picked);
-        });
-        setMessages((prev) => {
-          const updated = prev.map((msg) =>
-            msg.id === parsingMsgId
-              ? {
-                  ...msg,
-                  content: `图片识别失败：${errText}`,
-                  timestamp: new Date().toISOString(),
-                  meta: {
-                    pasteImportParsing: false,
-                    parseStartedAt,
-                    parseElapsedMs: Date.now() - parseStartedAt,
-                    importRetry: true,
-                  },
-                }
-              : msg,
-          );
-          void persistSessionSnapshot(validConversationId, updated, false);
-          return updated;
+        toast.error(errText, {
+          action: { label: "重试", onClick: () => { void importResumeImagesInChat(userMessage, picked); } },
         });
       } finally {
         setIsPasteImporting(false);
@@ -3999,18 +3853,7 @@ function CocoChatContent() {
       }
       if (!currentSessionId) setCurrentSessionId(validConversationId);
 
-      const parsingMsgId = `${Date.now()}-p`;
-      const parseStartedAt = Date.now();
-      const parsingMsg: Message = {
-        id: parsingMsgId,
-        role: "assistant",
-        content: "正在解析简历文件、请稍候…",
-        timestamp: new Date().toISOString(),
-        meta: { pasteImportParsing: true, parseStartedAt },
-      };
-      const withParsing = [...nextMessages, parsingMsg];
-      setMessages(withParsing);
-      await persistSessionSnapshot(validConversationId, withParsing, isFirstMessage);
+      await persistSessionSnapshot(validConversationId, nextMessages, isFirstMessage);
 
       setIsPasteImporting(true);
       setResumeError(null);
@@ -4051,56 +3894,15 @@ function CocoChatContent() {
         const saved = await saveResume(canonical, resumeEntryId);
         setCurrentResumeId(saved.id);
         await applyResumeToChat(saved, uniqueId);
-        setMessages((prev) => {
-          const updated = prev.map((msg) =>
-            msg.id === parsingMsgId
-              ? {
-                  ...msg,
-                  content: `已解析导入简历「${saved.name}」，右侧可预览。`,
-                  timestamp: new Date().toISOString(),
-                  meta: {
-                    pasteImportParsing: false,
-                    parseStartedAt,
-                    parseElapsedMs: Date.now() - parseStartedAt,
-                    importSuccess: {
-                      name: saved.name,
-                      suggestions: IMPORT_NEXT_STEP_SUGGESTIONS,
-                    },
-                  },
-                }
-              : msg,
-          );
-          void persistSessionSnapshot(validConversationId, updated, false);
-          return updated;
-        });
+        toast.success(`已导入简历「${saved.name}」`);
       } catch (error) {
         console.error("[AgentChat] 简历文件解析失败:", error);
         const errText =
           error instanceof Error ? error.message : "简历解析失败，请稍后重试。";
         setResumeError(errText);
         updateResumePdfState(resumeEntryId, { loading: false, progress: "", error: errText });
-        // 存重试闭包：重发同一份文件，失败不静默、一键可重试
-        importRetryMapRef.current.set(parsingMsgId, () => {
-          void importResumeFileInChat(file);
-        });
-        setMessages((prev) => {
-          const updated = prev.map((msg) =>
-            msg.id === parsingMsgId
-              ? {
-                  ...msg,
-                  content: `简历解析失败：${errText}`,
-                  timestamp: new Date().toISOString(),
-                  meta: {
-                    pasteImportParsing: false,
-                    parseStartedAt,
-                    parseElapsedMs: Date.now() - parseStartedAt,
-                    importRetry: true,
-                  },
-                }
-              : msg,
-          );
-          void persistSessionSnapshot(validConversationId, updated, false);
-          return updated;
+        toast.error(errText, {
+          action: { label: "重试", onClick: () => { void importResumeFileInChat(file); } },
         });
       } finally {
         setIsPasteImporting(false);
@@ -4120,25 +3922,6 @@ function CocoChatContent() {
     ],
   );
 
-  const handleCreateResume = useCallback(() => {
-    setShowResumeSelector(false);
-    setPendingResumeInput("");
-    const assistantMsg: Message = {
-      id: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-      role: "assistant",
-      content: CREATE_RESUME_GUIDE_TEXT,
-      timestamp: new Date().toISOString(),
-    };
-    setMessages((prev) => {
-      const updated = [...prev, assistantMsg];
-      const validConversationId =
-        conversationId?.trim() || currentSessionId || `conv-${Date.now()}`;
-      void persistSessionSnapshot(validConversationId, updated, prev.length === 0);
-      return updated;
-    });
-    setResumeError(null);
-  }, [conversationId, currentSessionId, persistSessionSnapshot]);
-
   const sendUserTextMessage = useCallback(
     async (
       userMessage: string,
@@ -4149,6 +3932,7 @@ function CocoChatContent() {
       // 用户只说过一次话,时间线不该出现第二个一模一样的气泡
       // (2026-07-13 实测截图追踪问题 2)
       silentUserBubble?: boolean,
+      action?: AgentCardAction,
     ) => {
       if (
         (!userMessage.trim() && (!attachments || attachments.length === 0)) ||
@@ -4156,19 +3940,10 @@ function CocoChatContent() {
       )
         return;
 
-      // 真实用户主动发的一轮：清掉上一次整份优化任务遗留的自动续跑状态。
-      // 独立review发现：不清会导致 (a) 防御性计数跨任务累加，同一个标签页
-      // 里第2、3个整份优化任务提前撞上前端防御性上限，被早已收尾的旧任务
-      // "borrow"掉续跑额度；(b) 某次 auto_continue 因命中 finalizeMessage
-      // 的空内容分支而没被消费，错误地黏到下一条不相关的用户消息后触发。
-      // 放在函数最前面、早于所有分支 return，覆盖粘贴导入/创建简历等
-      // 不经过 agent stream 的分支。
-      pendingAutoContinueRef.current = null;
-      autoContinueFiredCountRef.current = 0;
-
+      currentRunCardActionRef.current = action;
       const trimmedMessage = userMessage.trim();
       const pasteResumeText =
-        !attachments || attachments.length === 0
+        !action && (!attachments || attachments.length === 0)
           ? extractPasteImportResumeText(trimmedMessage)
           : null;
 
@@ -4216,61 +3991,6 @@ function CocoChatContent() {
       if (!isSelectExistingResumeIntentText(trimmedMessage)) {
         setShowResumeSelector(false);
       }
-
-      // 独立review发现的真实bug：这条固定模板回复只按文本正则触发，从不检查
-      // 简历面板里是不是已经有简历——用户已经加载/上传过简历，再说一句带
-      // "创建/生成简历"字样的话（哪怕本意是别的），也会被这里硬生生打断成
-      // 一段罐头文案，完全绕过了后端 manus.py 里本来就有的、真正会检查
-      // "当前 context 中还没有简历内容"这个条件的 agent 推理。加一道同款的
-      // "面板里已有简历"判断——已经有简历就不走这条快捷方式，让消息正常
-      // 发给 agent，由它自己根据真实状态判断怎么回（用户明确要的效果）。
-      const hasResumeContextForCreateIntent =
-        !!resumeDataRef.current ||
-        loadedResumes.some((item) => !!item.resumeData);
-      if (
-        isCreateResumeIntentText(trimmedMessage) &&
-        (!attachments || attachments.length === 0) &&
-        !hasResumeContextForCreateIntent
-      ) {
-        const uniqueId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-        const userMessageEntry: Message = {
-          id: uniqueId,
-          role: "user",
-          content: userMessage,
-          timestamp: new Date().toISOString(),
-        };
-        const nextMessages = [...messages, userMessageEntry];
-        const isFirstMessage = messages.length === 0;
-        setMessages(nextMessages);
-
-        let validConversationId = conversationId;
-        if (!validConversationId || validConversationId.trim() === "") {
-          validConversationId = `conv-${Date.now()}`;
-          setConversationId(validConversationId);
-        }
-        if (!currentSessionId) {
-          setCurrentSessionId(validConversationId);
-        }
-        const assistantMsg: Message = {
-          id: `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-          role: "assistant",
-          content: CREATE_RESUME_GUIDE_TEXT,
-          timestamp: new Date().toISOString(),
-        };
-        const finalMessages = [...nextMessages, assistantMsg];
-        setMessages(finalMessages);
-        await persistSessionSnapshot(
-          validConversationId,
-          finalMessages,
-          isFirstMessage,
-        );
-        setResumeError(null);
-        return;
-      }
-
-      const hasResumeContext =
-        !!resumeDataRef.current ||
-        loadedResumes.some((item) => !!item.resumeData);
 
       const uniqueId = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
       currentRunUserInputRef.current = userMessage.trim();
@@ -4357,7 +4077,7 @@ function CocoChatContent() {
         resumeDataOverride !== undefined
           ? resumeDataOverride
           : resumeDataRef.current;
-      await sendMessage(userMessage, effectiveResumeData);
+      await sendMessage(userMessage, effectiveResumeData, action);
     },
     [
       isProcessing,
@@ -4366,11 +4086,35 @@ function CocoChatContent() {
       currentSessionId,
       persistSessionSnapshot,
       sendMessage,
-      loadedResumes,
       importPastedResumeInChat,
       isPasteImporting,
     ],
   );
+
+  const handleCreateResume = useCallback(() => {
+    setShowResumeSelector(false);
+    setPendingResumeInput("");
+    void sendUserTextMessage("我想从零做一份简历");
+  }, [sendUserTextMessage]);
+
+  const createRequestInitializedRef = useRef(false);
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    if (params.get("mode") !== "create") {
+      createRequestInitializedRef.current = false;
+      return;
+    }
+    if (
+      !initialSessionResolved ||
+      isLoadingSession ||
+      params.get("sessionId") ||
+      messages.length > 0 ||
+      createRequestInitializedRef.current
+    ) return;
+
+    createRequestInitializedRef.current = true;
+    handleCreateResume();
+  }, [location.search, initialSessionResolved, isLoadingSession, messages.length, handleCreateResume]);
 
   // Asking 模式提交：把用户逐项选择的结果拼成结构化文本，作为下一轮 prompt 发出去。
   // agent 在新一轮里读到答案 + ResumeDataStore 里 progress 仍保留该模块 pending，
@@ -4390,7 +4134,12 @@ function CocoChatContent() {
       // bypassProcessingGuard=true：选择框提交是"回复 agent 的提问"，此时
       // isProcessing 可能还是 true（后端 FINISHED 但前端 SSE 收尾状态更新有
       // 延迟），走正常 guard 会被挡住静默 return——用户实测"提交无反应"。
-      void sendUserTextMessage(message, undefined, undefined, true);
+      const actionType = currentRunCardActionRef.current?.type;
+      const action: AgentCardAction | undefined =
+        actionType === "collect_facts" || actionType === "apply_all"
+          ? { type: "submit_facts" }
+          : undefined;
+      void sendUserTextMessage(message, undefined, undefined, true, undefined, action);
     },
     [askQuestionSubmitted, sendUserTextMessage],
   );
@@ -4429,177 +4178,6 @@ function CocoChatContent() {
     [applyResumeToChat, pendingResumeInput, sendUserTextMessage],
   );
 
-  // 首页 hero 输入框带来的第一条消息：会话就绪后自动发出一次。
-  // 复用 sendUserTextMessage（其内部会自动识别粘贴的简历文本并走解析），不新建平行链路。
-  // 必须放在 sendUserTextMessage 定义之后，否则依赖数组会在 TDZ 中访问它而报错。
-  // 优化对比卡收尾：本批全部处理完（无 pending）且至少应用了一处 → 插入收尾卡（下载 PDF / 去编辑器）
-  const prevPendingCountRef = useRef(0);
-  // 已经记录进气泡的 patch_id：用来算「本批新处理」的 patch，避免气泡数字
-  // 用全会话累计（原来第二批点 1 处会显示「4 处」）+ 让气泡只描述本批改动。
-  const recordedPatchIdsRef = useRef<Set<string>>(new Set());
-  useEffect(() => {
-    const pendingCount = pendingPatches.filter((p) => p.status === "pending").length;
-    const newlyApplied = pendingPatches.filter(
-      (p) => p.status === "applied" && !recordedPatchIdsRef.current.has(p.patch_id),
-    );
-    const newlyRejected = pendingPatches.filter(
-      (p) => p.status === "rejected" && !recordedPatchIdsRef.current.has(p.patch_id),
-    );
-    // 点击即对话（specs/2026-07-15-点击即对话-统一交互原则 P1）：全部拒绝
-    // 也是用户完成的一个决定，留一条气泡记录（不发轮、不出收尾卡）。
-    if (
-      prevPendingCountRef.current > 0 &&
-      pendingCount === 0 &&
-      newlyApplied.length === 0 &&
-      newlyRejected.length > 0
-    ) {
-      const rejectedCount = newlyRejected.length;
-      newlyRejected.forEach((p) => recordedPatchIdsRef.current.add(p.patch_id));
-      setMessages((prev) => [
-        ...prev,
-        {
-          id: `${Date.now()}-patches-rejected`,
-          role: "user",
-          content: buildRejectDecisionCopy(rejectedCount),
-          timestamp: new Date().toISOString(),
-        },
-      ]);
-    }
-    if (prevPendingCountRef.current > 0 && pendingCount === 0 && newlyApplied.length > 0) {
-      const appliedCount = newlyApplied.length;
-      const rejectedCount = newlyRejected.length;
-      const appliedSummaries = newlyApplied.map((p) => p.summary);
-      [...newlyApplied, ...newlyRejected].forEach((p) =>
-        recordedPatchIdsRef.current.add(p.patch_id),
-      );
-      // 点击即对话 P1：应用（含「全部应用」）是用户的决定，先落一条用户
-      // 气泡（复用 summary 说清具体改了什么），下面的收尾卡与 LLM 静默收尾
-      // 轮自然成为对它的回应。
-      const decisionMsg: Message = {
-        id: `${Date.now()}-patches-applied`,
-        role: "user",
-        content: buildApplyDecisionCopy(appliedSummaries, rejectedCount),
-        timestamp: new Date().toISOString(),
-      };
-      // 瘦身版收尾卡:只留功能入口(下载/再优化/精修),"说什么"交给下面的 LLM 收尾轮
-      const doneMsg: Message = {
-        id: `${Date.now()}-apply-done`,
-        role: "assistant",
-        content: `已应用 ${appliedCount} 处优化，右侧预览已更新。`,
-        timestamp: new Date().toISOString(),
-        meta: { applyDone: { count: appliedCount } },
-      };
-      setMessages((prev) => {
-        const updated = [...prev, decisionMsg, doneMsg];
-        const sid = conversationId?.trim() || currentSessionId;
-        if (sid) void persistSessionSnapshot(sid, updated, false);
-        return updated;
-      });
-      // 静默触发一条 Agent 轮(不渲染用户气泡):让 Coco 基于本轮真实 diff
-      // 说收尾话 + 给贴合改动的动态建议,替代原先写死的三个打磨 chip
-      if (!isProcessing) {
-        // 静默轮同样必须走完整的新轮初始化:此前裸调 sendMessage 导致
-        // streamRunRef 不推进,finalizeMessage 的同 run 判重把收尾轮的
-        // finalize 直接吞掉,总结正文永远落不进时间线(2026-07-10 实测)。
-        isFinalizedRef.current = false;
-        pendingFinalizeAfterTypewriterRef.current = false;
-        const nextRunId = startNewRun();
-        setActiveRunId(nextRunId);
-        lastDoneRunRef.current = -1;
-        currentProcessNodesRef.current = [];
-        currentRunUserInputRef.current = "";
-        hasPatchInCurrentStreamRef.current = false;
-        currentAssistantMessageIdRef.current = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-        setSearchResults((prev) => prev.filter((item) => item.messageId !== "current"));
-        setLoadedResumes((prev) => prev.filter((item) => item.messageId !== "current"));
-        setResumeEditDiffs((prev) => prev.filter((item) => item.messageId !== "current"));
-        setDiagnosisToolEvents((prev) => prev.filter((item) => item.messageId !== "current"));
-        setStructuredEvents((prev) => prev.filter((item) => item.messageId !== "current"));
-        void sendMessage(
-          `[系统内部提示,不要向用户复述本条] 用户刚刚应用了 ${appliedCount} 处简历修改：${appliedSummaries.join("；")}。` +
-            "你的回复必须以「Response: 」开头,包含两部分,顺序固定:" +
-            "第一部分(必须有,禁止为空,禁止只输出建议标记):用 1-2 句自然的话告诉用户这次实际改好了什么" +
-            "(基于会话里真实发生的修改点名具体段落,例如「美团那段的量化数据补上了,项目描述也更突出成果了」,不要泛泛而谈);" +
-            '第二部分:另起一行,基于刚才改动给 1-3 条贴合的下一步建议按钮,格式:%%SUGGESTIONS%%[{"text":"按钮文字","msg":"点击后发送的话"}]%%END%%。' +
-            "不要调用任何工具。",
-          resumeDataRef.current,
-        );
-      }
-    }
-    prevPendingCountRef.current = pendingCount;
-    // startNewRun/setter 均只操作 ref 或为稳定引用,不列入 deps 避免每渲染重跑
-  }, [pendingPatches, conversationId, currentSessionId, persistSessionSnapshot, isProcessing, sendMessage]);
-
-  // 整份优化任务续跑：上一轮真正 finalize 完（!isProcessing 且最后一条落进
-  // messages 的是 assistant 消息）之后，如果攒了 auto_continue 待续跑输入，
-  // 静默发起下一轮——不渲染用户气泡，用户感知不到这是"又发了一条消息"，
-  // 跟手动回复"继续优化"效果一样，只是自动做的。见设计方案七点五
-  // （前端消费 AutoContinueEvent，此前是已知缺口）。
-  //
-  // 注意：finalizeMessage 有几条"内容为空/重复签名/陈旧diff"分支会在不
-  // append messages 的情况下直接 finalizeStream()（isProcessing→false）；
-  // 命中这些分支时 last 仍是上一条 assistant 消息，下面的判断依然会放行
-  // 触发续跑——这是有意为之（真实发生过 auto_continue 的场景理应继续），
-  // 不是判断漏了这些分支。
-  useEffect(() => {
-    if (!pendingAutoContinueRef.current) return;
-    if (isProcessing) return;
-    const last = messages[messages.length - 1];
-    if (!last || last.role !== "assistant") return;
-
-    // 独立review发现的竞态：同一次 commit 里，如果 pendingPatches 静默轮
-    // effect 也判定该发（它先于本 effect 定义，会先跑），两边都读到
-    // isProcessing===false，都会调 sendMessage，后发的这个会把先发的流
-    // disconnect 掉。延后一个宏任务，让对方 sendMessage 里同步调用的
-    // setIsProcessing(true) 先落地，再用实时 ref 复核一次。
-    const timer = window.setTimeout(() => {
-      if (isProcessingRef.current) return; // 另一个静默轮已经在跑，这次让它，ref 留着下次重试
-      // 上一轮还有未落地的正文(打字机/finalize 定时器进行中):现在发新轮会
-      // resetStreamBuffers 把它截断——2026-07-13 实测丢字"…推进到下一个模"。
-      // pending 留着,finalize append 消息后本 effect 会因 messages 变化重跑。
-      // (内容为空时不拦:agent_error/空回答的续跑维持原"有意放行"语义)
-      if (
-        pendingFinalizeAfterTypewriterRef.current &&
-        (readLiveAnswer().trim() || readLiveThought().trim())
-      ) {
-        return;
-      }
-      if (autoContinueFiredCountRef.current >= AUTO_CONTINUE_FRONTEND_CAP) {
-        console.warn(
-          "[AgentChat] auto_continue 前端防御性上限触发，停止自动续跑",
-          { fired: autoContinueFiredCountRef.current },
-        );
-        pendingAutoContinueRef.current = null;
-        return;
-      }
-      const nextInput = pendingAutoContinueRef.current;
-      if (!nextInput) return;
-      pendingAutoContinueRef.current = null;
-      autoContinueFiredCountRef.current += 1;
-
-      // 静默轮同样必须走完整的新轮初始化（同上方 pendingPatches 静默轮的
-      // 教训：裸调 sendMessage 会导致 streamRunRef 不推进，finalize 被同
-      // run 判重吞掉）。
-      isFinalizedRef.current = false;
-      pendingFinalizeAfterTypewriterRef.current = false;
-      const nextRunId = startNewRun();
-      setActiveRunId(nextRunId);
-      lastDoneRunRef.current = -1;
-      currentProcessNodesRef.current = [];
-      currentRunUserInputRef.current = "";
-      hasPatchInCurrentStreamRef.current = false;
-      currentAssistantMessageIdRef.current = `${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
-      setSearchResults((prev) => prev.filter((item) => item.messageId !== "current"));
-      setLoadedResumes((prev) => prev.filter((item) => item.messageId !== "current"));
-      setResumeEditDiffs((prev) => prev.filter((item) => item.messageId !== "current"));
-      setDiagnosisToolEvents((prev) => prev.filter((item) => item.messageId !== "current"));
-      setStructuredEvents((prev) => prev.filter((item) => item.messageId !== "current"));
-      // next_user_input 已带 AUTO_CONTINUE_PREFIX，原样传给后端，不能再包装。
-      void sendMessage(nextInput, resumeDataRef.current);
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, [messages, isProcessing, sendMessage]);
-
   const heroInitialConsumedRef = useRef(false);
   useEffect(() => {
     if (heroInitialConsumedRef.current || !initialSessionResolved) return;
@@ -4619,8 +4197,6 @@ function CocoChatContent() {
     heroInitialConsumedRef.current = true;
     sessionStorage.removeItem("agent_initial_text");
     if (openJd) {
-      // 首页「按 JD 改简历」chip：先落成一轮对话（用户消息 + AI 引导回复），
-      // 再在下方弹出 JD 优化交互卡——避免停在空态首页、卡片突兀浮底。
       sessionStorage.removeItem("agent_open_jd_card");
       const ts = Date.now();
       const jdMessages: Message[] = [
@@ -4628,13 +4204,6 @@ function CocoChatContent() {
           id: `${ts}-jd-q`,
           role: "user",
           content: "按目标岗位 JD 帮我改简历",
-          timestamp: new Date().toISOString(),
-        },
-        {
-          id: `${ts}-jd-a`,
-          role: "assistant",
-          content:
-            "好的！请把你的简历和目标岗位的 JD（职位描述）发我，我来帮你逐条对齐、重写亮点、补齐匹配关键词 👇",
           timestamp: new Date().toISOString(),
         },
       ];
@@ -4696,18 +4265,7 @@ function CocoChatContent() {
       }
       if (!currentSessionId) setCurrentSessionId(validConversationId);
 
-      const parsingMsgId = `${userBubbleId}-parsing`;
-      const parseStartedAt = Date.now();
-      const parsingMsg: Message = {
-        id: parsingMsgId,
-        role: "assistant",
-        content: "正在解析简历文件、请稍候…",
-        timestamp: new Date().toISOString(),
-        meta: { pasteImportParsing: true, parseStartedAt },
-      };
-      const withParsing = [...nextMessages, parsingMsg];
-      setMessages(withParsing);
-      await persistSessionSnapshot(validConversationId, withParsing, isFirstMessage);
+      await persistSessionSnapshot(validConversationId, nextMessages, isFirstMessage);
 
       try {
         const attachmentBlocks: string[] = [];
@@ -4852,9 +4410,7 @@ function CocoChatContent() {
         const finalMessage = attachmentBlocks.length
           ? `${baseMessage}\n\n${attachmentBlocks.join("\n\n")}`
           : baseMessage;
-        // 解析完成：移除解析占位，触发 Agent 真实一轮。用户气泡已在上方展示，
-        // silentUserBubble=true 让 sendUserTextMessage 不再重复上气泡。
-        setMessages((prev) => prev.filter((m) => m.id !== parsingMsgId));
+        // The upload's user message is already visible, so do not append it twice.
         await sendUserTextMessage(
           finalMessage,
           attachmentsToProcess,
@@ -4867,27 +4423,9 @@ function CocoChatContent() {
         const errText =
           error instanceof Error ? error.message : "文件上传失败，请稍后重试";
         setResumeError(errText);
-        // 解析占位转失败态 + 存重试闭包（与图片/文件导入同款，失败不静默、一键可重试）
-        importRetryMapRef.current.set(parsingMsgId, () => {
-          void submitMessageWithAttachments(userMessage, attachmentsToProcess);
+        toast.error(errText, {
+          action: { label: "重试", onClick: () => { void submitMessageWithAttachments(userMessage, attachmentsToProcess); } },
         });
-        setMessages((prev) =>
-          prev.map((m) =>
-            m.id === parsingMsgId
-              ? {
-                  ...m,
-                  content: `简历解析失败：${errText}`,
-                  timestamp: new Date().toISOString(),
-                  meta: {
-                    pasteImportParsing: false,
-                    parseStartedAt,
-                    parseElapsedMs: Date.now() - parseStartedAt,
-                    importRetry: true,
-                  },
-                }
-              : m,
-          ),
-        );
       } finally {
         setIsUploadingFile(false);
       }
@@ -5157,6 +4695,7 @@ function CocoChatContent() {
       isResumePreviewActive={isResumePreviewActive}
       pendingAttachments={pendingAttachments}
       fileInputRef={fileInputRef}
+      textareaRef={composerRef}
       onSubmit={handleSubmit}
       onInputChange={setInput}
       onKeyDown={handleComposerKeyDown}
@@ -5173,7 +4712,7 @@ function CocoChatContent() {
         if (current) {
           setSelectedResumeId(current.id);
           setAllowPdfAutoRender(true);
-          void renderResumePdfPreview(current, true);
+          void renderResumePdfPreview(current);
           return;
         }
         // 一份简历都没有时，才打开选择器让用户创建 / 导入 / 选择
@@ -5181,7 +4720,7 @@ function CocoChatContent() {
         setShowResumeSelector(true);
       }}
       onStop={handleStopGeneration}
-      previewConcealed={Boolean(selectedResumeId) && previewConcealed}
+      previewConcealed={isResumePreviewActive && previewConcealed}
       onRevealPreview={() => setPreviewConcealed(false)}
     />
   );
@@ -5324,6 +4863,8 @@ function CocoChatContent() {
                   ))}
 
                 <MessageTimeline
+                  preferWorkspaceArtifacts
+                  onOpenArtifact={handleOpenArtifact}
                   messages={messages}
                   loadedResumes={loadedResumes}
                   searchResults={searchResults}
@@ -5334,9 +4875,9 @@ function CocoChatContent() {
                   copiedId={copiedId}
                   stripResumeEditMarkdown={stripResumeEditMarkdown}
                   onSetCopiedId={setCopiedId}
-                  onImportRetry={handleImportRetry}
                   onOpenSearchPanel={setActiveSearchPanel}
                   onOpenResume={(resumeForMessage) => {
+                    handleOpenArtifact("resume");
                     setAllowPdfAutoRender(true);
                     setSelectedResumeId(resumeForMessage.id);
                     if (resumeForMessage.resumeData) {
@@ -5347,9 +4888,9 @@ function CocoChatContent() {
                     setResumeSelectorInitialStep("entry");
                     setShowResumeSelector(true);
                   }}
-                  onSuggestionClick={(msg) => {
+                  onSuggestionClick={(msg, action) => {
                     setInput("");
-                    void sendUserTextMessage(msg);
+                    void sendUserTextMessage(msg, undefined, undefined, undefined, undefined, action);
                   }}
                   onDownloadPdf={handleDownloadPdf}
                   onGoEditor={handleGoEditor}
@@ -5360,11 +4901,13 @@ function CocoChatContent() {
                 />
 
                 <StreamingLane
+                  preferWorkspaceArtifacts
+                  onOpenArtifact={handleOpenArtifact}
                   conversationRun={currentRunState}
                   isProcessing={isProcessing}
-                  onSuggestionClick={(msg) => {
+                  onSuggestionClick={(msg, action) => {
                     setInput("");
-                    void sendUserTextMessage(msg);
+                    void sendUserTextMessage(msg, undefined, undefined, undefined, undefined, action);
                   }}
                   stripResumeEditMarkdown={stripResumeEditMarkdown}
                   onOpenSearchPanel={setActiveSearchPanel}
@@ -5440,11 +4983,30 @@ function CocoChatContent() {
             )}
           </section>
 
-          {/* Right: Resume Preview - 只在有选中简历时显示；concealed 时
-              视觉隐藏但保持挂载渲染（对话区看起来是纯聊天，展开零等待） */}
-          {selectedResumeId && (
+          {isResumePreviewActive && (
             <AgentPdfPreviewPanel
               resumeName={selectedLoadedResume?.name}
+              resumeData={selectedLoadedResume?.resumeData}
+              artifacts={workspaceArtifacts}
+              activeArtifactId={activeArtifactId ? artifactAliases.get(activeArtifactId) ?? activeArtifactId : undefined}
+              onSelectArtifact={(id) => {
+                if (id === "resume-live") {
+                  setActiveArtifactId("resume-live");
+                  return;
+                }
+                const artifact = workspaceArtifacts.find((item) => item.id === id);
+                if (artifact) handleOpenArtifact(artifact.kind, id);
+              }}
+              onQuoteToChat={(quoted) => {
+                setInput((current) => `${current ? `${current}\n\n` : ""}> ${quoted.replace(/\n+/g, "\n> ")}\n\n`);
+                setPreviewConcealed(window.matchMedia("(max-width: 1023px)").matches);
+                requestAnimationFrame(() => {
+                  composerRef.current?.focus();
+                  const length = composerRef.current?.value.length ?? 0;
+                  composerRef.current?.setSelectionRange(length, length);
+                });
+              }}
+              onArtifactAction={(msg, action) => void sendUserTextMessage(msg, undefined, undefined, false, false, action)}
               pdfBlob={selectedResumePdfState.blob}
               loading={selectedResumePdfState.loading}
               progress={selectedResumePdfState.progress}
@@ -5457,17 +5019,11 @@ function CocoChatContent() {
                   void renderResumePdfPreview(selectedLoadedResume, true);
                 }
               }}
-              onClose={() => {
-                setAllowPdfAutoRender(false);
-                setSelectedResumeId(null);
-              }}
-              onSave={async () => {
-                if (!selectedLoadedResume) return;
-                await saveResume(
-                  (selectedLoadedResume as any).resumeData,
-                  selectedLoadedResume.id,
-                );
-              }}
+              onClose={() => setPreviewConcealed(true)}
+              onSave={selectedLoadedResume?.resumeData ? async () => {
+                await saveResume(selectedLoadedResume.resumeData!, selectedLoadedResume.id);
+              } : undefined}
+              onGoEditor={selectedLoadedResume?.resumeData ? handleGoEditor : undefined}
             />
           )}
         </div>

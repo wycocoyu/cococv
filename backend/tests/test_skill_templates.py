@@ -18,6 +18,7 @@ from backend.skillkit import (
     load_descriptions,
     render_harness,
     render_schema_markdown,
+    render_universal_skill,
     templates_root,
 )
 from backend.skillkit.adapters import AdapterError, load_adapter
@@ -80,10 +81,13 @@ def test_every_harness_renders_a_discoverable_skill() -> None:
         files = render_harness(adapter)
         assert "SKILL.md" in files
         assert "references/schema.md" in files
+        assert "references/diagnosis-and-rewrite.md" in files
+        assert "scripts/resume_diagnosis.py" in files
         skill = files["SKILL.md"]
         assert skill.startswith("---\n")
         assert "{{" not in skill, f"{adapter.id}: unresolved placeholder in generated skill"
         assert "[references/schema.md](references/schema.md)" in skill
+        assert "[references/diagnosis-and-rewrite.md](references/diagnosis-and-rewrite.md)" in skill
         assert adapter.invoke_syntax in skill
         meta = _frontmatter(skill)
         assert meta["name"] == descriptions["name"]
@@ -177,15 +181,23 @@ def test_every_harness_skill_documents_pdf_pipeline() -> None:
 
 
 def test_committed_skill_tree_is_in_sync_with_templates() -> None:
-    """The committed skills/ tree must be exactly the generator output."""
-    adapter = _adapters()["codex"]
-    diff = compare_tree(render_harness(adapter), COMMITTED_SKILL)
+    """The committed skills/ tree must be exactly the universal generator output."""
+    diff = compare_tree(render_universal_skill(), COMMITTED_SKILL)
     assert not diff["missing"], f"missing generated files: {diff['missing']}"
     assert not diff["stale"], (
         f"stale generated files: {diff['stale']}. Run `resume-agent skill build "
-        "--harness codex --out skills --layout flat` and commit."
+        "--harness universal --out skills --layout flat` and commit."
     )
     assert not diff["extra"], f"unexpected files under skills/: {diff['extra']}"
+
+
+def test_committed_skill_md_is_harness_neutral() -> None:
+    skill_md = (COMMITTED_SKILL / "SKILL.md").read_text(encoding="utf-8")
+    for leaked in ("Codex", "$resume-agent", "Claude", "WorkBuddy", "用你本地 Codex 的额度"):
+        assert leaked not in skill_md, f"committed skills/resume-agent/SKILL.md leaked {leaked!r}"
+    assert "[references/diagnosis-and-rewrite.md](references/diagnosis-and-rewrite.md)" in skill_md
+    assert "diagnose resume.json --json" in skill_md
+    assert (COMMITTED_SKILL / "references" / "diagnosis-and-rewrite.md").is_file()
 
 
 def test_no_committed_dot_claude_directory() -> None:
@@ -334,6 +346,9 @@ def test_skill_body_contains_template_matrix_and_gap_guardrails() -> None:
     assert "没有现成简历" in body
     assert "OCR" in body
     assert "极客" not in body
+    assert "diagnose resume.json --json" in body
+    assert "git -C" in body and "--author=" in body
+    assert "references/diagnosis-and-rewrite.md" in body
 
 
 def test_install_and_uninstall_harness_all(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -418,15 +433,29 @@ def test_state_dir_priority_and_fallback(tmp_path: Path, monkeypatch: pytest.Mon
     assert state_dir() == custom_override
 
 
-def test_bundled_html_generator_matches_backend_source() -> None:
-    expected = (REPO_ROOT / "backend" / "html_generator.py").read_text(encoding="utf-8").replace("\r\n", "\n")
-    committed_copy = COMMITTED_SKILL / "scripts" / "html_generator.py"
+def _assert_bundled_script_matches_backend(source_rel: Path, script_name: str) -> None:
+    expected = (REPO_ROOT / "backend" / source_rel).read_text(encoding="utf-8").replace("\r\n", "\n")
+    committed_copy = COMMITTED_SKILL / "scripts" / script_name
     assert committed_copy.is_file()
-    assert committed_copy.read_text(encoding="utf-8") == expected
+    assert committed_copy.read_text(encoding="utf-8").replace("\r\n", "\n") == expected
+    adapters = _adapters()
     for harness in ("claude", "codex", "pi", "workbuddy"):
-        bundled = REPO_ROOT / "dist" / "skills" / harness / "resume-agent" / "scripts" / "html_generator.py"
-        assert bundled.is_file()
-        assert bundled.read_text(encoding="utf-8") == expected
+        rendered = render_harness(adapters[harness])
+        assert rendered[f"scripts/{script_name}"] == expected
+        bundled = REPO_ROOT / "dist" / "skills" / harness / "resume-agent" / "scripts" / script_name
+        if bundled.is_file():
+            assert bundled.read_text(encoding="utf-8").replace("\r\n", "\n") == expected
+
+
+def test_bundled_html_generator_matches_backend_source() -> None:
+    _assert_bundled_script_matches_backend(Path("html_generator.py"), "html_generator.py")
+
+
+def test_bundled_resume_diagnosis_matches_backend_source() -> None:
+    _assert_bundled_script_matches_backend(
+        Path("agent") / "application" / "resume_diagnosis.py",
+        "resume_diagnosis.py",
+    )
 
 
 def test_bundled_cococv_local_runs_zero_dependency_stdlib_only(tmp_path: Path) -> None:
@@ -476,6 +505,19 @@ def test_bundled_cococv_local_runs_zero_dependency_stdlib_only(tmp_path: Path) -
     res_val = _run_isolated(["validate", str(resume_path), "--json"])
     assert res_val.returncode == 0, res_val.stderr
     assert json.loads(res_val.stdout)["valid"] is True
+
+    # 3b. diagnose runs purely on stdlib and matches build_resume_diagnosis()
+    from backend.agent.application.resume_diagnosis import build_resume_diagnosis
+
+    res_diag = _run_isolated(["diagnose", str(resume_path), "--json"])
+    assert res_diag.returncode == 0, res_diag.stderr
+    diag_payload = json.loads(res_diag.stdout)
+    expected_diag = build_resume_diagnosis(data)
+    assert diag_payload["ok"] is True
+    assert diag_payload["command"] == "diagnose"
+    assert diag_payload["type"] == "resume_diagnosis"
+    assert diag_payload["summary"] == expected_diag["summary"]
+    assert diag_payload["details"] == expected_diag["details"]
 
     # 4. render self-contained HTML succeeds with PATH="" and -S
     out_html = work_dir / "resume.html"
@@ -539,7 +581,7 @@ def test_cococv_local_falls_back_when_global_cli_lacks_png_flags(tmp_path: Path)
         f"import argparse, sys; sys.path.insert(0, {str(scripts_dst)!r}); "
         "import cococv_local; "
         "ns = argparse.Namespace(file='r.json', output='out.pdf', template='asu-tech', engine=None, "
-        "png=True, dpi=150, no_print_background=False, force=False); "
+        "png=True, dpi=150, no_print_background=False, force=False, font_size=None, section_title_size=None); "
         "print('DELEGATED:', cococv_local._delegate_render_if_available(ns))"
     )
     res = subprocess.run(
@@ -629,3 +671,447 @@ def test_cococv_local_macos_quartz_reads_multipage_pdf_without_deps(tmp_path: Pa
         assert p.read_bytes()[:8] == b"\x89PNG\r\n\x1a\n"
 
 
+@pytest.mark.parametrize(
+    "rel_path",
+    [
+        "Library/TinyTeX/bin/universal-darwin/xelatex",
+        "Library/TinyTeX/bin/x86_64-darwin/xelatex",
+        ".local/bin/xelatex",
+        "bin/xelatex",
+    ],
+)
+def test_cococv_local_probes_tinytex_and_user_bin_without_path(
+    tmp_path: Path, rel_path: str
+) -> None:
+    """When PATH is empty, env --json must still locate TinyTeX / ~/.local/bin / ~/bin xelatex."""
+    import shutil
+
+    scripts_dst = tmp_path / "skill" / "scripts"
+    shutil.copytree(COMMITTED_SKILL / "scripts", scripts_dst)
+    local_script = scripts_dst / "cococv_local.py"
+
+    fake_home = tmp_path / "fake_home"
+    fake_xelatex = fake_home / rel_path
+    fake_xelatex.parent.mkdir(parents=True, exist_ok=True)
+    fake_xelatex.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+    fake_xelatex.chmod(0o755)
+
+    probe_code = (
+        f"import json, sys; from pathlib import Path; sys.path.insert(0, {str(scripts_dst)!r}); "
+        "import cococv_local; "
+        "orig_is_file = Path.is_file; "
+        "Path.is_file = lambda self: False if str(self).startswith(('/Library/TeX/', '/usr/local/texlive/')) else orig_is_file(self); "
+        "found = cococv_local.find_xelatex_executable(); "
+        "print(json.dumps({'found': str(found) if found else None}))"
+    )
+    res = subprocess.run(
+        [sys.executable, "-S", str(local_script), "env", "--json"],
+        cwd=str(tmp_path),
+        env={"PATH": "", "HOME": str(fake_home)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res.returncode == 0, res.stderr
+    env_payload = json.loads(res.stdout)
+    assert env_payload["xelatex"] is not None
+
+    probe_res = subprocess.run(
+        [sys.executable, "-S", "-c", probe_code],
+        env={"PATH": "", "HOME": str(fake_home)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert probe_res.returncode == 0, probe_res.stderr
+    assert json.loads(probe_res.stdout)["found"] == str(fake_xelatex)
+
+
+@pytest.fixture
+def current_local_script(tmp_path: Path) -> Path:
+    """Stage source scripts only in pytest's temp dir, without rebuilding the skill tree."""
+    import shutil
+
+    scripts = tmp_path / "scripts"
+    scripts.mkdir()
+    shutil.copyfile(REPO_ROOT / "backend" / "html_generator.py", scripts / "html_generator.py")
+    shutil.copyfile(templates_root() / "core" / "scripts" / "cococv_local.py", scripts / "cococv_local.py")
+    shutil.copyfile(REPO_ROOT / "backend" / "agent" / "application" / "resume_diagnosis.py", scripts / "resume_diagnosis.py")
+    return scripts / "cococv_local.py"
+
+
+def test_local_typography_stdlib_flags_and_source_immutability(tmp_path: Path, current_local_script: Path) -> None:
+    def run(*args: str):
+        return subprocess.run(
+            [sys.executable, "-S", str(current_local_script), *args],
+            cwd=tmp_path, env={"PATH": "", "HOME": str(tmp_path)},
+            capture_output=True, text=True, check=False,
+        )
+
+    source = tmp_path / "resume.json"
+    result = run("init", "-o", str(source), "--json")
+    assert result.returncode == 0, result.stderr
+    data = json.loads(source.read_text(encoding="utf-8"))
+    data["skillContent"] = "Standalone body"
+    data["globalSettings"].update({
+        "fontSize": 18,
+        "builderSettings": {"customBaseFontSizePx": 22, "fontSize": {"base": 5, "headerScale": 5}},
+        "sectionStyles": {"skills": {"titleFontSize": 23}},
+    })
+    source.write_text(json.dumps(data), encoding="utf-8")
+    original = source.read_bytes()
+    for index, (body, title, expected_body, expected_title) in enumerate([
+        ("14", "18.5", "14px", "18.5px"),
+        ("14.5px", "13.5pt", "14.5px", "18px"),
+        ("10.5pt", "20px", "14px", "20px"),
+    ]):
+        output = tmp_path / f"resume-{index}.html"
+        result = run("render", str(source), "-o", str(output), "--font-size", body, "--section-title-size", title, "--json")
+        assert result.returncode == 0, result.stdout + result.stderr
+        rendered = output.read_text(encoding="utf-8")
+        root = re.search(r":root\s*\{([^}]+)\}", rendered)
+        assert root is not None
+        variables = dict(re.findall(r"(--[\w-]+):\s*([^;]+);", root.group(1)))
+        assert variables["--asu-font-size"] == expected_body
+        assert variables["--section-title-size"] == expected_title
+        assert 'data-section-id="skills" style="--section-title-size: 23px;"' in rendered
+        assert source.read_bytes() == original
+
+    for flag, value in [("--font-size", "0"), ("--section-title-size", "-2pt"),
+                        ("--font-size", "nan"), ("--section-title-size", "inf"),
+                        ("--font-size", "1e309"), ("--section-title-size", "20em")]:
+        output = tmp_path / "invalid.html"
+        result = run("render", str(source), "-o", str(output), f"{flag}={value}", "--json")
+        assert result.returncode != 0
+        assert json.loads(result.stdout)["error"]["code"] == "invalid_argument"
+        assert not output.exists()
+
+    for flag in ("--font-size", "--section-title-size"):
+        result = run("render", str(source), "-o", str(tmp_path / "latex.pdf"), "--engine", "latex", flag, "14", "--json")
+        assert result.returncode != 0
+        assert json.loads(result.stdout)["error"]["code"] == "engine_mismatch"
+    assert source.read_bytes() == original
+
+
+def test_local_typography_forwards_flags_to_installed_cli(tmp_path: Path, current_local_script: Path) -> None:
+    fake_bin = tmp_path / "bin"
+    fake_bin.mkdir()
+    log = tmp_path / "forwarded.json"
+    fake_cli = fake_bin / "cococv"
+    fake_cli.write_text(
+        f"#!{sys.executable} -S\n"
+        "import json, sys\n"
+        "from pathlib import Path\n"
+        f"Path({str(log)!r}).write_text(json.dumps(sys.argv[1:]))\n"
+        "print(json.dumps({'ok': True, 'engine': 'html', 'bytes': 1}))\n",
+        encoding="utf-8",
+    )
+    fake_cli.chmod(0o755)
+    source = tmp_path / "resume.json"
+    from backend.cli.schema import build_initial_resume
+
+    source.write_text(json.dumps(build_initial_resume()), encoding="utf-8")
+    original = source.read_bytes()
+    result = subprocess.run(
+        [sys.executable, "-S", str(current_local_script), "render", str(source),
+         "-o", str(tmp_path / "delegated.pdf"), "--template", "asu-tech",
+         "--font-size", "10.5pt", "--section-title-size", "19.5px", "--json"],
+        cwd=tmp_path, env={"PATH": str(fake_bin), "HOME": str(tmp_path)},
+        capture_output=True, text=True, check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    forwarded = json.loads(log.read_text(encoding="utf-8"))
+    assert forwarded[forwarded.index("--font-size") + 1] == "10.5pt"
+    assert forwarded[forwarded.index("--section-title-size") + 1] == "19.5px"
+    assert forwarded[forwarded.index("render") + 1] == str(source)
+    assert source.read_bytes() == original
+
+
+def _load_local_module(script_path: Path):
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("cococv_local_under_test", script_path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_stdlib_extra_forbid_constants_match_pydantic_models(current_local_script: Path) -> None:
+    """Drift guard: every stdlib allowed-key set must equal its Pydantic model's fields."""
+    from backend.cli import schema
+
+    local = _load_local_module(current_local_script)
+    pairs = [
+        ("_RESUME_DATA_KEYS", schema.ResumeDataModel),
+        ("_BASIC_INFO_KEYS", schema.BasicInfoModel),
+        ("_BASIC_FIELD_TYPE_KEYS", schema.BasicFieldTypeModel),
+        ("_CUSTOM_FIELD_TYPE_KEYS", schema.CustomFieldTypeModel),
+        ("_EDUCATION_KEYS", schema.EducationModel),
+        ("_EXPERIENCE_KEYS", schema.ExperienceModel),
+        ("_PROJECT_KEYS", schema.ProjectModel),
+        ("_OPEN_SOURCE_KEYS", schema.OpenSourceModel),
+        ("_AWARD_KEYS", schema.AwardModel),
+        ("_CUSTOM_ITEM_KEYS", schema.CustomItemModel),
+        ("_MENU_SECTION_KEYS", schema.MenuSectionModel),
+    ]
+    for const_name, model in pairs:
+        allowed = getattr(local, const_name)
+        assert isinstance(allowed, frozenset), f"{const_name} must be a frozenset"
+        assert set(allowed) == set(model.model_fields.keys()), (
+            f"{const_name} drifted from {model.__name__}: "
+            f"only-in-stdlib={sorted(set(allowed) - set(model.model_fields))}, "
+            f"only-in-pydantic={sorted(set(model.model_fields) - set(allowed))}"
+        )
+
+    # globalSettings is the one deliberate exception: extra="allow" stays permissive.
+    assert schema.GlobalSettingsModel.model_config["extra"] == "allow"
+
+    # No false positives on the skeletons the script itself ships.
+    assert local.validate_resume_dict_stdlib(local.build_initial_resume()) == []
+    assert local.validate_resume_dict_stdlib(local.build_sample_resume()) == []
+
+
+def test_stdlib_validate_rejects_extra_fields_like_pydantic(
+    tmp_path: Path, current_local_script: Path
+) -> None:
+    def run(*args: str):
+        return subprocess.run(
+            [sys.executable, "-S", str(current_local_script), *args],
+            cwd=tmp_path, env={"PATH": "", "HOME": str(tmp_path)},
+            capture_output=True, text=True, check=False,
+        )
+
+    source = tmp_path / "resume.json"
+    result = run("init", "-o", str(source), "--json")
+    assert result.returncode == 0, result.stderr
+    data = json.loads(source.read_text(encoding="utf-8"))
+
+    data["globalSettings"]["totallyCustomKey"] = {"nested": True}
+    data["basic"]["summary"] = "must be rejected"
+    data["education"] = [
+        {
+            "id": "edu_1",
+            "school": "示例大学",
+            "major": "计算机",
+            "degree": "本科",
+            "startDate": "2020.09",
+            "endDate": "2024.06",
+            "logo": "must be rejected",
+        }
+    ]
+    source.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    result = run("validate", str(source), "--json")
+    assert result.returncode == 1, result.stdout + result.stderr
+    payload = json.loads(result.stdout)
+    assert payload["valid"] is False
+    errors = {err["path"]: err for err in payload["errors"]}
+    for path in ("basic.summary", "education[0].logo"):
+        assert path in errors, f"missing extra_forbidden issue at {path}: {payload['errors']}"
+        assert errors[path]["type"] == "extra_forbidden"
+        assert errors[path]["message"] == "Extra inputs are not permitted"
+    assert not [p for p in errors if p.startswith("globalSettings")], (
+        f"globalSettings must stay permissive: {payload['errors']}"
+    )
+
+    del data["basic"]["summary"]
+    data["education"][0].pop("logo")
+    source.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    result = run("validate", str(source), "--json")
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert json.loads(result.stdout)["valid"] is True
+
+
+def test_cococv_local_handoff_reuses_same_link_across_iterations(tmp_path: Path) -> None:
+    """End-to-end stdlib handoff: create -> in-place PUT reuse -> --new -> 404 recovery -> 403 hard error."""
+    import http.server
+    import shutil
+    import threading
+
+    scripts_dst = tmp_path / "standalone_skill" / "scripts"
+    shutil.copytree(COMMITTED_SKILL / "scripts", scripts_dst)
+    local_script = scripts_dst / "cococv_local.py"
+
+    shares: dict[str, dict] = {}
+    counters = {"create": 0}
+    hits: list[tuple[str, str]] = []
+
+    class _ShareHandler(http.server.BaseHTTPRequestHandler):
+        def _read_json(self) -> dict:
+            length = int(self.headers.get("Content-Length") or 0)
+            return json.loads(self.rfile.read(length).decode("utf-8"))
+
+        def _send(self, status: int, payload: dict) -> None:
+            body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_POST(self) -> None:  # noqa: N802 (stdlib handler API)
+            payload = self._read_json()
+            hits.append(("POST", self.path))
+            if self.path != "/api/resume/share":
+                self._send(404, {"detail": "not found"})
+                return
+            counters["create"] += 1
+            sid = f"share-{counters['create']}"
+            token = f"token-{sid}"
+            shares[sid] = {"token": token, "name": payload.get("resume_name"), "data": payload.get("resume_data")}
+            self._send(
+                200,
+                {
+                    "share_id": sid,
+                    "share_url": f"http://testserver/share/{sid}",
+                    "expires_at": "2026-12-14T01:00:00",
+                    "write_token": token,
+                },
+            )
+
+        def do_PUT(self) -> None:  # noqa: N802 (stdlib handler API)
+            payload = self._read_json()
+            hits.append(("PUT", self.path))
+            prefix = "/api/resume/share/"
+            sid = self.path[len(prefix):] if self.path.startswith(prefix) else ""
+            record = shares.get(sid)
+            if record is None:
+                self._send(404, {"detail": "分享链接不存在"})
+                return
+            if payload.get("write_token") != record["token"]:
+                self._send(403, {"detail": "write_token 无效，无法原位更新该分享链接"})
+                return
+            record["name"] = payload.get("resume_name")
+            record["data"] = payload.get("resume_data")
+            self._send(
+                200,
+                {
+                    "share_id": sid,
+                    "share_url": f"http://testserver/share/{sid}",
+                    "expires_at": "2026-12-14T02:00:00",
+                },
+            )
+
+        def log_message(self, *args) -> None:
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), _ShareHandler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
+    work_dir = tmp_path / "user_work"
+    work_dir.mkdir()
+    api_url = f"http://127.0.0.1:{port}"
+    clean_env = {"PATH": "", "HOME": str(tmp_path)}
+
+    def _run_isolated(*cli_args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            [sys.executable, "-S", str(local_script), *cli_args],
+            cwd=str(work_dir),
+            env=clean_env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    try:
+        # 1. init + edit cycle: first handoff creates a link and a sidecar state file
+        resume_path = work_dir / "resume.json"
+        res_init = _run_isolated("init", "-o", str(resume_path), "--title", "迭代测试", "--json")
+        assert res_init.returncode == 0, res_init.stderr
+        data = json.loads(resume_path.read_text(encoding="utf-8"))
+        data["basic"]["name"] = "迭代用户"
+        resume_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+
+        res_first = _run_isolated("handoff", str(resume_path), "--api-url", api_url, "--ttl-minutes", "45", "--json")
+        assert res_first.returncode == 0, res_first.stderr
+        first = json.loads(res_first.stdout)
+        assert first["action"] == "create"
+        assert first["share_id"] == "share-1"
+        assert first["write_token"] == "token-share-1"
+        state_path = work_dir / "resume.handoff.json"
+        assert first["state_file"] == str(state_path)
+        assert state_path.is_file()
+        if os.name != "nt":
+            assert oct(state_path.stat().st_mode & 0o777) == "0o600"
+
+        # 2. iterative edit -> second handoff PUTs in place, share URL unchanged
+        data["basic"]["title"] = "后端工程师"
+        resume_path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+        res_second = _run_isolated("handoff", str(resume_path), "--api-url", api_url, "--json")
+        assert res_second.returncode == 0, res_second.stderr
+        second = json.loads(res_second.stdout)
+        assert second["action"] == "update"
+        assert second["share_id"] == "share-1"
+        assert second["share_url"] == first["share_url"]
+        assert shares["share-1"]["data"]["basic"]["title"] == "后端工程师"
+        assert ("PUT", "/api/resume/share/share-1") in hits
+
+        # 3. --new forces a fresh link
+        res_new = _run_isolated("handoff", str(resume_path), "--api-url", api_url, "--new", "--json")
+        assert res_new.returncode == 0, res_new.stderr
+        third = json.loads(res_new.stdout)
+        assert third["action"] == "create"
+        assert third["share_id"] == "share-2"
+
+        # 4. server pruned the share -> PUT 404 transparently recreates and reports recovered
+        del shares["share-2"]
+        res_recover = _run_isolated("handoff", str(resume_path), "--api-url", api_url, "--json")
+        assert res_recover.returncode == 0, res_recover.stderr
+        recovered = json.loads(res_recover.stdout)
+        assert recovered["action"] == "create"
+        assert recovered["recovered"] is True
+        assert recovered["share_id"] == "share-3"
+
+        # 5. tampered sidecar token -> hard 403 error mentioning --new
+        state = json.loads(state_path.read_text(encoding="utf-8"))
+        state["write_token"] = "tampered-token"
+        state_path.write_text(json.dumps(state), encoding="utf-8")
+        res_403 = _run_isolated("handoff", str(resume_path), "--api-url", api_url, "--json")
+        assert res_403.returncode != 0
+        err_payload = json.loads(res_403.stdout)
+        assert err_payload["error"]["code"] == "http_403"
+        assert "--new" in err_payload["error"]["message"]
+
+        # 6. --share-id without any token errors before hitting the network
+        before = len(hits)
+        res_missing = _run_isolated(
+            "handoff", str(resume_path), "--api-url", api_url, "--share-id", "share-1", "--json"
+        )
+        assert res_missing.returncode != 0
+        missing_payload = json.loads(res_missing.stdout)
+        assert missing_payload["error"]["code"] == "missing_write_token"
+        assert len(hits) == before
+
+        # 7. explicit --share-id + --write-token updates in place without sidecar
+        res_explicit = _run_isolated(
+            "handoff",
+            str(resume_path),
+            "--api-url",
+            api_url,
+            "--share-id",
+            "share-1",
+            "--write-token",
+            "token-share-1",
+            "--json",
+        )
+        assert res_explicit.returncode == 0, res_explicit.stderr
+        explicit = json.loads(res_explicit.stdout)
+        assert explicit["action"] == "update"
+        assert explicit["share_id"] == "share-1"
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+def test_schema_documents_html_typography_contract() -> None:
+    schema = render_schema_markdown(templates_root())
+    for key in ("baseFontSize", "headerSize", "subheaderSize", "lineHeight", "fontFamily", "sectionSpacing", "sectionStyles",
+                "fontSize.base", "fontSize.headerScale", "customBaseFontSizePx", "--font-size", "--section-title-size"):
+        assert f"`{key}`" in schema
+    assert "1pt = 4/3px" in schema
+    assert "never the input JSON" in schema
+    assert "LaTeX engine rejects these flags" in schema

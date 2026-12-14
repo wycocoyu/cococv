@@ -20,10 +20,12 @@ from backend.agent.utils.experience_entry import (
     normalize_education_add_entry,
     normalize_experience_add_entry,
     normalize_opensource_add_entry,
+    normalize_project_add_entry,
     resolve_experience_add_path,
     to_internships_schema,
 )
-from backend.agent.utils.resume_richtext import is_richtext_path, normalize_editor_value
+from backend.agent.utils.optimize_progress import build_creation_progress
+from backend.agent.utils.resume_richtext import normalize_section_richtext
 from backend.agent.utils.coverage_check import check_coverage, check_invented
 from backend.agent.llm import LLM
 from backend.core.logger import get_logger
@@ -59,10 +61,8 @@ path 必须精确到叶子字段,常用路径:
 
 action 语义:update=改现有值;add=向数组追加(value 必须是对象,禁止二次 JSON 编码成字符串);delete=删除。
 
-富文本约束(details/description/skillContent 的 value 必须遵守):
-- 只用 HTML,禁止 Markdown:加粗 <strong>文字</strong>,不要 **文字**
-- 多条要点用 <ul class="custom-list"><li><p><strong>小标题</strong>:描述…</p></li></ul>,不要 1. 2. 3.
-- 经历/项目/开源/技能的描述必须拆成多条 <li> 要点(每条一个动作+成果),禁止写成整段散文;仅 selfEvaluation(自我评价)可用段落
+富文本字段(details/description/skillContent):
+- 加粗用 <strong>文字</strong>;多条要点可直接传换行列表(- / • / 1.)或 <ul class="custom-list">,工具会自动归一为规范 HTML 列表
 - 改写必须基于简历现有内容(在 system context 中),不得凭空编造经历或数据
 
 add 新实习示例 value:
@@ -107,8 +107,10 @@ add 教育经历示例 value(path=education):
         "experience": "实习经历",
         "projects": "项目经历",
         "openSource": "开源经历",
+        "open_source": "开源经历",
         "opensource": "开源经历",
         "education": "教育经历",
+        "workExperience": "工作经历",
         "awards": "荣誉奖项",
     }
     _FIELD_CN = {
@@ -117,9 +119,11 @@ add 教育经历示例 value(path=education):
         "date": "时间", "role": "角色", "link": "链接",
     }
     _TOP_FIELD_CN = {
-        "selfEvaluation": "自我评价", "skillContent": "专业技能",
-        "basic.name": "姓名", "basic.phone": "电话", "basic.email": "邮箱",
-        "basic.title": "求职意向", "basic.location": "所在地",
+        "selfEvaluation": "个人总结", "summary": "个人总结", "basic.summary": "个人总结",
+        "skillContent": "专业技能", "skills": "专业技能",
+        "basic.name": "姓名", "basic.phone": "联系电话", "basic.email": "联系邮箱",
+        "basic.title": "求职意向", "objective": "求职意向",
+        "basic.location": "所在城市", "basic.city": "所在城市",
     }
 
     def _humanize_path(self, path_str: str) -> str:
@@ -245,10 +249,10 @@ add 教育经历示例 value(path=education):
                 if isinstance(value, dict):
                     idx_hint = len(resume_data.get(normalized_path) or [])
                     if normalized_path == "openSource":
-                        # openSource 用专用规范化，避免被 experience 格式吞掉 name/repo
                         value = normalize_opensource_add_entry(value, index_hint=idx_hint)
+                    elif normalized_path == "projects":
+                        value = normalize_project_add_entry(value, index_hint=idx_hint)
                     elif normalized_path == "education":
-                        # education 同理:school/major/degree 会被 experience 格式吞成空壳
                         value = normalize_education_add_entry(value, index_hint=idx_hint)
                     else:
                         workspace_entry = normalize_experience_add_entry(
@@ -270,22 +274,20 @@ add 教育经历示例 value(path=education):
             # 加载简历数据（传入引用，所以修改会直接影响原始数据）
             cv_editor.load_resume(resume_data)
 
-            # 富文本字段：将 LLM 的 Markdown/编号列表规范为 HTML 无序列表（add 已在上方规范化）
-            if action == "update" and value is not None:
-                if is_richtext_path(normalized_path) or (
-                    isinstance(value, str)
-                    and ("**" in value or re.search(r"^\d+\.\s", value, re.M))
-                ):
-                    value = normalize_editor_value(value, normalized_path)
-
-            # update 数组项整体替换：openSource[i] 走专用规范化；experience[i] 空对象等价 delete
+            # update 数组项整体替换：openSource[i]/projects[i] 走专用规范化；空对象等价 delete
             if action == "update" and is_indexed_array_item_path(normalized_path):
                 coerced = coerce_tool_value(value)
                 if normalized_path.startswith("openSource[") and isinstance(coerced, dict):
                     value = normalize_opensource_add_entry(coerced)
+                elif normalized_path.startswith("projects[") and isinstance(coerced, dict):
+                    value = normalize_project_add_entry(coerced)
                 elif self._is_empty_experience_entry(coerced):
                     action = "delete"
                     value = None
+                elif isinstance(coerced, dict):
+                    value = normalize_section_richtext(normalized_path, action, coerced)
+            elif action == "update" and value is not None:
+                value = normalize_section_richtext(normalized_path, action, value)
 
             # 执行编辑操作
             result = await cv_editor.edit_resume(normalized_path, action, value)
@@ -305,6 +307,20 @@ add 教育经历示例 value(path=education):
 
                 # 同步更新 ResumeDataStore（因为 CVEditor 直接修改了传入的字典引用）
                 ResumeDataStore.set_data(resume_data, session_id=self.session_id)
+                if self.session_id:
+                    state = ResumeDataStore._shared_state_by_session.get(self.session_id)
+                    state = state if state is not None else self.shared_state
+                    if state is not None and state.has("creation_progress"):
+                        previous = state.get("creation_progress") or {}
+                        progress = build_creation_progress(
+                            ResumeDataStore.get_data(self.session_id),
+                            target_role=previous.get("target_role", ""),
+                        )
+                        progress["phase"] = "iterating"
+                        state.set("creation_progress", progress)
+                        if self.session_id not in ResumeDataStore._shared_state_by_session:
+                            ResumeDataStore.set_shared_state(self.session_id, state)
+                        self.shared_state = state
                 meta = ResumeDataStore._meta_by_session.get(self.session_id, {})
                 is_anonymous_session = self.user_id is None and not meta.get("user_id")
                 # 匿名会话不落盘服务端 DB；仅登录会话写回数据库
@@ -359,7 +375,17 @@ add 教育经历示例 value(path=education):
                     # 反向校验：改写后凭空多出的数字/量化声明，原文找不到依据——
                     # 堵 LLM 量化包装时编造数字（"提升效率"→"提升35%"）。软提示，
                     # 精确匹配自带假阳性（"70%"→"约70.0%"会误报），故不硬阻断。
-                    invented_facts = check_invented(old_str, new_str_full)
+                    # 用户在对话里亲口给出的新数字是有据事实，基线要并上本轮会话上下文，
+                    # 否则"补充心跳150ms"这类明确指示会被误报成编造。
+                    recent_user_context = (
+                        str(self.shared_state.get("recent_user_context", "") or "")
+                        if self.shared_state is not None else ""
+                    )
+                    invented_baseline = (
+                        f"{old_str}\n{recent_user_context}"
+                        if recent_user_context else old_str
+                    )
+                    invented_facts = check_invented(invented_baseline, new_str_full)
                     if invented_facts:
                         preview = "、".join(f"「{m}」" for m in invented_facts[:8])
                         output += (

@@ -75,6 +75,47 @@ describe("StructuredCards · resume_suggestions 建议卡（2026-07-16 拆分）
     expect(sent).toEqual(["按照诊断建议帮我修改简历"]);
   });
 
+  it("forwards apply and collect actions alongside the existing messages", () => {
+    const onAction = vi.fn();
+    act(() => {
+      root.render(
+        <StructuredCards
+          items={[{
+            ...SUGGESTIONS_EVENT,
+            payload: {
+              ...SUGGESTIONS_EVENT.payload,
+              suggestions: [
+                ...SUGGESTIONS_EVENT.payload.suggestions,
+                {
+                  ...SUGGESTIONS_EVENT.payload.suggestions[0],
+                  suggestion_id: "s2",
+                  title: "补充项目成果",
+                  status: "needs_fact",
+                  requires_facts: ["成果指标"],
+                },
+              ],
+            },
+          }]}
+          onAction={onAction}
+        />,
+      );
+    });
+    const click = (text: string) => act(() => {
+      [...container.querySelectorAll("button")].find((button) =>
+        button.textContent?.includes(text),
+      )!.click();
+    });
+    click("全部按建议修改");
+    click("帮我改这条");
+    click("下一条");
+    click("补充信息并修改");
+    expect(onAction.mock.calls).toEqual([
+      ["按照诊断建议帮我修改简历", { type: "apply_all" }],
+      ["按建议第1条修改：更换更专业的联系邮箱", { type: "apply_suggestion", index: 1 }],
+      ["补充第2条建议需要的信息：补充项目成果", { type: "collect_facts", index: 2 }],
+    ]);
+  });
+
   it("skips rendering gracefully when payload has no suggestions", () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     act(() => {

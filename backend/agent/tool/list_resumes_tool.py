@@ -20,7 +20,6 @@ class ListResumesTool(BaseTool):
         "查看当前用户简历库里有哪些简历(返回每份的标题和 ID)。"
         "当用户要优化/查看/编辑简历、但当前会话还没有加载简历时,"
         "先调用它看看用户有哪些简历,再决定加载哪一份——不要弹面板让用户手动选。"
-        "调用前先用一句话告诉用户你在做什么(例:『我先看看你现有的简历』)。"
     )
     parameters: dict = {"type": "object", "properties": {}, "required": []}
     # 由 Manus._inject_tool_context 注入(hasattr 检测,必须显式声明)
@@ -31,7 +30,13 @@ class ListResumesTool(BaseTool):
 
     async def execute(self) -> ToolResult:
         if not self.user_id:
-            return ToolResult(error="无法确定当前用户身份,无法查询简历库。")
+            return ToolResult(
+                output="当前是本地免登录会话，云端简历库为空（用户的已有简历保存在浏览器本地）。"
+                "如需加载用户本地已有简历，请调用 show_resume 打开本地简历选择器，"
+                "或直接引导用户粘贴简历内容、上传文件，或聊聊经历从零创建。"
+                "严禁向用户索要本地文件路径。",
+                structured_data={"type": "resume_list", "resumes": [], "anonymous": True},
+            )
 
         from backend.database import SessionLocal
         from backend.models import Resume
