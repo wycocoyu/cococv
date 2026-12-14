@@ -12,9 +12,12 @@ from pathlib import Path
 import re
 import secrets
 import tempfile
+import threading
 from typing import Any, Dict, Iterator, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import Response
 from loguru import logger
 from pydantic import BaseModel, Field
 
@@ -27,6 +30,27 @@ try:
     from middleware.auth import AppUser, get_current_user_optional
 except ImportError:
     from backend.middleware.auth import AppUser, get_current_user_optional
+
+try:
+    from backend.services import pdf_guard
+    from backend.routes.pdf import (
+        _compile_pdf_bytes,
+        _get_latex_template_fingerprint,
+        _pdf_cache,
+        _prepare_latex_content,
+        _resolve_template_dir,
+    )
+    from backend.resume_converter import convert_to_backend_format
+except ImportError:
+    from services import pdf_guard
+    from routes.pdf import (
+        _compile_pdf_bytes,
+        _get_latex_template_fingerprint,
+        _pdf_cache,
+        _prepare_latex_content,
+        _resolve_template_dir,
+    )
+    from resume_converter import convert_to_backend_format
 
 # 与其他接口保持一致，使用 /api 前缀
 router = APIRouter(prefix="/api/resume", tags=["Resume Share"])
@@ -186,6 +210,76 @@ def _assert_payload_size(resume_data: Dict[str, Any]) -> None:
         raise HTTPException(status_code=413, detail="简历体积超出临时同步上限（512KB）")
 
 
+# ---------------------------------------------------------------------------
+# (share_id, content_hash) 编译产物缓存与后台预编译
+# ---------------------------------------------------------------------------
+
+_SHARE_CACHE_KEY_RE = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+_SHARE_PREWARM_INFLIGHT: set[str] = set()
+_SHARE_PREWARM_LOCK = threading.Lock()
+
+
+def _share_content_hash(resume_data: Dict[str, Any]) -> str:
+    """分享内容的规范化 SHA256；键序/空白无关，内容未变则哈希不变。"""
+    normalized = json.dumps(resume_data, sort_keys=True, ensure_ascii=False, default=str)
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
+
+
+def _share_pdf_cache_key(share_id: str, content_hash: str) -> str:
+    # boundary: 键必须兼容 pdf_guard._SAFE_KEY_RE（<=128 字符），
+    # share_id<=64 + hash 截断 32 + 模板指纹 16 + 分隔符，最坏约 118 字符。
+    template_fp = _get_latex_template_fingerprint()
+    return f"share_{share_id}_{content_hash[:32]}_{template_fp}"
+
+
+def _convert_share_resume_for_compile(resume_data: Dict[str, Any]) -> Dict[str, Any]:
+    """分享存储的是前端 Workspace v2 简历格式，编译前复用 CLI 同款 Python 转换。"""
+    if not isinstance(resume_data.get("basic"), dict) or not isinstance(resume_data.get("menuSections"), list):
+        raise ValueError("分享内容不是可编译的简历编辑器格式")
+    return convert_to_backend_format(resume_data)
+
+
+def _compile_share_pdf_sync(resume_data: Dict[str, Any], cache_key: str) -> bytes:
+    """在线程池/后台线程中执行一次完整的转换-编译-入缓存流程（调用方需持有编译槽或接受并发保护）"""
+    # boundary: contextvars 不跨线程传播，工作线程内必须重新标记持槽上下文，
+    # 否则 latex_generator 内层获取编译槽会再占一份额度，并发时自锁排队超时。
+    with pdf_guard.compile_slot_held_context():
+        backend_data = _convert_share_resume_for_compile(resume_data)
+        section_order = list(backend_data.get("sectionOrder") or [])
+        latex_content = _prepare_latex_content(backend_data, section_order)
+        pdf_bytes = _compile_pdf_bytes(latex_content, _resolve_template_dir(), backend_data)
+    if pdf_bytes:
+        _pdf_cache.put(cache_key, pdf_bytes)
+    return pdf_bytes
+
+
+def prewarm_share_pdf(share_id: str, resume_data: Dict[str, Any]) -> None:
+    """创建/原位更新后后台预编译 PDF；失败静默降级为首次访问时同步编译。"""
+    content_hash = _share_content_hash(resume_data)
+    cache_key = _share_pdf_cache_key(share_id, content_hash)
+    if _pdf_cache.get(cache_key):
+        return
+
+    def _worker() -> None:
+        try:
+            with pdf_guard.acquire_compile_slot_sync():
+                _compile_share_pdf_sync(resume_data, cache_key)
+            logger.info(f"[Share] PDF 预编译完成: share_id={share_id}")
+        except pdf_guard.LatexCompileQueueTimeoutError:
+            logger.warning(f"[Share] PDF 预编译排队超时，等待访问时补编译: share_id={share_id}")
+        except Exception as exc:
+            logger.warning(f"[Share] PDF 预编译失败: share_id={share_id}, error={exc}")
+        finally:
+            with _SHARE_PREWARM_LOCK:
+                _SHARE_PREWARM_INFLIGHT.discard(cache_key)
+
+    with _SHARE_PREWARM_LOCK:
+        if cache_key in _SHARE_PREWARM_INFLIGHT:
+            return
+        _SHARE_PREWARM_INFLIGHT.add(cache_key)
+    threading.Thread(target=_worker, name=f"share-prewarm-{share_id}", daemon=True).start()
+
+
 @router.post("/share", response_model=ShareResumeResponse)
 async def create_share_link(request: ShareResumeRequest):
     """
@@ -218,6 +312,8 @@ async def create_share_link(request: ShareResumeRequest):
 
     logger.info(f"[Share] 创建分享链接: share_id={share_id}, name={request.resume_name}")
     logger.info(f"[Share] 生成的链接: {share_url}")
+
+    prewarm_share_pdf(share_id, request.resume_data)
 
     return ShareResumeResponse(
         share_url=share_url,
@@ -259,6 +355,8 @@ async def update_share_link(share_id: str, request: ShareResumeUpdateRequest):
 
     logger.info(f"[Share] 原位更新分享链接: share_id={share_id}, name={request.resume_name}")
 
+    prewarm_share_pdf(share_id, request.resume_data)
+
     return ShareResumeResponse(
         share_url=share_url,
         share_id=share_id,
@@ -296,6 +394,66 @@ async def get_shared_resume(share_id: str):
         "expires_at": share_data["expires_at"],
         "views": share_data["views"],
     }
+
+
+@router.get("/share/{share_id}/pdf")
+async def get_shared_resume_pdf(share_id: str, request: Request):
+    """
+    直接返回该分享当前内容编译好的 PDF 二进制。
+    命中 (share_id, content_hash) 缓存时秒回；未命中则限流后同步编译并写入缓存，
+    使同一内容在过期前的后续访问都走缓存。
+    """
+    try:
+        share_data = share_store[share_id]
+    except KeyError:
+        raise HTTPException(status_code=404, detail="分享链接不存在或已过期")
+
+    expires_at = datetime.fromisoformat(share_data["expires_at"])
+    if datetime.now() > expires_at:
+        del share_store[share_id]
+        raise HTTPException(status_code=404, detail="分享链接已过期")
+
+    resume_data = share_data["resume_data"]
+    content_hash = _share_content_hash(resume_data)
+    cache_key = _share_pdf_cache_key(share_id, content_hash)
+    content_disposition = 'inline; filename="resume.pdf"'
+    base_headers = {
+        "Content-Disposition": content_disposition,
+        "Cache-Control": "no-store",
+        "X-Share-Content-Hash": content_hash[:32],
+    }
+
+    cached_pdf, cache_tier = _pdf_cache.get_with_tier(cache_key)
+    if cached_pdf:
+        return Response(
+            content=cached_pdf,
+            media_type="application/pdf",
+            headers={**base_headers, "X-PDF-Cache": "HIT", "X-PDF-Cache-Tier": cache_tier or "L1"},
+        )
+
+    pdf_guard.enforce_pdf_compile_rate_limit(request)
+    lease = await pdf_guard.acquire_compile_slot_async()
+    try:
+        # 双重检查：等待编译槽期间后台预编译或其他并发请求可能已完成同一内容的编译
+        cached_pdf, cache_tier = _pdf_cache.get_with_tier(cache_key)
+        if not cached_pdf:
+            try:
+                cached_pdf = await run_in_threadpool(_compile_share_pdf_sync, resume_data, cache_key)
+            except ValueError as exc:
+                raise HTTPException(status_code=422, detail=str(exc)) from exc
+            except Exception as exc:
+                logger.warning(f"[Share] PDF 同步编译失败: share_id={share_id}, error={exc}")
+                raise HTTPException(status_code=500, detail=f"PDF 编译失败: {exc}") from exc
+            cache_tier = None
+        if not cached_pdf:
+            raise HTTPException(status_code=500, detail="PDF 编译产物为空")
+        return Response(
+            content=cached_pdf,
+            media_type="application/pdf",
+            headers={**base_headers, "X-PDF-Cache": "HIT" if cache_tier else "MISS", "X-PDF-Cache-Tier": cache_tier or "MISS"},
+        )
+    finally:
+        lease.release()
 
 
 @router.delete("/share/{share_id}")

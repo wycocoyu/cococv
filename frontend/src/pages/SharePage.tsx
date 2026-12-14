@@ -1,13 +1,12 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Download, Copy, Check, ZoomIn, ZoomOut, Maximize2, FileText, Eye, Calendar, RefreshCw, Edit3 } from 'lucide-react'
 import { cn } from '../lib/utils'
-import { PDFViewerSelector } from '../components/PDFEditor'
+import { PDFViewerSelector } from '../components/PDFEditor/PDFViewerSelector'
 import { renderPDFStream } from '../services/api'
-import { convertToBackendFormat } from './Workspace/v2/utils/convertToBackend'
 import { saveAs } from 'file-saver'
 import type { ResumeData } from './Workspace/v2/types'
-import { getApiBaseUrl, useRuntimeFeatures } from '@/lib/runtimeEnv'
+import { getDirectApiBaseUrl, useRuntimeFeatures } from '@/lib/runtimeEnv'
 import { useAuth } from '@/contexts/AuthContext'
 import { useLocale } from '@/contexts/LocaleContext'
 import { saveResume, setCurrentResumeId } from '@/services/resumeStorage'
@@ -19,6 +18,14 @@ interface SharedResume {
   name: string
   expires_at: string
   views: number
+}
+
+// A4 宽度 595px，预留横向 padding 后按视口宽度自适应缩放，窄屏手机避免右侧裁切。
+function computeInitialZoom(): number {
+  // boundary: SSR / 测试环境可能没有 window 或 innerWidth
+  const vw = typeof window === 'undefined' ? 1024 : window.innerWidth
+  if (!vw || vw >= 640) return 100
+  return Math.max(50, Math.min(100, Math.floor(((vw - 32) / 595) * 100)))
 }
 
 export default function SharePage() {
@@ -35,12 +42,18 @@ export default function SharePage() {
   const [pdfBlob, setPdfBlob] = useState<Blob | null>(null)
   const [pdfLoading, setPdfLoading] = useState(false)
   const [pdfProgress, setPdfProgress] = useState('')
-  const [zoom, setZoom] = useState(100)
+  const [zoom, setZoom] = useState(computeInitialZoom)
+  // 按 shareId 维度记录已尝试过的自动 PDF 加载，防止失败后 pdfLoading 复位
+  // 导致 useEffect 无限重入；手动点击按钮（handleRenderPDF）不走此闸，仍可重试。
+  const autoRenderTriedRef = useRef<string | null>(null)
+  const pdfPrefetchTriedRef = useRef<string | null>(null)
+  const pdfPrefetchPromiseRef = useRef<{ shareId: string; promise: Promise<Blob | null> } | null>(null)
 
   useEffect(() => {
     const fetchSharedResume = async () => {
       try {
-        const response = await fetch(`${getApiBaseUrl()}/api/resume/share/${shareId}`)
+        // 与匿名可用的 /pdf 同源直连：分享元数据无需 auth cookie，不绕 auth-web 代理
+        const response = await fetch(`${getDirectApiBaseUrl()}/api/resume/share/${shareId}`)
         
         if (!response.ok) {
           if (response.status === 404) {
@@ -66,56 +79,109 @@ export default function SharePage() {
     }
   }, [shareId, t])
 
-  // 使用正确的 API 渲染 PDF
-  const handleRenderPDF = useCallback(async () => {
+  // 优先直连 (share_id, content_hash) 缓存 PDF 端点：命中时秒回二进制，
+  // 跳过整个 SSE 流式编译与 hex/base64 解码；未命中或失败再回退流式渲染。
+  const fetchCachedSharePdf = useCallback(async (): Promise<Blob | null> => {
+    // boundary: 缓存探测接口，任何失败（404/编译失败/网络错误）都回退流式渲染路径
+    if (!shareId) return null
+    try {
+      const resp = await fetch(`${getDirectApiBaseUrl()}/api/resume/share/${shareId}/pdf`, {
+        headers: { Accept: 'application/pdf' },
+      })
+      if (!resp.ok) return null
+      const blob = await resp.blob()
+      if (blob.size === 0 || !blob.type.includes('pdf')) return null
+      return blob
+    } catch {
+      return null
+    }
+  }, [shareId])
+
+  const renderPdfViaStream = useCallback(async () => {
+    if (!resume?.data) return
+    const { convertToBackendFormat } = await import('./Workspace/v2/utils/convertToBackend')
+    const backendData = convertToBackendFormat(resume.data)
+    setPdfProgress(t('share.rendering'))
+    const blob = await renderPDFStream(
+      // boundary: 后端渲染请求体为宽松 JSON（Resume 类型是 LaTeX 视图模型），与既有 usePDFOperations 同一契约
+      backendData as any,
+      backendData.sectionOrder,
+      (p) => setPdfProgress(p),
+      () => setPdfProgress(t('share.renderDone')),
+      (err) => setPdfProgress(t('share.renderErr', { err }))
+    )
+    setPdfBlob(blob)
+    setPdfProgress('')
+  }, [resume?.data, t])
+
+  useEffect(() => {
+    if (!shareId) return
+    if (authEnabled && authLoading) return
+    if (authEnabled && !isAuthenticated) return
+    if (pdfPrefetchTriedRef.current === shareId) return
+    pdfPrefetchTriedRef.current = shareId
+    let cancelled = false
+    const promise = fetchCachedSharePdf()
+    pdfPrefetchPromiseRef.current = { shareId, promise }
+    void promise.then((blob) => {
+      if (!cancelled && blob) {
+        setPdfBlob(blob)
+        setPdfProgress('')
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [shareId, authEnabled, authLoading, isAuthenticated, fetchCachedSharePdf])
+
+  const resolveAndRenderPdf = useCallback(async (cachedPromise: Promise<Blob | null>) => {
     if (!resume?.data) return
     if (authEnabled && !isAuthenticated) {
       setPdfProgress(t('share.loginPrompt'))
       openModal('login')
       return
     }
-    
+
     setPdfLoading(true)
     setPdfProgress(t('share.preparing'))
-    
+
     try {
-      // 使用 convertToBackendFormat 转换数据格式
-      const backendData = convertToBackendFormat(resume.data)
-      setPdfProgress(t('share.rendering'))
-      
-      // 使用 renderPDFStream 渲染 PDF
-      const blob = await renderPDFStream(
-        backendData as any,
-        backendData.sectionOrder,
-        (p) => setPdfProgress(p),
-        () => setPdfProgress(t('share.renderDone')),
-        (err) => setPdfProgress(t('share.renderErr', { err }))
-      )
-      
-      setPdfBlob(blob)
-      setPdfProgress('')
+      const cached = await cachedPromise
+      if (cached) {
+        setPdfBlob(cached)
+        setPdfProgress('')
+        return
+      }
+      await renderPdfViaStream()
     } catch (error) {
       console.error('渲染 PDF 失败:', error)
       setPdfProgress(t('share.renderFail', { err: (error as Error).message }))
     } finally {
       setPdfLoading(false)
     }
-  }, [authEnabled, isAuthenticated, openModal, resume?.data, t])
+  }, [authEnabled, isAuthenticated, openModal, renderPdfViaStream, resume?.data, t])
 
-  // 页面加载时自动渲染 PDF（关闭登录限制时直接匿名预览）
+  const handleRenderPDF = useCallback(async () => {
+    pdfPrefetchPromiseRef.current = null
+    await resolveAndRenderPdf(fetchCachedSharePdf())
+  }, [fetchCachedSharePdf, resolveAndRenderPdf])
+
   useEffect(() => {
-    if (authLoading) return
+    if (!shareId) return
+    if (authEnabled && authLoading) return
     if (authEnabled && !isAuthenticated) {
       setPdfProgress(t('share.loginPrompt'))
       return
     }
-    if (resume?.data && !pdfBlob && !pdfLoading) {
-      const timer = setTimeout(() => {
-        handleRenderPDF()
-      }, 300)
-      return () => clearTimeout(timer)
-    }
-  }, [authEnabled, authLoading, handleRenderPDF, isAuthenticated, pdfBlob, pdfLoading, resume?.data, t])
+    if (!resume?.data || pdfBlob || pdfLoading) return
+    if (autoRenderTriedRef.current === shareId) return
+    autoRenderTriedRef.current = shareId
+    const inFlight =
+      pdfPrefetchPromiseRef.current?.shareId === shareId
+        ? pdfPrefetchPromiseRef.current.promise
+        : fetchCachedSharePdf()
+    void resolveAndRenderPdf(inFlight)
+  }, [shareId, authEnabled, authLoading, fetchCachedSharePdf, isAuthenticated, pdfBlob, pdfLoading, resolveAndRenderPdf, resume?.data, t])
 
   // 清理文件名：去除首尾空格，将多个连续空格替换为单个空格
   const cleanFileName = (name: string | undefined): string => {

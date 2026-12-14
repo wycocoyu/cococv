@@ -15,7 +15,7 @@ export type ChangelogEntry = {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
-    version: '3.16.0',
+    version: '3.16.1',
     date: '2026-12-14',
     added: [
       '升级 AI 简历助手与工作台交互，支持结构化诊断报告阅读与实时编辑同步',
@@ -25,6 +25,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     fixed: [
       '修复工作台编辑器拆段列表按 Tab 缩进失效及嵌套层级边界提示问题',
       '修复部分环境下 LaTeX 编译与界面展示细节问题',
+      '大幅加快简历分享页打开速度：内容未变的分享链接重复打开或刷新时近乎秒开，手机端不再长时间停留在加载转圈',
     ],
   },
   {
