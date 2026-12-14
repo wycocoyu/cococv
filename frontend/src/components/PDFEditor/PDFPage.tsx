@@ -8,6 +8,7 @@ import * as pdfjsLib from 'pdfjs-dist'
 import { TextLayer } from './TextLayer'
 import { EditOverlay } from './EditOverlay'
 import { useTextLayer } from './hooks/useTextLayer'
+import { computeRenderScale } from './utils/renderScale'
 import type { EditItem, TextPosition } from './types'
 import { editorStyles } from './styles'
 
@@ -63,19 +64,20 @@ export const PDFPage: React.FC<PDFPageProps> = ({
           renderTaskRef.current = null
         }
 
-        // 获取设备像素比
-        const devicePixelRatio = window.devicePixelRatio || 1
-        const isMobile = window.innerWidth < 768
-        
-        // 移动设备优化：降低渲染质量以提高性能
-        const maxDeviceRatio = isMobile ? 1 : 2
-        const renderScale = scale * Math.min(devicePixelRatio, maxDeviceRatio)
+        // 渲染倍率遵循真实 devicePixelRatio（保底 2x/封顶 3x），
+        // 并受单页 Canvas 像素预算约束防移动端白屏/OOM
+        const originalViewport = page.getViewport({ scale: 1 })
+        const { renderScale } = computeRenderScale(
+          scale,
+          window.devicePixelRatio || 1,
+          originalViewport.width,
+          originalViewport.height,
+        )
 
         // 使用 PDF.js 默认页旋转，避免手动叠加 rotation 导致倒挂
         const viewport = page.getViewport({ scale: renderScale })
 
         // 保存 PDF 原始高度（用于坐标转换）
-        const originalViewport = page.getViewport({ scale: 1 })
         setPageHeight(originalViewport.height)
 
         // 设置显示尺寸（使用原始 scale）
