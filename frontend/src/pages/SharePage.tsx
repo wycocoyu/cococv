@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { Download, Copy, Check, ZoomIn, ZoomOut, Maximize2, FileText, Eye, Calendar, RefreshCw, Edit3 } from 'lucide-react'
 import { cn } from '../lib/utils'
@@ -7,7 +7,7 @@ import { renderPDFStream } from '../services/api'
 import { convertToBackendFormat } from './Workspace/v2/utils/convertToBackend'
 import { saveAs } from 'file-saver'
 import type { ResumeData } from './Workspace/v2/types'
-import { getApiBaseUrl, getDirectApiBaseUrl, useRuntimeFeatures } from '@/lib/runtimeEnv'
+import { getDirectApiBaseUrl, useRuntimeFeatures } from '@/lib/runtimeEnv'
 import { useAuth } from '@/contexts/AuthContext'
 import { useLocale } from '@/contexts/LocaleContext'
 import { saveResume, setCurrentResumeId } from '@/services/resumeStorage'
@@ -19,6 +19,14 @@ interface SharedResume {
   name: string
   expires_at: string
   views: number
+}
+
+// A4 宽度 595px，预留横向 padding 后按视口宽度自适应缩放，窄屏手机避免右侧裁切。
+function computeInitialZoom(): number {
+  // boundary: SSR / 测试环境可能没有 window 或 innerWidth
+  const vw = typeof window === 'undefined' ? 1024 : window.innerWidth
+  if (!vw || vw >= 640) return 100
+  return Math.max(50, Math.min(100, Math.floor(((vw - 32) / 595) * 100)))
 }
 
 export default function SharePage() {
@@ -35,12 +43,17 @@ export default function SharePage() {
   const [pdfBlob, setPdfBlob] = useState<Blob | null>(null)
   const [pdfLoading, setPdfLoading] = useState(false)
   const [pdfProgress, setPdfProgress] = useState('')
-  const [zoom, setZoom] = useState(100)
+  const [zoom, setZoom] = useState(computeInitialZoom)
+  // 按 shareId 维度记录已尝试过的自动 PDF 加载，防止失败后 pdfLoading 复位
+  // 导致 useEffect 无限重入；手动点击按钮（handleRenderPDF）不走此闸，仍可重试。
+  const autoRenderTriedRef = useRef<string | null>(null)
+  const pdfPrefetchTriedRef = useRef<string | null>(null)
 
   useEffect(() => {
     const fetchSharedResume = async () => {
       try {
-        const response = await fetch(`${getApiBaseUrl()}/api/resume/share/${shareId}`)
+        // 与匿名可用的 /pdf 同源直连：分享元数据无需 auth cookie，不绕 auth-web 代理
+        const response = await fetch(`${getDirectApiBaseUrl()}/api/resume/share/${shareId}`)
         
         if (!response.ok) {
           if (response.status === 404) {
@@ -100,6 +113,27 @@ export default function SharePage() {
     setPdfProgress('')
   }, [resume?.data, t])
 
+  // 并行直连预热：shareId 就绪且无需登录门控时，/pdf 与元数据 JSON 同时发起。
+  // 命中缓存则秒回二进制；未命中由后端同步编译（严格优于 SSE 流式，不重复编译）；
+  // 失败（404/编译失败/网络错误）返回 null，由下方自动加载 effect 回退流式渲染。
+  useEffect(() => {
+    if (!shareId) return
+    if (authEnabled && authLoading) return
+    if (authEnabled && !isAuthenticated) return
+    if (pdfPrefetchTriedRef.current === shareId) return
+    pdfPrefetchTriedRef.current = shareId
+    let cancelled = false
+    void fetchCachedSharePdf().then((blob) => {
+      if (!cancelled && blob) {
+        setPdfBlob(blob)
+        setPdfProgress('')
+      }
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [shareId, authEnabled, authLoading, isAuthenticated, fetchCachedSharePdf])
+
   // 使用正确的 API 渲染 PDF
   const handleRenderPDF = useCallback(async () => {
     if (!resume?.data) return
@@ -128,17 +162,21 @@ export default function SharePage() {
     }
   }, [authEnabled, fetchCachedSharePdf, isAuthenticated, openModal, renderPdfViaStream, resume?.data, t])
 
-  // 页面加载时立即拉取 PDF（缓存命中走二进制端点，无额外人为延时）
+  // 页面加载时自动补一次流式渲染：/pdf 直连探测未命中（失败）时兜底。
+  // 关闭 auth 的运行环境不被 authLoading 阻塞；每个 shareId 只自动尝试一次，
+  // 失败后不再无限重入，用户可点 PDF 按钮手动重试。
   useEffect(() => {
-    if (authLoading) return
+    if (!shareId) return
+    if (authEnabled && authLoading) return
     if (authEnabled && !isAuthenticated) {
       setPdfProgress(t('share.loginPrompt'))
       return
     }
-    if (resume?.data && !pdfBlob && !pdfLoading) {
-      void handleRenderPDF()
-    }
-  }, [authEnabled, authLoading, handleRenderPDF, isAuthenticated, pdfBlob, pdfLoading, resume?.data, t])
+    if (!resume?.data || pdfBlob || pdfLoading) return
+    if (autoRenderTriedRef.current === shareId) return
+    autoRenderTriedRef.current = shareId
+    void handleRenderPDF()
+  }, [shareId, authEnabled, authLoading, handleRenderPDF, isAuthenticated, pdfBlob, pdfLoading, resume?.data, t])
 
   // 清理文件名：去除首尾空格，将多个连续空格替换为单个空格
   const cleanFileName = (name: string | undefined): string => {

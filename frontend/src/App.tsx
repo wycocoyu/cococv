@@ -11,7 +11,6 @@ import { ConfirmHost } from './lib/confirm'
 import { lazyWithRetry } from './lib/lazyWithRetry'
 import { canUseAdminFeature, useRuntimeFeatures } from './lib/runtimeEnv'
 import { useAuth } from './contexts/AuthContext'
-import ResumeDashboard from './pages/ResumeDashboard'
 import { ResumeProvider } from './contexts/ResumeContext'
 
 const AgentChat = lazyWithRetry(() => import('./pages/AgentChat/CocoChat'))
@@ -21,6 +20,9 @@ const LandingPage = lazyWithRetry(() => import('./pages/LandingPage'))
 const LoginPage = lazyWithRetry(() => import('./pages/Login'))
 const SettingsPage = lazyWithRetry(() => import('./pages/Settings'))
 const SharePage = lazyWithRetry(() => import('./pages/SharePage'))
+// 按需懒加载：该页面间接拉入 companyLogos/schoolLogos 常量模块，顶层副作用会白发
+// /api/logos 与 /api/school-logos；从主包剥离后 /share/:shareId 不再携带这些无关请求。
+const ResumeDashboard = lazyWithRetry(() => import('./pages/ResumeDashboard'))
 const TemplatesPage = lazyWithRetry(() => import('./pages/Templates'))
 const Workspace = lazyWithRetry(() => import('./pages/Workspace/v2'))
 /** 旧编辑器路由兼容：/workspace/latex|html/:resumeId → 统一 /workspace/:resumeId */

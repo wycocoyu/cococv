@@ -14,6 +14,7 @@ const mockRenderPDFStream = vi.fn()
 const mockSaveAs = vi.fn()
 let mockIsAuthenticated = false
 let mockAuthEnabled = false
+let mockAuthLoading = false
 
 vi.mock('react-router-dom', () => ({
   useNavigate: () => mockNavigate,
@@ -23,7 +24,7 @@ vi.mock('react-router-dom', () => ({
 vi.mock('@/contexts/AuthContext', () => ({
   useAuth: () => ({
     isAuthenticated: mockIsAuthenticated,
-    loading: false,
+    loading: mockAuthLoading,
     openModal: mockOpenModal,
   }),
 }))
@@ -104,6 +105,7 @@ describe('SharePage auth toggle & workspace continuation', () => {
     root = createRoot(container)
     mockIsAuthenticated = false
     mockAuthEnabled = false
+    mockAuthLoading = false
     mockNavigate.mockReset()
     mockOpenModal.mockReset()
     mockSaveResume.mockReset()
@@ -324,6 +326,166 @@ describe('SharePage auth toggle & workspace continuation', () => {
       b.textContent?.includes('下载 PDF'),
     )
     expect(downloadBtn?.disabled).toBe(false)
+  })
+
+  it('when authEnabled=false, is not blocked by authLoading and still auto-renders the PDF', async () => {
+    mockIsAuthenticated = false
+    mockAuthEnabled = false
+    mockAuthLoading = true
+    mockRenderPDFStream.mockResolvedValue(new Blob(['%PDF-1.4'], { type: 'application/pdf' }))
+
+    await act(async () => {
+      root.render(<SharePage />)
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0)
+    })
+
+    expect(mockRenderPDFStream).toHaveBeenCalledTimes(1)
+    expect(container.querySelector('[data-testid="pdf-viewer"]')).not.toBeNull()
+  })
+
+  it('auto-renders exactly once after stream failure (no infinite retry loop) while manual retry still works', async () => {
+    mockIsAuthenticated = false
+    mockAuthEnabled = false
+    // 流式渲染第一次失败，第二次（手动重试）成功
+    mockRenderPDFStream
+      .mockRejectedValueOnce(new Error('xelatex missing'))
+      .mockResolvedValue(new Blob(['%PDF-1.4'], { type: 'application/pdf' }))
+
+    await act(async () => {
+      root.render(<SharePage />)
+    })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0)
+    })
+
+    // 失败后 pdfLoading 复位但绝不再次自动触发，多轮状态更新后仍只有 1 次调用
+    expect(mockRenderPDFStream).toHaveBeenCalledTimes(1)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50)
+      await Promise.resolve()
+    })
+    expect(mockRenderPDFStream).toHaveBeenCalledTimes(1)
+    expect(container.querySelector('[data-testid="pdf-viewer"]')).toBeNull()
+
+    // 手动点击 PDF 按钮仍允许重试，并成功渲染
+    const retryBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.querySelector('.lucide-refresh-cw') && !b.textContent?.includes('下载'),
+    )
+    expect(retryBtn).toBeDefined()
+    await act(async () => {
+      retryBtn!.click()
+      await vi.advanceTimersByTimeAsync(0)
+    })
+
+    expect(mockRenderPDFStream).toHaveBeenCalledTimes(2)
+    expect(container.querySelector('[data-testid="pdf-viewer"]')).not.toBeNull()
+
+    // 成功后保持幂等：不再有额外自动调用
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(50)
+    })
+    expect(mockRenderPDFStream).toHaveBeenCalledTimes(2)
+  })
+
+  it('fires the metadata JSON fetch and the direct /pdf prefetch in parallel without awaiting each other', async () => {
+    mockIsAuthenticated = false
+    mockAuthEnabled = false
+    mockRenderPDFStream.mockResolvedValue(new Blob(['%PDF-1.4'], { type: 'application/pdf' }))
+
+    const callOrder: string[] = []
+    const pending = new Map<string, (value: unknown) => void>()
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((input: RequestInfo | URL) => {
+        const url = String(input)
+        callOrder.push(url.endsWith('/pdf') ? 'pdf' : 'json')
+        return new Promise((resolve) => {
+          pending.set(url, resolve)
+        })
+      }),
+    )
+
+    await act(async () => {
+      root.render(<SharePage />)
+    })
+    await act(async () => {
+      await Promise.resolve()
+    })
+
+    // 两个请求都已在无任何一个 resolve 之前发出（并行而非串行等待）
+    expect(callOrder).toContain('json')
+    expect(callOrder).toContain('pdf')
+    const jsonUrl = 'http://localhost:9000/api/resume/share/share_test_1'
+    const pdfUrl = 'http://localhost:9000/api/resume/share/share_test_1/pdf'
+    expect(pending.has(jsonUrl)).toBe(true)
+    expect(pending.has(pdfUrl)).toBe(true)
+
+    const pdfBlob = new Blob(['%PDF-1.4-cached'], { type: 'application/pdf' })
+    await act(async () => {
+      pending.get(pdfUrl)!({
+        ok: true,
+        status: 200,
+        blob: async () => pdfBlob,
+      })
+      pending.get(jsonUrl)!({
+        ok: true,
+        status: 200,
+        json: async () => SHARED_PAYLOAD,
+      })
+      await vi.advanceTimersByTimeAsync(0)
+    })
+
+    // /pdf 命中缓存：不走 SSE 流式渲染
+    expect(mockRenderPDFStream).not.toHaveBeenCalled()
+    expect(container.querySelector('[data-testid="pdf-viewer"]')).not.toBeNull()
+  })
+
+  it('defaults zoom to viewport width on narrow mobile screens but keeps 100% on desktop', async () => {
+    mockIsAuthenticated = false
+    mockAuthEnabled = false
+    mockRenderPDFStream.mockResolvedValue(new Blob(['%PDF-1.4'], { type: 'application/pdf' }))
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 })
+
+    try {
+      await act(async () => {
+        root.render(<SharePage />)
+      })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0)
+      })
+
+      const viewer = container.querySelector('[data-testid="pdf-viewer"]') as HTMLElement | null
+      expect(viewer).not.toBeNull()
+      // (390 - 32) / 595 * 100 = 60.16… → 60
+      expect(viewer?.getAttribute('data-scale')).toBe('0.6')
+      const zoomLabel = Array.from(container.querySelectorAll('span')).find((s) =>
+        /%$/.test(s.textContent || ''),
+      )
+      expect(zoomLabel?.textContent).toBe('60%')
+      // 同一次渲染树重挂载桌面宽度：初始缩放回到 100%
+      await act(async () => {
+        root.unmount()
+      })
+      container.remove()
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1440 })
+      container = document.createElement('div')
+      document.body.appendChild(container)
+      root = createRoot(container)
+
+      await act(async () => {
+        root.render(<SharePage />)
+      })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0)
+      })
+
+      const desktopViewer = container.querySelector('[data-testid="pdf-viewer"]') as HTMLElement | null
+      expect(desktopViewer?.getAttribute('data-scale')).toBe('1')
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 })
+    }
   })
 
   it('falls back to stream rendering when the cached PDF endpoint errors', async () => {
