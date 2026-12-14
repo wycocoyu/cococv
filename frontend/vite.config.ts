@@ -163,54 +163,7 @@ export default defineConfig(({ mode }) => {
   worker: {
     format: 'es'
   },
-  build: {
-    rollupOptions: {
-      output: {
-        manualChunks(id: string) {
-          const normalized = id.replace(/\\/g, '/')
-          const marker = '/node_modules/'
-          const idx = normalized.lastIndexOf(marker)
-          if (idx === -1) return
-
-          const rest = normalized.slice(idx + marker.length)
-          const pkg = rest.startsWith('@')
-            ? rest.split('/').slice(0, 2).join('/')
-            : rest.split('/')[0]
-
-          if (!pkg) return
-
-          // Only split pure non-React heavy leaf libraries to avoid Rollup CJS-helper
-          // circular chunk imports with React (which caused `undefined.useState` at boot).
-          if (pkg === 'mermaid' && !normalized.includes('/mermaid/dist/chunks/')) {
-            return 'vendor-mermaid'
-          }
-          if (pkg === 'cytoscape') {
-            return 'vendor-cytoscape'
-          }
-          if (pkg === 'katex') {
-            return 'vendor-katex'
-          }
-          if (pkg === 'pdf-lib' || pkg.startsWith('@pdf-lib/')) {
-            return 'vendor-pdf-lib'
-          }
-          if (pkg === 'pdfjs-dist') {
-            return 'vendor-pdfjs'
-          }
-          if (pkg === 'highlight.js' || pkg === 'lowlight') {
-            return 'vendor-syntax'
-          }
-          if (pkg === 'refractor' || pkg === 'prismjs') {
-            return 'vendor-prism'
-          }
-          if (pkg === 'jspdf') {
-            return 'vendor-jspdf'
-          }
-          if (pkg === 'html2pdf.js' || pkg === 'html2canvas') {
-            return 'vendor-html2canvas'
-          }
-        }
-      }
-    }
-  }
+  // boundary: 不配置 manualChunks——强制分包会把共享 CJS 助手卷进 vendor 包，
+  // 导致入口静态依赖并 modulepreload 重库；消费方均为动态 import，交给 Rollup 自然分包。
   }
 })

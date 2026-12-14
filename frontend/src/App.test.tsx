@@ -4,10 +4,12 @@ import { act, type ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+let mockAuthLoading = false
+
 vi.mock('./contexts/AuthContext', () => ({
   useAuth: () => ({
     isAuthenticated: false,
-    loading: false,
+    loading: mockAuthLoading,
   }),
 }))
 
@@ -53,6 +55,18 @@ vi.mock('./pages/LandingPage', () => ({
   default: () => <div data-testid="landing-page">CocoCV Landing</div>,
 }))
 
+vi.mock('./pages/SharePage', () => ({
+  default: () => <div data-testid="share-page">Share Page Content</div>,
+}))
+
+vi.mock('./pages/Templates', () => ({
+  default: () => <div data-testid="templates-page">Templates Content</div>,
+}))
+
+vi.mock('./pages/Workspace/v2', () => ({
+  default: () => <div data-testid="workspace-page">Workspace Content</div>,
+}))
+
 import App from './App'
 import { LATEST_CHANGELOG } from './data/changelog'
 
@@ -71,6 +85,7 @@ describe('App first-visit modals', () => {
   let root: Root
 
   beforeEach(() => {
+    mockAuthLoading = false
     localStorage.clear()
     localStorage.setItem('app-language', 'zh')
     window.history.pushState({}, '', '/')
@@ -99,5 +114,42 @@ describe('App first-visit modals', () => {
     expect(container.textContent).not.toContain('当前为 Beta 测试版')
     expect(container.textContent).not.toContain('感谢你愿意陪它一起成长')
     expect(localStorage.getItem('seen_beta_notice')).toBeNull()
+  })
+
+  it('renders public /share/:shareId immediately even while auth is still loading', async () => {
+    mockAuthLoading = true
+    window.history.pushState({}, '', '/share/abc123')
+
+    await act(async () => {
+      root.render(<App />)
+    })
+    await flushUi()
+
+    expect(container.querySelector('[data-testid="share-page"]')).not.toBeNull()
+    expect(container.textContent).not.toBe('加载中...')
+  })
+
+  it('renders public /templates and / immediately even while auth is still loading', async () => {
+    mockAuthLoading = true
+    window.history.pushState({}, '', '/templates')
+
+    await act(async () => {
+      root.render(<App />)
+    })
+    await flushUi()
+    expect(container.querySelector('[data-testid="templates-page"]')).not.toBeNull()
+  })
+
+  it('still gates non-public routes behind global auth loading', async () => {
+    mockAuthLoading = true
+    window.history.pushState({}, '', '/workspace')
+
+    await act(async () => {
+      root.render(<App />)
+    })
+    await flushUi()
+
+    expect(container.querySelector('[data-testid="workspace-page"]')).toBeNull()
+    expect(container.textContent).toContain('加载中...')
   })
 })

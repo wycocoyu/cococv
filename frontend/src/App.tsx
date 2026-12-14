@@ -1,5 +1,5 @@
-import { Suspense } from 'react'
-import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom'
+import { Suspense, type ReactNode } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import { AuthModal } from './components/AuthModal'
 import { ChangelogModal } from './components/ChangelogModal'
 import { ThemeInit } from './components/ThemeInit'
@@ -45,15 +45,32 @@ function RouteFallback() {
   )
 }
 
+/**
+ * 免登录公开路由：这些页面在鉴权会话初始化完成前即可渲染，
+ * 不被全局 authLoading 用全屏「加载中...」阻塞（手机弱网打开分享页的关键路径）。
+ */
+const PUBLIC_PATH_PREFIXES = ['/share', '/templates', '/terms', '/privacy', '/changelog']
+
+function isPublicPath(pathname: string): boolean {
+  if (pathname === '/') return true
+  return PUBLIC_PATH_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
+}
+
+function AuthLoadingGate({ children }: { children: ReactNode }) {
+  const { loading: authLoading } = useAuth()
+  const location = useLocation()
+  if (authLoading && !isPublicPath(location.pathname)) {
+    return <RouteFallback />
+  }
+  return <>{children}</>
+}
+
 function App() {
   // 订阅 AuthContext，确保登录/登出后路由权限会更新
   const { isAuthenticated, loading: authLoading } = useAuth()
   const { agentEnabled: agentPageEnabled, authEnabled } = useRuntimeFeatures()
   const canUseAdmin = !authLoading && isAuthenticated && canUseAdminFeature()
   try {
-    if (authLoading) {
-      return <RouteFallback />
-    }
     return (
       <ErrorBoundary>
         <LocaleProvider>
@@ -61,6 +78,7 @@ function App() {
           <ThemeInit />
           <SkinInit />
           <BrowserRouter>
+          <AuthLoadingGate>
           <Suspense fallback={<RouteFallback />}>
             <Routes>
               <Route path="/" element={<LandingPage />} />
@@ -117,6 +135,7 @@ function App() {
           <ConfirmHost />
           <AuthModal />
           <ChangelogModal />
+        </AuthLoadingGate>
         </BrowserRouter>
         </ResumeProvider>
         </LocaleProvider>
