@@ -30,7 +30,7 @@ import {
 } from 'lucide-react'
 import { useEffect, useState, useRef, useMemo } from 'react'
 import type { ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Avatar } from '@/components/Avatar'
 import { BrandLogo } from '@/components/BrandLogo'
 import { AiSparkIcon, MyResumesIcon } from '@/components/icons/NavIcons'
@@ -450,6 +450,15 @@ function SkillQuickstart() {
 
 export default function LandingPage() {
   const navigate = useNavigate()
+  const { hash } = useLocation()
+
+  useEffect(() => {
+    if (!hash) return
+    const target = document.getElementById(hash.slice(1))
+    if (target) {
+      target.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }, [hash])
   const { t, locale } = useLocale()
   const imgSuffix = locale === 'en' ? '-en' : ''
   const { isAuthenticated, user, logout, openModal } = useAuth()

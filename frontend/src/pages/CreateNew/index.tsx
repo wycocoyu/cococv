@@ -5,6 +5,7 @@
 import { motion } from 'framer-motion'
 import {
   ArrowLeft,
+  Terminal,
   Wand2,
   Upload,
   X,
@@ -27,7 +28,7 @@ export default function CreateNew() {
   }
 
   const handleWizard = () => {
-    navigate(agentEnabled ? '/agent/new?mode=create' : '/my-resumes?openAIImport=1')
+    navigate(agentEnabled ? '/agent/new?mode=create' : '/#skills-quickstart')
   }
 
   const handleBlank = () => {
@@ -64,8 +65,7 @@ export default function CreateNew() {
           animate={{ opacity: 1, scale: 1, y: 0 }}
           transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
           className={cn(
-            'ed-card w-full overflow-hidden',
-            agentEnabled ? 'max-w-3xl' : 'max-w-lg',
+            'ed-card w-full max-w-3xl overflow-hidden',
             'neo:shadow-[8px_8px_0px_0px_#000000]',
           )}
         >
@@ -86,12 +86,12 @@ export default function CreateNew() {
               {t('create.title')}
             </h1>
             <p className="text-sm text-ink-500">
-              {t('create.subtitle')}
+              {agentEnabled ? t('create.subtitle') : t('create.subtitleNoAgent')}
             </p>
           </div>
 
-          {/* 卡片区 */}
-          <div className={cn('grid grid-cols-1 gap-5 px-8 pb-8', agentEnabled && 'md:grid-cols-2')}>
+          {/* 两列卡片 */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 px-8 pb-8">
             {/* 左卡片：从文件导入 */}
             <motion.div
               whileHover={{ y: -2 }}
@@ -136,8 +136,7 @@ export default function CreateNew() {
               </div>
             </motion.div>
 
-            {/* 右卡片：从对话开始（仅在 Agent 开启时展示） */}
-            {agentEnabled && (
+            {/* 右卡片：Agent 开启时为「从对话开始」，关闭时替换为「用 Skill 生成」 */}
             <motion.div
               whileHover={{ y: -2 }}
               className="group cursor-pointer"
@@ -146,20 +145,26 @@ export default function CreateNew() {
               <div className="ed-card h-full flex flex-col">
                 <div className="p-6 pb-2">
                   <div className="w-12 h-12 flex items-center justify-center rounded-xl bg-brand text-white neo:rounded-none neo:border-2 neo:border-black neo:shadow-[2px_2px_0px_0px_#000000]">
-                    <Wand2 className="w-6 h-6" strokeWidth={1.6} />
+                    {agentEnabled ? (
+                      <Wand2 className="w-6 h-6" strokeWidth={1.6} />
+                    ) : (
+                      <Terminal className="w-6 h-6" strokeWidth={1.6} />
+                    )}
                   </div>
                 </div>
 
                 <div className="px-6 pb-2">
-                  <div className="text-xs font-medium text-brand mb-1 neo:font-mono">{t('create.chatTag')}</div>
+                  <div className="text-xs font-medium text-brand mb-1 neo:font-mono">
+                    {agentEnabled ? t('create.chatTag') : t('create.skillTag')}
+                  </div>
                   <h2 className="text-2xl font-serif font-bold text-ink leading-tight">
-                    {t('create.chatTitle')}
+                    {agentEnabled ? t('create.chatTitle') : t('create.skillTitle')}
                   </h2>
                 </div>
 
                 <div className="px-6 pb-5 flex-1">
                   <p className="text-sm text-ink-500 leading-relaxed">
-                    {t('create.chatDesc')}
+                    {agentEnabled ? t('create.chatDesc') : t('create.skillDesc')}
                   </p>
                 </div>
 
@@ -175,12 +180,11 @@ export default function CreateNew() {
                       'neo:rounded-none neo:border-2 neo:border-black neo:font-mono neo:font-bold neo:uppercase neo:tracking-wide neo:shadow-[2px_2px_0px_0px_#000000]',
                     )}
                   >
-                    {t('create.chatBtn')}
+                    {agentEnabled ? t('create.chatBtn') : t('create.skillBtn')}
                   </button>
                 </div>
               </div>
             </motion.div>
-            )}
           </div>
 
           {/* 底部 Skip */}

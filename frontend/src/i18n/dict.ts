@@ -423,6 +423,7 @@ export const zh = {
   'create.eyebrow': '新建简历',
   'create.title': '从哪里开始',
   'create.subtitle': '有旧简历可以直接导入，没有就从一份空白或对话开始。',
+  'create.subtitleNoAgent': '有旧简历可以直接导入，也可以用本地 Skill 或空白简历开始。',
   'create.importTag': '已有文件',
   'create.importTitle': '从文件导入',
   'create.importDesc': '上传 PDF 或图片，拆成结构化字段后直接修改。',
@@ -431,6 +432,10 @@ export const zh = {
   'create.chatTitle': '从对话开始',
   'create.chatDesc': '说几句做过的事，边聊边整理出简历初稿。',
   'create.chatBtn': '开始对话',
+  'create.skillTag': 'Agent Skill',
+  'create.skillTitle': '用 Skill 生成',
+  'create.skillDesc': '在 Codex、Claude Code 或 Cursor 中传入简历，一键上云编译高清一页 PDF。',
+  'create.skillBtn': '查看 Skill 指南',
   'create.blankLink': '或直接打开空白简历 →',
 
   // ── 法务与更新日志 ──
@@ -1306,6 +1311,7 @@ export const en: Record<DictKey, string> = {
   'create.eyebrow': 'New resume',
   'create.title': 'Where to start',
   'create.subtitle': 'Import an existing resume, or start from a blank sheet or a conversation.',
+  'create.subtitleNoAgent': 'Import an existing resume, use a local Agent Skill, or start from a blank sheet.',
   'create.importTag': 'Existing file',
   'create.importTitle': 'Import from file',
   'create.importDesc': 'Upload a PDF or image to turn it into editable fields.',
@@ -1314,6 +1320,10 @@ export const en: Record<DictKey, string> = {
   'create.chatTitle': 'Start with chat',
   'create.chatDesc': 'Describe what you worked on and build a draft through conversation.',
   'create.chatBtn': 'Start chat',
+  'create.skillTag': 'Agent Skill',
+  'create.skillTitle': 'Use Agent Skill',
+  'create.skillDesc': 'Pass your resume in Codex, Claude Code, or Cursor to compile a one-page HD PDF in the cloud.',
+  'create.skillBtn': 'Open Skill guide',
   'create.blankLink': 'Or open a blank resume →',
 
   // ── Legal & changelog ──
