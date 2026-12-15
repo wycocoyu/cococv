@@ -47,6 +47,8 @@ def _isolated_agent_env(tmp_path: Path, monkeypatch: pytest.MonkeyPatch):
     ):
         monkeypatch.delenv(key, raising=False)
 
+    # Issue #128 起 agent 默认关闭：本文件全部用例针对 /api/agent/* 行为，显式热开
+    monkeypatch.setenv("AGENT_ENABLED", "true")
     monkeypatch.setenv("AGENT_RUNTIME_STATE_DIR", str(tmp_path / "runtime_state"))
     monkeypatch.setattr(runtime_features, "ROOT_DIR", tmp_path)
     runtime_features.reset_runtime_features_cache()
