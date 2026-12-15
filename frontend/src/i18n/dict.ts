@@ -118,7 +118,7 @@ export const zh = {
   'skills.installPiHint': 'Pi 用户直接把 skills/resume-agent 复制到 ~/.pi/agent/skills。',
   'skills.copyCommand': '复制命令',
   'skills.promptTitle': '02 / 发给你的 AI 助手',
-  'skills.promptHint': '把简历路径替换成你自己的（或直接把 PDF 拖进 Codex / Claude Code 对话框），即可开始。',
+  'skills.promptHint': '把简历路径替换成你自己的（或直接把 PDF 拖进 Codex / Claude Code 对话框）、即可开始。',
   'skills.prompt': '用 resume-agent 读取我的简历 ~/Documents/resume.pdf（或直接传 PDF 文件）\n按原内容整理成标准简历结构、缺失信息留空不编造\n直接上云用 XeLaTeX 编译成一页高清 PDF\n返回在线预览链接给我查看和继续精调',
   'skills.copyPrompt': '复制示例提示词',
   'skills.copied': '已复制',
