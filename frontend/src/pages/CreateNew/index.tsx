@@ -64,7 +64,8 @@ export default function CreateNew() {
           animate={{ opacity: 1, scale: 1, y: 0 }}
           transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
           className={cn(
-            'ed-card w-full max-w-3xl overflow-hidden',
+            'ed-card w-full overflow-hidden',
+            agentEnabled ? 'max-w-3xl' : 'max-w-lg',
             'neo:shadow-[8px_8px_0px_0px_#000000]',
           )}
         >
@@ -89,8 +90,8 @@ export default function CreateNew() {
             </p>
           </div>
 
-          {/* 两列卡片 */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 px-8 pb-8">
+          {/* 卡片区 */}
+          <div className={cn('grid grid-cols-1 gap-5 px-8 pb-8', agentEnabled && 'md:grid-cols-2')}>
             {/* 左卡片：从文件导入 */}
             <motion.div
               whileHover={{ y: -2 }}
@@ -135,7 +136,8 @@ export default function CreateNew() {
               </div>
             </motion.div>
 
-            {/* 右卡片：从对话开始 */}
+            {/* 右卡片：从对话开始（仅在 Agent 开启时展示） */}
+            {agentEnabled && (
             <motion.div
               whileHover={{ y: -2 }}
               className="group cursor-pointer"
@@ -178,6 +180,7 @@ export default function CreateNew() {
                 </div>
               </div>
             </motion.div>
+            )}
           </div>
 
           {/* 底部 Skip */}
