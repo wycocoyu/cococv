@@ -118,7 +118,7 @@ describe('Pages i18n, anti-hype copy & skin support', () => {
     })
     expect(container.textContent).toContain('Where to start')
     expect(container.textContent).toContain('Import from file')
-    expect(container.textContent).toContain('Start with chat')
+    expect(container.textContent).toContain('Use Agent Skill')
   })
 
   it('renders Terms, Privacy, and Changelog in English with ed-canvas', async () => {

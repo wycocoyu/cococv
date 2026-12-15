@@ -67,6 +67,10 @@ vi.mock('./pages/Workspace/v2', () => ({
   default: () => <div data-testid="workspace-page">Workspace Content</div>,
 }))
 
+vi.mock('./pages/AgentChat/CocoChat', () => ({
+  default: () => <div data-testid="agent-chat-page">Agent Chat Content</div>,
+}))
+
 import App from './App'
 import { LATEST_CHANGELOG } from './data/changelog'
 
@@ -152,4 +156,19 @@ describe('App first-visit modals', () => {
     expect(container.querySelector('[data-testid="workspace-page"]')).toBeNull()
     expect(container.textContent).toContain('加载中...')
   })
+
+  it.each(['/agent/new', '/agent/resume-abc', '/workspace/agent/new', '/workspace/agent/resume-abc'])(
+    'redirects hidden web agent route %s to /workspace when agentEnabled is false',
+    async (path) => {
+      window.history.pushState({}, '', path)
+
+      await act(async () => {
+        root.render(<App />)
+      })
+      await flushUi()
+
+      expect(container.querySelector('[data-testid="agent-chat-page"]')).toBeNull()
+      expect(container.querySelector('[data-testid="workspace-page"]')).not.toBeNull()
+    },
+  )
 })

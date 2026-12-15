@@ -117,9 +117,10 @@ def test_runtime_features_defaults_and_env_mtime_hot_reload(
 ):
     env_file = tmp_path / ".env"
 
+    # Issue #128：agent 默认关闭，auth 默认关闭，editor_ai 默认开启
     assert runtime_features.get_runtime_features(env_path=env_file) == {
         "auth_enabled": False,
-        "agent_enabled": True,
+        "agent_enabled": False,
         "editor_ai_enabled": True,
     }
     assert runtime_features.get_admin_switch_token(env_path=env_file) == ""
@@ -182,12 +183,12 @@ def test_features_get_and_admin_put_access_control_and_persistence(
 
     client = TestClient(app)
 
-    # 1. GET /api/features 公开无需认证
+    # 1. GET /api/features 公开无需认证（.env 未配置 AGENT_ENABLED 时回落默认 false）
     get_res = client.get("/api/features")
     assert get_res.status_code == 200
     assert get_res.json() == {
         "auth_enabled": False,
-        "agent_enabled": True,
+        "agent_enabled": False,
         "editor_ai_enabled": True,
     }
 
@@ -280,10 +281,16 @@ def test_features_get_and_admin_put_access_control_and_persistence(
 # ---------------------------------------------------------------------------
 
 
-def test_agent_endpoints_enabled_by_default_and_hot_toggleable(isolated_db, monkeypatch):
+def test_agent_endpoints_disabled_by_default_and_hot_toggleable(isolated_db, monkeypatch):
     client = TestClient(app)
 
-    # 默认 AGENT_ENABLED 未设置 -> Issue #103 默认开启（直接放行）
+    # 默认 AGENT_ENABLED 未设置 -> Issue #128 默认隐藏（503 AGENT_DISABLED）
+    default_resp = client.get("/api/agent/resume/list")
+    assert default_resp.status_code == 503
+    assert default_resp.json()["code"] == "AGENT_DISABLED"
+
+    # 显式 AGENT_ENABLED=true 随时重新开放
+    monkeypatch.setenv("AGENT_ENABLED", "true")
     assert client.get("/api/agent/resume/list").status_code == 200
 
     # 显式 AGENT_ENABLED=false -> 503 AGENT_DISABLED
@@ -830,20 +837,22 @@ def test_agent_middleware_blocks_proxy_mode_and_compile_latex_uses_transient_dat
         return {"proxied": path}
 
     proxy_client = TestClient(proxy_app)
-    r_default_ok = proxy_client.get("/api/agent/history/sessions/list")
-    assert r_default_ok.status_code == 200
-    assert upstream_called == 1
+    # 默认关闭（Issue #128）：未配置 AGENT_ENABLED 时在进入路由前拦截
+    r_default_blocked = proxy_client.get("/api/agent/history/sessions/list")
+    assert r_default_blocked.status_code == 503
+    assert r_default_blocked.json()["code"] == "AGENT_DISABLED"
+    assert upstream_called == 0
 
     monkeypatch.setenv("AGENT_ENABLED", "false")
     r_blocked = proxy_client.get("/api/agent/history/sessions/list")
     assert r_blocked.status_code == 503
     assert r_blocked.json()["code"] == "AGENT_DISABLED"
-    assert upstream_called == 1
+    assert upstream_called == 0
 
     monkeypatch.setenv("AGENT_ENABLED", "true")
     r_ok = proxy_client.get("/api/agent/history/sessions/list")
     assert r_ok.status_code == 200
-    assert upstream_called == 2
+    assert upstream_called == 1
 
     # 2. 验证 compile_latex_to_pdf 对 data:image/... 写入 temp_dir/logos 后自动清理且不入全局缓存
     template_dir = Path(__file__).resolve().parents[2] / "latex-resume-template"

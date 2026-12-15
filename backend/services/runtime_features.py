@@ -120,7 +120,8 @@ def get_runtime_features(env_path: Optional[Path] = None) -> dict[str, bool]:
     sync_runtime_features_if_changed(env_path=env_path)
     return {
         "auth_enabled": _parse_bool(os.getenv("AUTH_ENABLED"), False),
-        "agent_enabled": _parse_bool(os.getenv("AGENT_ENABLED"), True),
+        # Issue #128：网页端独立 Agent 对话界面默认隐藏，随时可用 AGENT_ENABLED=true 热开
+        "agent_enabled": _parse_bool(os.getenv("AGENT_ENABLED"), False),
         "editor_ai_enabled": _parse_bool(os.getenv("EDITOR_AI_ENABLED"), True),
     }
 

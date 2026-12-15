@@ -205,10 +205,9 @@ export function isAgentEnabled(): boolean {
   if (_runtimeFeatures !== null) {
     return Boolean(_runtimeFeatures.agent_enabled)
   }
-  // 默认开启 AI 助手，仅当构建环境变量或运行时开关显式设 false 时关闭
+  // Issue #128：默认隐藏网页端 AI 对话界面，仅当构建环境变量或运行时开关显式开启才展示
   const configured = String(import.meta.env.VITE_AGENT_ENABLED ?? '').trim().toLowerCase()
-  const raw = configured || 'true'
-  return TRUE_ENV_VALUES.has(raw)
+  return TRUE_ENV_VALUES.has(configured)
 }
 
 export function isEditorAiEnabled(): boolean {
@@ -257,7 +256,7 @@ export async function hydrateRuntimeFeatures(force = false): Promise<RuntimeFeat
       if (!data || typeof data !== 'object') return null
       _runtimeFeatures = {
         auth_enabled: Boolean(data.auth_enabled),
-        agent_enabled: data.agent_enabled === undefined ? true : Boolean(data.agent_enabled),
+        agent_enabled: data.agent_enabled === undefined ? false : Boolean(data.agent_enabled),
         editor_ai_enabled: data.editor_ai_enabled === undefined ? true : Boolean(data.editor_ai_enabled),
       }
       notifyFeatureListeners()
@@ -319,7 +318,7 @@ export function setRuntimeFeaturesForTest(features: Partial<RuntimeFeatures> | n
   } else {
     _runtimeFeatures = {
       auth_enabled: Boolean(features.auth_enabled),
-      agent_enabled: features.agent_enabled === undefined ? true : Boolean(features.agent_enabled),
+      agent_enabled: features.agent_enabled === undefined ? false : Boolean(features.agent_enabled),
       editor_ai_enabled: features.editor_ai_enabled === undefined ? true : Boolean(features.editor_ai_enabled),
     }
   }
