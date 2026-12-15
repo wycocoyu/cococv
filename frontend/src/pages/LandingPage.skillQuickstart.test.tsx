@@ -171,15 +171,51 @@ describe('LandingPage Skill-First quickstart', () => {
       expect(section.textContent).not.toContain(key)
     }
     expect(section.querySelector('h2')?.textContent).toBe(dict['skills.title'])
-    expect(section.textContent).toContain(dict['skills.prompt'])
+    for (const line of dict['skills.prompt'].split('\n')) {
+      expect(section.textContent).toContain(line)
+    }
     expect(section.textContent).toContain(dict['skills.step3.title'])
-    expect(section.querySelectorAll('li')).toHaveLength(3)
+    // 三步流程 3 张步骤卡 + 40 秒实拍说明 3 条短列表项
+    expect(section.querySelectorAll('ol li')).toHaveLength(6)
+    expect(section.querySelectorAll('ol')).toHaveLength(2)
     expect(section.querySelector('a[href="/templates"]')?.textContent).toBe(dict['skills.templates'])
     expect(section.querySelector('a[href="/workspace/new"]')?.textContent).toBe(dict['skills.workspace'])
     expect(section.previousElementSibling?.querySelector('img[src*="latex-example"]')).not.toBeNull()
     expect(section.nextElementSibling?.textContent).toContain(dict['rewrite.title'])
     expect(container.querySelector('a[href="#skills-quickstart"]')?.textContent).toBe(dict['skills.jump'])
     expect(container.textContent).toContain(dict['cap.6.desc'])
+  })
+
+  it('embeds the 40-second demo video lazily with caption and GitHub fallback', async () => {
+    await render()
+    const dict = DICTS.en
+    const section = container.querySelector('#skills-quickstart')!
+    const video = section.querySelector('video')!
+    expect(video.getAttribute('preload')).toBe('metadata')
+    expect(video.getAttribute('controls')).not.toBeNull()
+    expect(video.getAttribute('playsinline')).not.toBeNull()
+    expect(video.getAttribute('src')).toBe('/videos/skill-demo.mp4')
+    expect(video.getAttribute('poster')).toBe('/skill-demo-poster.png')
+    expect(video.getAttribute('autoplay')).toBeNull()
+    expect(section.textContent).toContain(dict['skills.videoTitle'])
+    expect(section.textContent).toContain(dict['skills.videoCaption1'])
+    expect(section.textContent).toContain(dict['skills.videoCaption2'])
+    expect(section.textContent).toContain(dict['skills.videoCaption3'])
+    const fallback = Array.from(section.querySelectorAll('a')).find((a) => a.textContent?.includes(dict['skills.videoFallback']))!
+    expect(fallback).toBeTruthy()
+    expect(fallback.getAttribute('href')).toBe('https://github.com/user-attachments/assets/4422d417-f957-4c53-acce-8214cd19273f')
+    expect(fallback.getAttribute('target')).toBe('_blank')
+    const guide = Array.from(section.querySelectorAll('a')).find((a) => a.textContent?.includes(dict['skills.githubGuide']))!
+    expect(guide).toBeTruthy()
+    expect(guide.getAttribute('href')).toBe('https://github.com/wycocoyu/cococv#readme')
+  })
+
+  it('shows Pi / WorkBuddy / CLI install hint on the cli host tab', async () => {
+    await render()
+    await act(async () => container.querySelector<HTMLButtonElement>('#skills-tab-cli')!.click())
+    const panel = container.querySelector('[role="tabpanel"]')!
+    expect(panel.textContent).toContain(DICTS.en['skills.installPiHint'])
+    expect(panel.querySelector('code')?.textContent).toBe(commands[3][1])
   })
 
   it('preserves hero submission, JD handoff and template navigation', async () => {
@@ -207,8 +243,20 @@ describe('LandingPage Skill-First quickstart', () => {
     expect(container.querySelector('form')).toBeNull()
     expect(container.querySelector('#skills-quickstart')).not.toBeNull()
     expect(container.querySelector('a[href="#skills-quickstart"]')).not.toBeNull()
-    const start = Array.from(container.querySelectorAll('button')).find((b) => b.textContent === DICTS.en['landing.startCreate'])!
+    const dict = DICTS.en
+    // 两条主线承接：工作台 CTA 跳转新建，Skills CTA 错向安装指南
+    expect(container.textContent).toContain(dict['landing.laneWorkspaceTitle'])
+    expect(container.textContent).toContain(dict['landing.laneSkillsTitle'])
+    expect(container.textContent).toContain(dict['landing.laneWorkspaceDesc'])
+    expect(container.textContent).toContain(dict['landing.laneSkillsDesc'])
+    const start = Array.from(container.querySelectorAll('button')).find((b) => b.textContent === dict['landing.laneWorkspaceCta'])!
+    expect(start).toBeTruthy()
     await act(async () => start.click())
     expect(mocks.navigate).toHaveBeenLastCalledWith('/create-new')
+    const skillsCta = Array.from(container.querySelectorAll('a[href="#skills-quickstart"]')).find((a) => a.textContent?.includes(dict['landing.laneSkillsCta']))!
+    expect(skillsCta).toBeTruthy()
+    expect(skillsCta.textContent).toContain(dict['landing.laneSkillsCta'])
+    // 隐藏 Agent 后，顶栏与 Hero 不应出现 AI 助手入口
+    expect(container.textContent).not.toContain(dict['nav.agent'])
   })
 })

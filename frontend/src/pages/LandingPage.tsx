@@ -25,6 +25,8 @@ import {
   Copy,
   Check,
   GitBranch,
+  MonitorSmartphone,
+  PlayCircle,
 } from 'lucide-react'
 import { useEffect, useState, useRef, useMemo } from 'react'
 import type { ReactNode } from 'react'
@@ -53,6 +55,11 @@ function WechatIcon({ className }: { className?: string }) {
 }
 
 const REPO_URL = 'https://github.com/wycocoyu/cococv'
+const SKILL_GUIDE_URL = `${REPO_URL}#readme`
+// 40 秒 Codex 桌面端实拍：读本地仓 → 云端 XeLaTeX → 原位更新分享链接
+// 直放同源副本（user-attachments 外链仅在 GitHub 页内动态签发 300s JWT，跨站直连 404，只作回退链接）
+const SKILL_DEMO_VIDEO_URL = '/videos/skill-demo.mp4'
+const SKILL_DEMO_VIDEO_GITHUB_URL = 'https://github.com/user-attachments/assets/4422d417-f957-4c53-acce-8214cd19273f'
 
 // 首屏输入框下方的示例快捷入口：一点即进对话（降低冷启动）
 // 「按 JD 改简历」chip 特殊处理：进对话后打开结构化 JD 优化交互卡（而非发文字给 Agent）
@@ -345,14 +352,63 @@ function SkillQuickstart() {
               <h3 className="text-sm font-semibold text-ink">{t('skills.installTitle')}</h3>
               <pre className="my-4 whitespace-pre-wrap break-words rounded-xl border border-hairline bg-paper-100/80 p-4 font-mono text-xs leading-7 text-ink sm:text-sm neo:rounded-none"><code>{command}</code></pre>
               <SkillCopyButton key={command} text={command} label={t('skills.copyCommand')} />
-              <p className="mt-4 text-xs leading-relaxed text-ink-500">{t('skills.installHint')}</p>
+              <p className="mt-4 text-xs leading-relaxed text-ink-500">
+                {host.id === 'cli' ? `${t('skills.installPiHint')} ${t('skills.installHint')}` : t('skills.installHint')}
+              </p>
             </div>
             <div className="min-w-0 border-t border-hairline bg-paper-100/35 p-5 sm:p-7 lg:border-l lg:border-t-0">
               <h3 className="text-sm font-semibold text-ink">{t('skills.promptTitle')}</h3>
-              <p className="my-4 select-text text-sm leading-7 text-ink-700">{prompt}</p>
+              <div className="my-4 select-text rounded-xl border border-hairline/70 bg-paper-50 px-4 py-3.5 neo:rounded-none">
+                {prompt.split('\n').map((line, idx) => (
+                  <p key={idx} className="flex items-baseline gap-2.5 py-1.5 text-[13px] leading-relaxed text-ink-700">
+                    <span className="shrink-0 font-mono text-[10px] font-semibold text-brand">{String(idx + 1).padStart(2, '0')}</span>
+                    <span>{line}</span>
+                  </p>
+                ))}
+              </div>
               <SkillCopyButton key={prompt} text={prompt} label={t('skills.copyPrompt')} />
               <p className="mt-4 text-xs leading-relaxed text-ink-500">{t('skills.promptHint')}</p>
             </div>
+          </div>
+        </div>
+
+        {/* 40 秒实拍演示：preload=metadata 只拉取元数据，不拖慢首屏与手机流量 */}
+        <div className="mt-8 grid items-center gap-6 rounded-2xl border border-hairline bg-paper-50 p-5 shadow-elev-xs sm:p-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] neo:rounded-none neo:border-2 neo:border-black">
+          <div>
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
+              <PlayCircle aria-hidden="true" className="h-4 w-4 text-brand" />
+              {t('skills.videoTitle')}
+            </h3>
+            <ol className="mt-4 space-y-3">
+              {(['1', '2', '3'] as const).map((n) => (
+                <li key={n} className="flex items-center gap-2.5 text-sm leading-relaxed text-ink-600">
+                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-soft font-mono text-[10px] font-semibold text-brand-deep neo:rounded-none neo:border neo:border-black">
+                    {n}
+                  </span>
+                  <span>{t(`skills.videoCaption${n}` as DictKey)}</span>
+                </li>
+              ))}
+            </ol>
+            <a
+              href={SKILL_DEMO_VIDEO_GITHUB_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="mt-5 inline-flex items-center gap-1.5 text-xs font-medium text-brand-deep transition-colors hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            >
+              <Github aria-hidden="true" className="h-3.5 w-3.5" />
+              <span>{t('skills.videoFallback')}</span>
+              <ArrowRight aria-hidden="true" className="h-3 w-3" />
+            </a>
+          </div>
+          <div className="overflow-hidden rounded-xl border border-hairline bg-black shadow-elev-xs neo:rounded-none neo:border-black">
+            <video
+              className="aspect-video h-auto w-full"
+              src={SKILL_DEMO_VIDEO_URL}
+              poster="/skill-demo-poster.png"
+              controls
+              playsInline
+              preload="metadata"
+            />
           </div>
         </div>
 
@@ -373,6 +429,15 @@ function SkillQuickstart() {
                 <div className="mt-4 flex flex-wrap gap-x-4 gap-y-3 text-xs font-medium text-brand-deep">
                   <Link to="/templates" className="rounded-sm underline underline-offset-4 hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">{t('skills.templates')}</Link>
                   <Link to="/workspace/new" className="inline-flex items-center gap-1 rounded-sm hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">{t('skills.workspace')}<ArrowRight aria-hidden="true" className="h-3.5 w-3.5" /></Link>
+                  <a
+                    href={SKILL_GUIDE_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-sm hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                  >
+                    {t('skills.githubGuide')}
+                    <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+                  </a>
                 </div>
               )}
             </li>
@@ -599,6 +664,15 @@ export default function LandingPage() {
                   {githubStars.toLocaleString()}
                 </span>
               )}
+            </a>
+            <a
+              href="#skills-quickstart"
+              className="hidden h-8 items-center gap-1.5 rounded-md px-2 text-ink-500 transition-colors hover:bg-paper-100 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand md:flex"
+              title={t('skills.jump')}
+              aria-label={t('skills.jump')}
+            >
+              <Terminal className="h-4 w-4 shrink-0" />
+              <span className="hidden text-xs font-medium lg:inline">{t('skills.jump')}</span>
             </a>
             {canUseDarkMode && (
               <NavIconButton
@@ -835,17 +909,41 @@ export default function LandingPage() {
                 </div>
               </div>
             ) : (
-              <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-                <a href="#skills-quickstart" className="inline-flex items-center gap-1.5 rounded-full px-3 py-2 text-sm font-medium text-brand hover:bg-paper-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand">
-                  <Terminal aria-hidden="true" className="h-4 w-4" />
-                  {t('skills.jump')}
-                </a>
-                <button
-                  onClick={() => navigate('/create-new')}
-                  className="inline-flex h-11 items-center rounded-full bg-[#4454E8] px-7 text-sm font-medium text-white transition-colors hover:bg-[#3544D6]"
-                >
-                  {t('landing.startCreate')}
-                </button>
+              // 网页 Agent 默认隐藏后，首屏承接「在线工作台」与「本地 Agent Skills」两条主线
+              <div className="mx-auto mt-8 grid max-w-[760px] gap-4 text-left sm:grid-cols-2">
+                <div className="flex flex-col rounded-2xl border border-hairline bg-paper-50 p-5 shadow-elev-xs neo:rounded-none neo:border-2 neo:border-black">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+                    <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-[#EEF0FF] text-[#4454E8] neo:rounded-none">
+                      <MonitorSmartphone aria-hidden="true" className="h-4 w-4" />
+                    </span>
+                    {t('landing.laneWorkspaceTitle')}
+                  </div>
+                  <p className="mt-3 flex-1 text-[13px] leading-relaxed text-ink-500">{t('landing.laneWorkspaceDesc')}</p>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/create-new')}
+                    className="mt-4 inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#4454E8] px-5 text-sm font-medium text-white transition-colors hover:bg-[#3544D6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 neo:rounded-none"
+                  >
+                    {t('landing.laneWorkspaceCta')}
+                    <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+                <div className="flex flex-col rounded-2xl border border-hairline bg-paper-50 p-5 shadow-elev-xs neo:rounded-none neo:border-2 neo:border-black">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+                    <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-brand-soft text-brand neo:rounded-none">
+                      <Terminal aria-hidden="true" className="h-4 w-4" />
+                    </span>
+                    {t('landing.laneSkillsTitle')}
+                  </div>
+                  <p className="mt-3 flex-1 text-[13px] leading-relaxed text-ink-500">{t('landing.laneSkillsDesc')}</p>
+                  <a
+                    href="#skills-quickstart"
+                    className="mt-4 inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-hairline bg-paper-50 px-5 text-sm font-medium text-brand-deep transition-colors hover:border-brand hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand neo:rounded-none neo:border-black"
+                  >
+                    {t('landing.laneSkillsCta')}
+                    <ArrowRight aria-hidden="true" className="h-3.5 w-3.5" />
+                  </a>
+                </div>
               </div>
             )}
           </motion.div>
