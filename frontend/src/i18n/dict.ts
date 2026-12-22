@@ -94,6 +94,8 @@ export const zh = {
   'sheet.skillsVal': 'Go / Python · MySQL / Redis · Docker · 微服务性能优化',
   'rewrite.beforeTag': '原句',
   'rewrite.afterTag': '改写后',
+  'rewrite.modeMarkup': '批注',
+  'rewrite.modeClean': '定稿',
   'landing.importExisting': '已有简历，导入改写',
   'landing.openMine': '打开我的简历',
   'landing.startCreate': '开始创建',
@@ -103,6 +105,14 @@ export const zh = {
   'landing.laneSkillsTitle': '本地 Agent Skills',
   'landing.laneSkillsDesc': '装进你熟悉的 AI 工具、直读本地简历、云端 XeLaTeX 编译预览',
   'landing.laneSkillsCta': '查看安装指南',
+  'landing.glanceFree': '免费',
+  'landing.glanceNoLogin': '无需登录',
+  'landing.glanceA4': 'A4 · 1P',
+  'landing.examplesLabel': '切换示例简历',
+  'landing.exTab1': '后端',
+  'landing.exTab2': 'AI Agent',
+  'landing.exTab3': '前端',
+  'landing.vellumNote': '写数字，别写职责',
 
   'skills.eyebrow': 'Skill-First v2',
   'skills.title': '用熟悉的 AI 助手，一键编译高清简历',
@@ -222,6 +232,7 @@ export const zh = {
   'footer.terms': '服务条款',
   'footer.privacy': '隐私政策',
   'footer.icp': '粤ICP备2026011127号-2',
+  'footer.changelog': '更新日志',
 
   // ── 我的简历 ──
   'dash.title': '我的简历',
@@ -982,6 +993,8 @@ export const en: Record<DictKey, string> = {
   'sheet.skillsVal': 'Go / Python · MySQL / Redis · Docker · API Performance',
   'rewrite.beforeTag': 'Before',
   'rewrite.afterTag': 'After',
+  'rewrite.modeMarkup': 'Markup',
+  'rewrite.modeClean': 'Clean',
   'landing.importExisting': 'Have a resume? Import and rewrite',
   'landing.openMine': 'Open my resumes',
   'landing.startCreate': 'Start building',
@@ -991,6 +1004,14 @@ export const en: Record<DictKey, string> = {
   'landing.laneSkillsTitle': 'Local Agent Skills',
   'landing.laneSkillsDesc': 'Run in your AI tool · Read local resume · Cloud XeLaTeX compile & preview',
   'landing.laneSkillsCta': 'Install guide',
+  'landing.glanceFree': 'Free',
+  'landing.glanceNoLogin': 'No login',
+  'landing.glanceA4': 'A4 · 1P',
+  'landing.examplesLabel': 'Switch example resumes',
+  'landing.exTab1': 'Backend',
+  'landing.exTab2': 'AI Agent',
+  'landing.exTab3': 'Frontend',
+  'landing.vellumNote': 'Numbers, not duties',
 
   'skills.eyebrow': 'Skill-First v2',
   'skills.title': 'Compile a crisp resume from your AI assistant.',
@@ -1110,6 +1131,7 @@ export const en: Record<DictKey, string> = {
   'footer.terms': 'Terms',
   'footer.privacy': 'Privacy',
   'footer.icp': '粤ICP备2026011127号-2',
+  'footer.changelog': 'Changelog',
 
   // ── Dashboard ──
   'dash.title': 'My Resumes',

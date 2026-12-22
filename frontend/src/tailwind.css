@@ -194,6 +194,212 @@
     color: rgb(var(--ed-red));
   }
 
+  /* 极细纵向编辑网格线:印刷台面上的栏线,低透明度、只在 Landing 画布启用,
+     颜色走 --ed-ink,各皮肤下自动协调(neo/draft 的网格叠加亦不冲突) */
+  .ed-gridlines {
+    background-image: repeating-linear-gradient(
+      to right,
+      rgb(var(--ed-ink) / 0.035) 0,
+      rgb(var(--ed-ink) / 0.035) 1px,
+      transparent 1px,
+      transparent 88px
+    );
+    /* fixed 铺屏:网格本质是台面尺线,同时避免整页图层超高导致的光栅化空白 */
+    background-attachment: fixed;
+  }
+
+  /* Pomelo 印刷编辑部 7 项微动效（全绑定 --ed-* 皮肤变量） */
+  @keyframes ed-ink {
+    0% { color: rgb(var(--ed-ink-300)); }
+    100% { color: rgb(var(--ed-ink)); }
+  }
+
+  @keyframes ed-lay {
+    0% { opacity: 0; transform: translateY(-10px); }
+    100% { opacity: 1; transform: none; }
+  }
+
+  @keyframes ed-draw {
+    to { stroke-dashoffset: 0; }
+  }
+
+  @keyframes ed-blink {
+    50% { opacity: 0; }
+  }
+
+  .ed-ink-settle {
+    animation: ed-ink 1s cubic-bezier(0.3, 0.7, 0.2, 1) both;
+  }
+
+  .ed-sheet-lay {
+    animation: ed-lay 0.5s cubic-bezier(0.3, 0.7, 0.2, 1) both;
+  }
+
+  .ed-pen-draw {
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+    stroke-dasharray: 400;
+    stroke-dashoffset: 400;
+    animation: ed-draw 1.1s cubic-bezier(0.5, 0.1, 0.2, 1) forwards;
+  }
+
+  .ed-pen-d1 { animation-delay: 0.5s; }
+  .ed-pen-d2 { animation-delay: 1.1s; }
+  .ed-pen-d3 { animation-delay: 1.45s; }
+  .ed-pen-d4 { animation-delay: 1.8s; }
+
+  .ed-nav-link {
+    position: relative;
+  }
+
+  .ed-nav-link::after {
+    content: "";
+    position: absolute;
+    left: 0.5rem;
+    right: 0.5rem;
+    bottom: 0;
+    height: 1px;
+    background-color: rgb(var(--ed-red));
+    transform-origin: 0 50%;
+    transform: scaleX(0);
+    transition: transform 0.25s cubic-bezier(0.3, 0.7, 0.2, 1);
+  }
+
+  .ed-nav-link:hover::after {
+    transform: scaleX(1);
+  }
+
+  /* 校对表：滚动划红线 + 批注延迟浮现 + 批注/定稿折叠 */
+  .ed-before-wrap {
+    display: grid;
+    grid-template-rows: 1fr;
+    opacity: 1;
+    transition: grid-template-rows 0.5s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.35s ease;
+  }
+
+  .ed-before-wrap > p {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .ed-before-strike {
+    color: rgb(var(--ed-ink-500));
+    background-image: linear-gradient(rgb(var(--ed-red)), rgb(var(--ed-red)));
+    background-position: 0 56%;
+    background-repeat: no-repeat;
+    background-size: 0% 1.8px;
+    transition: background-size 0.9s cubic-bezier(0.6, 0.1, 0.2, 1) 0.15s;
+  }
+
+  .ed-prow.is-seen .ed-before-strike {
+    background-size: 100% 1.8px;
+  }
+
+  .ed-caret {
+    transition: opacity 0.3s ease;
+  }
+
+  .ed-prow-note {
+    opacity: 0;
+    transform: rotate(-1.5deg) translateY(4px);
+    transition: opacity 0.35s ease, transform 0.35s ease;
+  }
+
+  .ed-prow.is-seen .ed-prow-note {
+    opacity: 1;
+    transform: rotate(-1.5deg);
+    transition-delay: 0.65s;
+  }
+
+  .ed-proof-clean .ed-before-wrap {
+    grid-template-rows: 0fr;
+    opacity: 0;
+  }
+
+  .ed-proof-clean .ed-caret {
+    opacity: 0;
+  }
+
+  .ed-proof-clean .ed-prow-note,
+  .ed-proof-clean .ed-prow.is-seen .ed-prow-note {
+    opacity: 0;
+    transition-delay: 0s;
+    transform: rotate(-1.5deg) translateY(-6px);
+  }
+
+  .ed-tpl-sheet {
+    transition: transform 0.35s cubic-bezier(0.3, 0.7, 0.2, 1);
+  }
+
+  .ed-tpl-sheet:hover {
+    transform: translateY(-10px);
+    z-index: 5;
+  }
+
+  /* 能力目录条目：悬停时底边高亮线从左向右画开、编号微右移 */
+  .ed-cap-item {
+    position: relative;
+  }
+
+  .ed-cap-item::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 1.5px;
+    background-color: rgb(var(--ed-brand));
+    transform-origin: 0 50%;
+    transform: scaleX(0);
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .ed-cap-item:hover::after {
+    transform: scaleX(1);
+  }
+
+  .ed-cap-num {
+    transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .ed-cap-item:hover .ed-cap-num {
+    transform: translateX(3px);
+  }
+
+  .ed-cursor {
+    display: inline-block;
+    width: 2px;
+    height: 0.95em;
+    margin-left: 4px;
+    vertical-align: -0.12em;
+    background-color: rgb(var(--ed-red));
+    animation: ed-blink 1s step-end infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ed-ink-settle,
+    .ed-sheet-lay,
+    .ed-pen-draw,
+    .ed-cursor {
+      animation: none !important;
+    }
+    .ed-pen-draw {
+      stroke-dashoffset: 0 !important;
+    }
+    .ed-before-strike {
+      background-size: 100% 1.8px !important;
+      transition: none !important;
+    }
+    .ed-prow-note {
+      opacity: 1 !important;
+      transform: none !important;
+      transition: none !important;
+    }
+  }
+
   /* 黑底高亮块:标题里只给一个词组,制造全页唯一的视觉重心。
      左右留 0.16em 呼吸间隙,避免与前一个汉字贴死 */
   .ed-mark {
